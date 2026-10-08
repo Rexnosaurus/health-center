@@ -47,17 +47,28 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims;
 
+
+  // THIS HAS BEEN TURNED OFF FOR DEV PURPOSES -YUUNA
+  // RE-ENABLED, TESTING SOMETHING - RENE
+  
   if (
     request.nextUrl.pathname !== "/" &&
     !user &&
-    !request.nextUrl.pathname.startsWith("/login") &&
-    !request.nextUrl.pathname.startsWith("/auth")
-  ) {
+    !request.nextUrl.pathname.startsWith("/login")
+  )
+  {
     // no user, potentially respond by redirecting the user to the login page
     const url = request.nextUrl.clone();
-    url.pathname = "/auth/login";
+    url.pathname = "/login";
     return NextResponse.redirect(url);
   }
+  
+  if (request.nextUrl.pathname === "/") {
+  const url = request.nextUrl.clone();  
+  url.pathname = user ? "/dashboard" : "/login";
+  return NextResponse.redirect(url);
+  }
+  
 
   // IMPORTANT: You *must* return the supabaseResponse object as it is.
   // If you're creating a new response object with NextResponse.next() make sure to:
@@ -71,6 +82,7 @@ export async function updateSession(request: NextRequest) {
   //    return myNewResponse
   // If this is not done, you may be causing the browser and server to go out
   // of sync and terminate the user's session prematurely!
+  
 
   return supabaseResponse;
 }
