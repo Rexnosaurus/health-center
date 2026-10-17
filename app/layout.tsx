@@ -10,6 +10,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(defaultUrl),
   title: "Barangay Gavino Maderan Health Center",
   description: "",
+  icons: {
+    icon: "/static/favicon.ico",
+  }
 };
 
 const geistSans = Geist({

@@ -1,5 +1,4 @@
 import { getProfile } from "@/lib/supabase/profile";
-
 export default async function UserCard() {
   const profile = await getProfile();
   if (!profile) return null;
@@ -13,24 +12,26 @@ export default async function UserCard() {
 
   return (
     <div className="flex items-center gap-3">
-        <div className="flex flex-col leading-tight">
-            <span className="text-xs font-semibold text-gray-900">
-                {profile.fullName || "Unnamed user"} 
-            </span>
-            <span className="text-xs capitalize text-gray-600">{profile.role}</span>
+      <div className="hidden flex flex-col leading-tight xl:flex">
+        <span className="text-xs font-semibold text-gray-900">
+          {profile.fullName || "Unnamed user"}
+        </span>
+        <span className="text-xs capitalize text-gray-600">{profile.role}</span>
       </div>
-      {profile.avatarSrc ? (
-        <img
-          src={profile.avatarSrc}
-          alt={profile.fullName}
-          className="h-9 w-9 rounded-full object-cover"
-        />
-      ) : (
-        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-500 text-xs font-semibold text-white">
-          {initials}
-        </div>
-      )}
-
+      <div>
+        {profile.avatarSrc ? (
+          <img
+            src={profile.avatarSrc}
+            alt={profile.fullName}
+            loading="lazy"
+            className="h-9 w-9 rounded-full object-cover"
+          />
+        ) : (
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-500 text-xs font-semibold text-white">
+            {initials}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,7 +1,13 @@
-export default function Dashboard() {
+import Link from "next/link";
+export default function MaternalCare() {
     return (
-        <div className="flex flex-col bg-pink-200 h-auto">
-            
+        <div className="min-h-screen w-full bg-pink-200 ">
+            {/* test */}
+            <Link href="/maternal-care/addpatient">
+                <button className="p-2 rounded-full bg-pink-400 text-white">
+                    add client
+                </button>
+            </Link>
         </div>
     );
 }
