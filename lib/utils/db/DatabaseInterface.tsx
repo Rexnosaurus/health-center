@@ -1,16 +1,16 @@
 // IMPLEMENT THIS INTERFACE TO USE OTHER DATABASE MODULES.
 
-interface DatabaseInterface {
+export default interface DatabaseInterface {
     // Create
-    insert(...queryParameters: any[]): any;
+    async insert(...queryParameters: any[]): any;
 
     // Read
-    select(...queryParameters: any[]): any;
+    async select(...queryParameters: any[]): any;
 
     // Update
-    update(...queryParameters: any[]): any;
+    async update(...queryParameters: any[]): any;
 
     // Delete
-    delete(...queryParameters: any[]): any;
+    async delete(...queryParameters: any[]): any;
 
 }
