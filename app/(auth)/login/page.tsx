@@ -5,7 +5,6 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Eye, EyeOff } from 'lucide-react';
@@ -101,7 +100,7 @@ export default function Home() {
               <Input
                 id="email"
                 type="email"
-                placeholder="renemama@example.com"
+                placeholder="email@example.com"
                 required
                 value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -112,21 +111,16 @@ export default function Home() {
             {/* Password */}
             <div className="relative gap-2">
 
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between pb-2">
                 <Label htmlFor="password" className="text-gray-900">Password</Label>
 
-                <Link
-                  href="/auth/forgot-password"
-                  className="text-sm underline-offset-4 hover:underline text-gray-600"
-                >
-                  Forgot your password?
-                </Link>
               </div>
 
               <Input
                 id="password"
                 type={showPassword ? "text" : "password"}
                 required
+                placeholder="......."
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="text-gray-900 placeholder:text-gray-400 pr-10"

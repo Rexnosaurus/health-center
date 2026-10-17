@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 
+
 export async function getProfile() {
   const supabase = await createClient();
 
@@ -21,7 +22,6 @@ export async function getProfile() {
       .createSignedUrl(profile.avatar_url, 3600);
     avatarSrc = data?.signedUrl ?? null;
   }
-
     return {
     fullName: (profile.full_name ?? "") as string,
     role: profile.role as string,

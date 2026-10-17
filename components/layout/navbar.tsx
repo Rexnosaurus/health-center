@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 //TO DO:
 // Dropdown Menu at User-Card
@@ -19,35 +19,38 @@ const links = [
 
 export default function Navbar({ userSlot }: { userSlot: React.ReactNode }) {
   const pathname = usePathname();
-  const isActive = (href: string) => 
-    // net for link and link/sublink
-    pathname === href;
-    // pathname === href || pathname.startsWith(href + "/");
+  const [isOpen, setOpen] = useState(false);
+
+  const isActive = (href: string) => href === '/' ? pathname === '/' : pathname.startsWith(href);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
   return (
-    <header className="w-full h-16 grid grid-cols-[1fr_auto_1fr] px-6 bg-[#E4E4E4] shadow-md">
-      <div className="flex gap-3">
+    <header className="sticky top-0 z-50 grid h-16 grid-cols-[1fr_auto_1fr] bg-[#E4E4E4] px-6 shadow-md">
+      <div className="flex items-center gap-3">
         <Image
           src="/logo.svg"
           alt="Logo"
           width={32}
           height={32}
+          className="h-8 w-8 shrink-0"
         />
-        <div className="flex flex-col justify-center">
+        <div className="hidden xl:flex flex-col justify-center shrink-0">
           <span className="text-xs font-semibold">Barangay Gavino Maderan Health Center</span>
           <span className="text-xs text-gray-600">Maternal Care & PhilPEN Registry</span>
         </div>
       </div>
 
-      <nav className="flex justify-center items-center">
-        <ul className="flex gap-4 ">
-          {links.map((link) =>
-          (
+      <nav className="flex w-full items-center">
+        <ul className="hidden gap-4 md:flex">
+          {links.map((link) => (
             <li key={link.href}>
               <Link
                 href={link.href}
-                className={`block whitespace-nowrap px-3 py-1 rounded-lg text-sm text-center ${isActive(link.href)
-                    ? "bg-sky-500 shadow-xl text-white"
-                    : "bg-transparent text-black hover:bg-sky-100"
+                className={`block whitespace-nowrap rounded-lg px-3 py-1 text-center text-sm ${isActive(link.href)
+                  ? "bg-sky-500 text-white shadow-xl" : "bg-transparent text-black hover:bg-sky-100"
                   }`}
               >
                 {link.label}
@@ -57,9 +60,46 @@ export default function Navbar({ userSlot }: { userSlot: React.ReactNode }) {
         </ul>
       </nav>
 
-      <div className="flex items-center justify-end">
+      <div className="flex items-center justify-end pointer-event-auto">
+
         {userSlot}
+
+        <button
+          onClick={() => setOpen((o) => !o)}
+          className="relative h-10 w-10 rounded-lg md:hidden [@media(hover:hover)]:hover:bg-sky-100 active:bg-sky-100"
+        >
+          <span
+            className={`absolute left-2.5 top-[11px] h-0.5 w-5 rounded bg-black transition-transform duration-300 ${isOpen 
+              ? "translate-y-2 rotate-45" : "translate-y-0"}`}
+          />
+          <span
+            className={`absolute left-2.5 top-[19px] h-0.5 w-5 rounded bg-black transition-opacity duration-300 ${isOpen 
+              ? "opacity-0" : "opacity-100"}`}
+          />
+          <span
+            className={`absolute left-2.5 top-[27px] h-0.5 w-5 rounded bg-black transition-transform duration-300 ${isOpen 
+              ? "-translate-y-2 -rotate-45" : "translate-y-0"}`}
+          />
+        </button>
       </div>
+
+      <ul
+        className={`absolute inset-x-0 top-full bg-white py-2 shadow-md transition-all duration-300 md:hidden ${isOpen 
+          ? "visible opacity-100" : "invisible opacity-0"}`}
+      >
+        {links.map((link) => (
+          <li key={link.href}>
+            <Link
+              href={link.href}
+              className={`block text-center px-6 py-3 text-sm ${isActive(link.href)
+                ? "bg-sky-500 text-white" : "text-black active:bg-sky-100 [@media(hover:hover)]:hover:bg-sky-100"
+                }`}
+            >
+              {link.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </header>
   );
-} 
+}
