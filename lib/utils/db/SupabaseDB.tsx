@@ -3,6 +3,14 @@ import DatabaseInterface from "./DatabaseInterface";
 
 // WIP
 // WILL BE USED TO REPLACE CURRENT SUPABASE DB ABSOLUTE RELIANCE
+
+// Informal Documentation:
+// Wrapper for supabase-js taht implements DatabaseInterface.
+//
+// Usage Guide:
+// Instatiate the class and provide either a client-side or server-side
+// Supabase Client (SupabaseClient).
+// Done.
 export default class SupabaseDB implements DatabaseInterface {
     private client: SupabaseClient;
 
@@ -10,8 +18,13 @@ export default class SupabaseDB implements DatabaseInterface {
         this.client = client;
     }
 
-    async insert() {
-        
+    async insert(
+        into: string,
+        values: {key: string, value: any}[]
+    ) {
+        const { error } = await this.client
+        .from(into)
+        .insert(values);
     }
 
     async select(                                       // brother
@@ -25,13 +38,13 @@ export default class SupabaseDB implements DatabaseInterface {
         lte?:   {column: string, value: any}[],         // Less Than or Equal
         or?:    {column: string, value: any}[],         // Or
     ) {
-        let query = client
+        let query = this.client
         .from(from)
-        .select()
+        .select(select)
 
         if(eq) {
             for(const value of eq) {
-                query == query.eq(value.column, value.value);
+                query = query.eq(value.column, value.value);
             }
         }
         if(neq) {
@@ -63,7 +76,7 @@ export default class SupabaseDB implements DatabaseInterface {
             }
         }
 
-        ({ data, error }) = await query;
+        const { data, error } = await query;
         if(error) throw error;
         return data;
     }

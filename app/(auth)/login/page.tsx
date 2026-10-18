@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Eye, EyeOff } from 'lucide-react';
+import SupabaseAuth from "@/lib/utils/auth/SupabaseAuth";
+import AuthenticationInterface from "@/lib/utils/auth/AuthenticationInterface";
 
 //TO DO:
 // Cookies/Session thing
@@ -29,10 +31,13 @@ export default function Home() {
 
     const supabase = createClient();
 
+    const auth: AuthenticationInterface = new SupabaseAuth(supabase);
+
     setIsLoading(true);
     setError(null);
 
     try {
+      /* OLD METHOD
       const { error } = await supabase.auth.signInWithPassword({
         email,
         password,
@@ -41,6 +46,9 @@ export default function Home() {
       if (error) {
         throw error;
       }
+      */
+
+      await auth.login(email, password);  // This throws an error by itself.
 
       router.push("/dashboard");
       router.refresh();
