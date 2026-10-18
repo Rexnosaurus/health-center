@@ -1,4 +1,5 @@
 import AuthenticationInterface from './AuthenticationInterface';
+import { SupabaseClient } from '@supabase/supabase-js';
 
 export default class SupabaseAuth implements AuthenticationInterface {
     private client: SupabaseClient;

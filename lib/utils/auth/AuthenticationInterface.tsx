@@ -1,3 +1,3 @@
 export default interface AuthenticationInterface {
-    login(username: string, password: string);
+    login(username: string, password: string): Promise<void>;
 }
