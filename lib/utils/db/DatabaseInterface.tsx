@@ -2,15 +2,15 @@
 
 export default interface DatabaseInterface {
     // Create
-    insert(...queryParameters: any[]): Promise<any[]> | Promise<void>;
+    insert(...queryParameters: unknown[]): Promise<unknown[]> | Promise<void>;
 
     // Read
-    select(...queryParameters: any[]): Promise<any[]> | Promise<void>;
+    select(...queryParameters: unknown[]): Promise<unknown[]> | Promise<void>;
 
     // Update
-    update(...queryParameters: any[]): Promise<any[]> | Promise<void>;
+    update(...queryParameters: unknown[]): Promise<unknown[]> | Promise<void>;
 
     // Delete
-    delete(...queryParameters: any[]): Promise<any[]> | Promise<void>;
+    delete(...queryParameters: unknown[]): Promise<unknown[]> | Promise<void>;
 
 }

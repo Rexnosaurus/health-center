@@ -20,23 +20,23 @@ export default class SupabaseDB implements DatabaseInterface {
 
     async insert(
         into: string,
-        values: {key: string, value: any}[]
+        values: {key: string, value: unknown}[]
     ) {
         const { error } = await this.client
         .from(into)
         .insert(values);
     }
 
-    async select(                                       // brother
+    async select(                                           // brother
         from:   string,
         select: string,
-        eq?:    {column: string, value: any}[],         // Equal
-        neq?:   {column: string, value: any}[],         // Not Equal
-        gt?:    {column: string, value: any}[],         // Greater Than
-        gte?:   {column: string, value: any}[],         // Greater Than or Equal
-        lt?:    {column: string, value: any}[],         // Less Than
-        lte?:   {column: string, value: any}[],         // Less Than or Equal
-        or?:    {column: string, value: any}[],         // Or
+        eq?:    {column: string, value: unknown}[],         // Equal
+        neq?:   {column: string, value: unknown}[],         // Not Equal
+        gt?:    {column: string, value: unknown}[],         // Greater Than
+        gte?:   {column: string, value: unknown}[],         // Greater Than or Equal
+        lt?:    {column: string, value: unknown}[],         // Less Than
+        lte?:   {column: string, value: unknown}[]          // Less Than or Equal
+        // or?:    {column: string, value: unknown}[],      // Or | Needs to be SANITIZED.
     ) {
         let query = this.client
         .from(from)
@@ -70,11 +70,16 @@ export default class SupabaseDB implements DatabaseInterface {
                 query = query.lte(value.column, value.value);
             }
         }
+
+        /*
+        REMOVED DURING DEVELOPMENT
+        PLEASE ADD PROPER SANITATION BEFORE RE-IMPLEMENTING
         if(or) {
             for(const value of or) {
                 query = query.or(value.column, value.value);
             }
         }
+        */
 
         const { data, error } = await query;
         if(error) throw error;
