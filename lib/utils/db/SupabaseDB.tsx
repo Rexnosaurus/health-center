@@ -1,16 +1,32 @@
 import { SupabaseClient } from "@supabase/supabase-js";
-import DatabaseInterface from "./DatabaseInterface";
+import DatabaseInterface, { Filters, Data } from "./DatabaseInterface";
 
 // WIP
 // WILL BE USED TO REPLACE CURRENT SUPABASE DB ABSOLUTE RELIANCE
 
 // Informal Documentation:
-// Wrapper for supabase-js taht implements DatabaseInterface.
+// Wrapper for supabase-js that implements DatabaseInterface.
 //
 // Usage Guide:
 // Instatiate the class and provide either a client-side or server-side
 // Supabase Client (SupabaseClient).
 // Done.
+
+interface SupabaseData extends Data {
+    status: number;
+    statusText: string;
+    data?: unknown[] | null;
+    error?: unknown | null;
+    count?: number | null;
+}
+
+// Type for optional options in queries
+interface QueryOptions {
+    count?: 'exact' | 'planned' | 'estimated';  // Usable for all queries
+    defaultToNull?: boolean;                    // Only used for insert()
+    head?: boolean;                             // Only used for select()
+}
+
 export default class SupabaseDB implements DatabaseInterface {
     private client: SupabaseClient;
 
@@ -18,79 +34,148 @@ export default class SupabaseDB implements DatabaseInterface {
         this.client = client;
     }
 
+    // CREATE
     async insert(
         into: string,
-        values: {key: string, value: unknown}[]
+        values: { [key: string]: unknown } | { [key: string]: unknown }[],
+        returnRows?: boolean,
+        options?: QueryOptions,
     ) {
-        const { error } = await this.client
-        .from(into)
-        .insert(values);
+        // TypeScript why do I have to condition these
+        // this high up. I hate this TS(2589).
+        // - Yuuna
+        if(returnRows) {
+            const query = this.client
+            .from(into)
+            .insert(values, options)
+            .select();
+
+            const { status, statusText, data, error, count } = await query;
+            const returnable: SupabaseData = { 
+                status: status,
+                statusText: statusText,
+                data: data,
+                error: error,
+                count: count
+            };
+            
+            return returnable;
+        }
+        else {
+            const query = this.client
+            .from(into)
+            .insert(values, options);
+
+            const { status, statusText, data, error, count } = await query;
+            const returnable: SupabaseData = { 
+                status: status,
+                statusText: statusText,
+                data: data,
+                error: error,
+                count: count
+            };
+            
+            return returnable;
+        }
     }
 
-    async select(                                           // brother
+    // READ
+    async select(
         from:   string,
         select: string,
-        eq?:    {column: string, value: unknown}[],         // Equal
-        neq?:   {column: string, value: unknown}[],         // Not Equal
-        gt?:    {column: string, value: unknown}[],         // Greater Than
-        gte?:   {column: string, value: unknown}[],         // Greater Than or Equal
-        lt?:    {column: string, value: unknown}[],         // Less Than
-        lte?:   {column: string, value: unknown}[]          // Less Than or Equal
-        // or?:    {column: string, value: unknown}[],      // Or | Needs to be SANITIZED.
+        filters?: Filters[],
+        options?: QueryOptions,
     ) {
         let query = this.client
         .from(from)
-        .select(select)
+        .select(select, options)
 
-        if(eq) {
-            for(const value of eq) {
-                query = query.eq(value.column, value.value);
-            }
-        }
-        if(neq) {
-            for(const value of neq) {
-                query = query.neq(value.column, value.value);
-            }
-        }
-        if(gt) {
-            for(const value of gt) {
-                query = query.gt(value.column, value.value);
-            }        }
-        if(gte) {
-            for(const value of gte) {
-                query = query.gte(value.column, value.value);
-            }
-        }
-        if(lt) {
-            for(const value of lt) {
-                query = query.lt(value.column, value.value);
-            }        }
-        if(lte) {
-            for(const value of lte) {
-                query = query.lte(value.column, value.value);
+        if(filters && filters.length > 0) {
+            for(const filter of filters) {
+                switch(filter.operator) {
+                    case 'eq': query = query.eq(filter.target, filter.value); break;
+                    case 'neq': query = query.neq(filter.target, filter.value); break;
+                    case 'gt': query = query.gt(filter.target, filter.value); break;
+                    case 'gte': query = query.gte(filter.target, filter.value); break;
+                    case 'lt': query = query.lt(filter.target, filter.value); break;
+                    case 'lte': query = query.lte(filter.target, filter.value); break;
+                }
             }
         }
 
-        /*
-        REMOVED DURING DEVELOPMENT
-        PLEASE ADD PROPER SANITATION BEFORE RE-IMPLEMENTING
-        if(or) {
-            for(const value of or) {
-                query = query.or(value.column, value.value);
-            }
-        }
-        */
+        const { status, statusText, data, error, count } = await query;
+        const returnable: SupabaseData = { 
+            status: status,
+            statusText: statusText,
+            data: options?.count ? (options?.head ? undefined : data) : data,
+            error: error,
+            count: count
+        };
 
-        const { data, error } = await query;
-        if(error) throw error;
-        return data;
+        return returnable;
     }
 
-    async update() {
-        
+    // UPDATE
+    async update(
+        from: string,
+        value: {column: string, newValue: unknown},
+        returnRows?: boolean,
+        filters?: Filters[],
+        options?: QueryOptions
+    ) {
+        // GAHHHHHHHHHHHHHHHHH
+        let query = this.client
+            .from(from)
+            .update(value)
+            
+        if(filters && filters.length > 0) {
+            for(const filter of filters) {
+                switch(filter.operator) {
+                    case 'eq': query = query.eq(filter.target, filter.value); break;
+                    case 'neq': query = query.neq(filter.target, filter.value); break;
+                    case 'gt': query = query.gt(filter.target, filter.value); break;
+                    case 'gte': query = query.gte(filter.target, filter.value); break;
+                    case 'lt': query = query.lt(filter.target, filter.value); break;
+                    case 'lte': query = query.lte(filter.target, filter.value); break;
+                }
+            }
+        }
+
+        if(returnRows) {
+            const selected = query.select();
+            const { status, statusText, data, error, count } = await selected;
+            const returnable: SupabaseData = { 
+                status: status,
+                statusText: statusText,
+                data: options?.count ? (options?.head ? undefined : data) : data,
+                error: error,
+                count: count
+            };
+
+            return returnable;
+        }
+        else {
+            const { status, statusText, data, error, count } = await query;
+            const returnable: SupabaseData = { 
+                status: status,
+                statusText: statusText,
+                data: options?.count ? (options?.head ? undefined : data) : data,
+                error: error,
+                count: count
+            };
+
+            return returnable;
+        }
     }
 
-    async delete() {
-        
+    async delete(
+        from: string,
+        column: string,
+        values: unknown | unknown[],
+        mode: 'archive' | 'delete',
+        options?: QueryOptions
+    ) {
+        // To be implemented
+        return;
     }
 }
