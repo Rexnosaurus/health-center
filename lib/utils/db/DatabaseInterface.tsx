@@ -1,4 +1,14 @@
-// IMPLEMENT THIS INTERFACE TO USE OTHER DATABASE MODULES.
+// Informal Documentation:
+// This interface should be used to decouple database implementations
+// from the application. Utilized databases should be wrapped with
+// an implementation of this interface.
+//
+// Informal Modules and Sub-modules Documentation:
+// - INTERFACE Filters: This interface defines filter operations, operators, and operands.
+// - INTERFACE Data:    This interface is used as a return type for all queries.
+//                      Used as a type for filter parameters of queries.
+//                      It has no specific members by design. Implementing classes
+//                      should make their own Data implementation with their own members.
 
 // Copilot
 export interface Filters {
@@ -8,7 +18,7 @@ export interface Filters {
 }
 
 export interface Data {
-    [key: string]: unknown;
+        [key: string]: unknown;
 }
 
 export default interface DatabaseInterface {

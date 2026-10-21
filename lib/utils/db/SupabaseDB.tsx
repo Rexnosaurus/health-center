@@ -1,7 +1,6 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import DatabaseInterface, { Filters, Data } from "./DatabaseInterface";
 
-// WIP
 // WILL BE USED TO REPLACE CURRENT SUPABASE DB ABSOLUTE RELIANCE
 
 // Informal Documentation:
@@ -9,8 +8,13 @@ import DatabaseInterface, { Filters, Data } from "./DatabaseInterface";
 //
 // Usage Guide:
 // Instatiate the class and provide either a client-side or server-side
+//
 // Supabase Client (SupabaseClient).
-// Done.
+// Done. 
+//
+// Informal Modules and Sub-modules:
+// - INTERFACE SupabaseData: An implementation of Data from DatabaseInterface.
+// - INTERFACE QueryOptions: Optional options for queries.
 
 interface SupabaseData extends Data {
     status: number;
@@ -123,7 +127,6 @@ export default class SupabaseDB implements DatabaseInterface {
         filters?: Filters[],
         options?: QueryOptions
     ) {
-        // GAHHHHHHHHHHHHHHHHH
         let query = this.client
             .from(from)
             .update(value)
@@ -176,6 +179,14 @@ export default class SupabaseDB implements DatabaseInterface {
         options?: QueryOptions
     ) {
         // To be implemented
-        return;
+        switch(mode) {
+            case "archive":
+                // Move entry to an archive table.
+                break;
+
+            case "delete":
+                // True entry deletion.
+                break;
+        }
     }
 }
