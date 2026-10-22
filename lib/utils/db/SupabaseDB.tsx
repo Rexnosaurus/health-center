@@ -8,11 +8,10 @@ import DatabaseInterface, { Filters, Data } from "./DatabaseInterface";
 //
 // Usage Guide:
 // Instatiate the class and provide either a client-side or server-side
-//
 // Supabase Client (SupabaseClient).
 // Done. 
 //
-// Informal Modules and Sub-modules:
+// Informal Modules and Sub-modules Documentation:
 // - INTERFACE SupabaseData: An implementation of Data from DatabaseInterface.
 // - INTERFACE QueryOptions: Optional options for queries.
 
