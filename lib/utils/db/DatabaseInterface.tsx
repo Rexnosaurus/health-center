@@ -18,7 +18,7 @@ export interface Filters {
 }
 
 export interface Data {
-        [key: string]: unknown;
+    [key: string]: unknown;
 }
 
 export default interface DatabaseInterface {
