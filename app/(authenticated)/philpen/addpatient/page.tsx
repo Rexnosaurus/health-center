@@ -302,14 +302,14 @@ export default function AddPatientPhilPEN() {
         const { error: assessErr } = await db.insert(
             "risk_assessments",
             {
-        
+
             }
         )
         */
     }
 
     return (
-        <div className="grid h-full grid-cols-[300px_1fr] grid-rows-1 overflow-y-hidden bg-[#CEE2FF]">
+        <div className="grid h-dvh grid-cols-[300px_1fr] grid-rows-1 overflow-y-hidden bg-[#CEE2FF]">
             {/* ASIDE: form parts tracker */}
             <aside className="overflow-y-auto p-6">
                 <nav className="rounded-2xl border border-black bg-white p-4">
@@ -437,7 +437,7 @@ export default function AddPatientPhilPEN() {
                                                                 className="col-span-6"
                                                                 onChange={(e) => setForm({ ...form, hxheartattack: e.target.value })}
                                                                 options={[
-                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
                                                                 ]}
                                                             />
@@ -448,7 +448,7 @@ export default function AddPatientPhilPEN() {
                                                                 className="col-span-6"
                                                                 onChange={(e) => setForm({ ...form, hxheartattackfamily: e.target.value })}
                                                                 options={[
-                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
                                                                 ]}
                                                             />
@@ -459,7 +459,7 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.hypertension}
                                                                 onChange={(e) => setForm({ ...form, hypertension: e.target.value })}
                                                                 options={[
-                                                                    { value: "yes", label: "YES" },
+                                                                    { value: "yes", label: "yes" },
                                                                     { value: "no", label: "NO" },
                                                                     { value: "dont_know", label: "I DON'T KNOW" },
 
@@ -472,7 +472,7 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.onmeds_hypertension}
                                                                 onChange={(e) => setForm({ ...form, onmeds_hypertension: e.target.value })}
                                                                 options={[
-                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
                                                                 ]}
                                                             />
@@ -483,7 +483,7 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.diabetes}
                                                                 onChange={(e) => setForm({ ...form, diabetes: e.target.value })}
                                                                 options={[
-                                                                    { value: "yes", label: "YES" },
+                                                                    { value: "yes", label: "yes" },
                                                                     { value: "no", label: "NO" },
                                                                     { value: "dont_know", label: "I DON'T KNOW" },
 
@@ -496,7 +496,7 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.onmeds_diabetes}
                                                                 onChange={(e) => setForm({ ...form, onmeds_diabetes: e.target.value })}
                                                                 options={[
-                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
                                                                 ]}
                                                             />
@@ -507,7 +507,7 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.high_cholesterol}
                                                                 onChange={(e) => setForm({ ...form, high_cholesterol: e.target.value })}
                                                                 options={[
-                                                                    { value: "yes", label: "YES" },
+                                                                    { value: "yes", label: "yes" },
                                                                     { value: "no", label: "NO" },
                                                                     { value: "dont_know", label: "I DON'T KNOW" },
                                                                 ]}
@@ -519,7 +519,7 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.onmeds_cholesterol}
                                                                 onChange={(e) => setForm({ ...form, onmeds_cholesterol: e.target.value })}
                                                                 options={[
-                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
                                                                 ]}
                                                             />
@@ -554,7 +554,7 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.currentsmoker}
                                                                 onChange={(e) => setForm({ ...form, currentsmoker: e.target.value })}
                                                                 options={[
-                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
                                                                 ]}
                                                             />
@@ -565,8 +565,11 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.durationsmoking}
                                                                 onChange={(e) => setForm({ ...form, durationsmoking: e.target.value })}
                                                                 options={[
-                                                                    { value: "Yes", label: "Yes" },
-                                                                    { value: "no", label: "No" },
+                                                                    { value: "less_than_1_year", label: "less than 1 year" },
+                                                                    { value: "1_to_5_years", label: "1 to 5 years" },
+                                                                    { value: "more_than_5_years", label: "More Than 5 years" },
+                                                                    
+                                                                    
                                                                 ]}
                                                             />
                                                             <Radio_Field
@@ -576,7 +579,7 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.formersmoker}
                                                                 onChange={(e) => setForm({ ...form, formersmoker: e.target.value })}
                                                                 options={[
-                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
                                                                 ]}
                                                             />
@@ -587,7 +590,7 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.harddrinker}
                                                                 onChange={(e) => setForm({ ...form, harddrinker: e.target.value })}
                                                                 options={[
-                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
                                                                 ]}
                                                             />
@@ -600,7 +603,7 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.exercise}
                                                                 onChange={(e) => setForm({ ...form, exercise: e.target.value })}
                                                                 options={[
-                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
                                                                 ]}
                                                             />
@@ -611,8 +614,8 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.freqex}
                                                                 onChange={(e) => setForm({ ...form, freqex: e.target.value })}
                                                                 options={[
-                                                                    { value: "Yes", label: "Yes" },
-                                                                    { value: "no", label: "No" },
+                                                                    { value: "up_to_3_per_week", label: "up to 3 per week" },
+                                                                    { value: "3_or_more_per_week", label: "3 or more per week" },
                                                                 ]}
                                                             />
 
@@ -624,7 +627,7 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.balanced_diet}
                                                                 onChange={(e) => setForm({ ...form, balanced_diet: e.target.value })}
                                                                 options={[
-                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
                                                                 ]}
                                                             />
@@ -635,7 +638,7 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.sleep_6_hours}
                                                                 onChange={(e) => setForm({ ...form, sleep_6_hours: e.target.value })}
                                                                 options={[
-                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
                                                                 ]}
                                                             />
