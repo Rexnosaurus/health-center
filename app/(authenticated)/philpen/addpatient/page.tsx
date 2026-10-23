@@ -302,7 +302,8 @@ export default function AddPatientPhilPEN() {
                 ldl: form.ldl,
                 hdl: form.hdl,
                 microalbuminuria: form.microalbuminuria,
-                bp1streading: form.bp
+                bp1streading: form.bp1streading,
+                bp2ndreading: form.bp2ndreading
             },
             true
         );
@@ -310,19 +311,6 @@ export default function AddPatientPhilPEN() {
         if(riskErr) {
             console.log(riskErr);
         }
-        }
-
-        /*
-        
-    
-        // Risk Assessment Query
-        const { error: assessErr } = await db.insert(
-            "risk_assessments",
-            {
-        
-            }
-        )
-        */
     }
 
     return (
