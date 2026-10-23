@@ -85,7 +85,7 @@ function Radio_Field({
     return (
         <div role="radiogroup" className={`flex flex-col gap-1 ${className}`}>
             <span className="text-xs font-medium uppercase">{label}</span>
-            <div className="flex h-10 items-center gap-2">  
+            <div className="flex h-10 items-center gap-2">
                 {options.map((opt) => (
                     <label key={opt.value} className="cursor-pointer">
                         <input
@@ -137,7 +137,8 @@ const EMPTY_FIELDS = {
     onmeds_diabetes: "",
     high_cholesterol: "",
     onmeds_cholesterol: "",
-    bp: "",
+    bp1streading: "",
+    bp2ndreading: "",
     currentsmoker: "",
     durationsmoking: "",
     formersmoker: "",
@@ -160,11 +161,18 @@ export default function AddPatientPhilPEN() {
     const [form, setForm] = useState(EMPTY_FIELDS);
 
     function getAge() {
-        let b = new Date(form.birth_date);
-        let today = new Date();
+        let birthDate = new Date(form.birth_date);
+        const today = new Date();
 
-        let age = today.getFullYear() - b.getFullYear();
+        let age = today.getFullYear() - birthDate.getFullYear();
+        const monthDifference = today.getMonth() - birthDate.getMonth();
         console.log(age)
+
+        if (monthDifference < 0 ||
+            (monthDifference === 0 && today.getDate() < birthDate.getDate())
+        ) {
+            age--;
+        }
         return age
     }
 
@@ -197,7 +205,7 @@ export default function AddPatientPhilPEN() {
     async function submitFieldData() {
         const supabase = createClient();
         const db: DatabaseInterface = new SupabaseDB(supabase);
-        
+
         let patientId;
 
         // Check if Patient exists in records
@@ -240,10 +248,10 @@ export default function AddPatientPhilPEN() {
                 },
                 true
             );
-            
+
             patientId = (patientData as { patient_id: number }[])[0].patient_id;
-            
-            if(process.env.NODE_ENV === "development") console.log(`Inserted patient data: ${patientId}`);
+
+            if (process.env.NODE_ENV === "development") console.log(`Inserted patient data: ${patientId}`);
             if (patientErr) {
                 console.log(`Error: ${patientErr}`);
             }
@@ -294,14 +302,14 @@ export default function AddPatientPhilPEN() {
         const { error: assessErr } = await db.insert(
             "risk_assessments",
             {
-
+        
             }
         )
         */
     }
 
     return (
-        <div className="grid h-full grid-cols-[300px_1fr] grid-rows-1 overflow-hidden bg-[#CEE2FF]">
+        <div className="grid h-full grid-cols-[300px_1fr] grid-rows-1 overflow-y-hidden bg-[#CEE2FF]">
             {/* ASIDE: form parts tracker */}
             <aside className="overflow-y-auto p-6">
                 <nav className="rounded-2xl border border-black bg-white p-4">
@@ -340,7 +348,7 @@ export default function AddPatientPhilPEN() {
             </aside>
 
             {/* RIGHT COLUMN */}
-            <div className="flex min-h-0 flex-col">
+            <div className="flex h-full min-h-0 flex-col">
                 <header className="px-6 pb-4 pt-6">
                     <p className="text-xs font-medium uppercase text-[#a24b27]">
                         Add patient · New entry
@@ -394,15 +402,15 @@ export default function AddPatientPhilPEN() {
                                                 <div className="grid grid-cols-12 gap-4">
                                                     {/* Patient Info */}
                                                     <Field label="Date of Assessment" type="date" className="col-span-2 truncate" name="assessment_date" value={form.assessment_date} onChange={handleChange} />
-                                                    <Field label="No." className="col-span-2" name="patient_no" value={form.patient_no} onChange={handleChange} />
+                                                    <Field label="No." className="col-span-2 hidden" name="patient_no" value={form.patient_no} onChange={handleChange} />
                                                     <Field label="Family serial no." className="col-span-2" name="family_serial_no" value={form.family_serial_no} onChange={handleChange} />
                                                     <div className="col-span-6" />
                                                     <Field label="Last name" className="col-span-5" name="last_name" value={form.last_name} onChange={handleChange} />
                                                     <Field label="First name" className="col-span-5" name="first_name" value={form.first_name} onChange={handleChange} />
                                                     <Field label="M.I." className="col-span-2" name="middle_initial" value={form.middle_initial} onChange={handleChange} />
                                                     <Field label="Complete address" className="col-span-12" name="address" value={form.address} onChange={handleChange} />
-                                                    <Field label="Date of birth" type="date" className="col-span-2" name="birth_date" value={form.birth_date} onChange={handleChange} />
-                                                    <Field label="Age" className="col-span-1" value={getAge()} disabled />
+                                                    <Field label="Date of birth" type="date" className="col-span-2" name="birth_date" value={form.birth_date} onChange={handleChange}onClick={() => { getAge()}} />
+                                                    <Field label="Age" className="col-span-1" disabled />
                                                     <Select_Field label="Sex" className="col-span-1" name="sex" value={form.sex} onChange={handleChange}
                                                         options={[
                                                             { value: "Male", label: "Male" },
@@ -426,7 +434,7 @@ export default function AddPatientPhilPEN() {
                                                                 label="History of heart attack"
                                                                 name="hxheartattack"
                                                                 value={form.hxheartattack}
-                                                                className="col-span-3"
+                                                                className="col-span-6"
                                                                 onChange={(e) => setForm({ ...form, hxheartattack: e.target.value })}
                                                                 options={[
                                                                     { value: "Yes", label: "Yes" },
@@ -437,7 +445,7 @@ export default function AddPatientPhilPEN() {
                                                                 label="History of heart attack in first degree relative"
                                                                 name="hxheartattack_stroke"
                                                                 value={form.hxheartattackfamily}
-                                                                className="col-span-3"
+                                                                className="col-span-6"
                                                                 onChange={(e) => setForm({ ...form, hxheartattackfamily: e.target.value })}
                                                                 options={[
                                                                     { value: "Yes", label: "Yes" },
@@ -447,71 +455,72 @@ export default function AddPatientPhilPEN() {
                                                             <Radio_Field
                                                                 label="Hypertension"
                                                                 name="hypertension"
-                                                                className="col-span-3 text-nowrap"
+                                                                className="col-span-6 text-nowrap"
                                                                 value={form.hypertension}
                                                                 onChange={(e) => setForm({ ...form, hypertension: e.target.value })}
                                                                 options={[
-                                                                    { value: "no", label: "NO" },
                                                                     { value: "yes", label: "YES" },
+                                                                    { value: "no", label: "NO" },
                                                                     { value: "dont_know", label: "I DON'T KNOW" },
-                                                                    
+
                                                                 ]}
                                                             />
                                                             <Radio_Field
                                                                 label="If yes, taking medications"
                                                                 name="onmeds_heypertension"
-                                                                className="col-span-3"
-                                                                value={form.diabetes}
-                                                                onChange={(e) => setForm({ ...form, diabetes: e.target.value })}
+                                                                className="col-span-6"
+                                                                value={form.onmeds_hypertension}
+                                                                onChange={(e) => setForm({ ...form, onmeds_hypertension: e.target.value })}
                                                                 options={[
-                                                                    { value: "no", label: "NO" },
-                                                                    { value: "yes", label: "YES" },
+                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "no", label: "No" },
                                                                 ]}
                                                             />
                                                             <Radio_Field
                                                                 label="Diabetes mellitus"
                                                                 name="diabetes"
-                                                                className="col-span-3 text-nowrap"
+                                                                className="col-span-6 text-nowrap"
                                                                 value={form.diabetes}
                                                                 onChange={(e) => setForm({ ...form, diabetes: e.target.value })}
                                                                 options={[
-                                                                    { value: "no", label: "NO" },
                                                                     { value: "yes", label: "YES" },
+                                                                    { value: "no", label: "NO" },
                                                                     { value: "dont_know", label: "I DON'T KNOW" },
+
                                                                 ]}
                                                             />
                                                             <Radio_Field
                                                                 label="If yes, taking medications"
                                                                 name="onmeds_diabetes"
-                                                                className="col-span-3"
-                                                                value={form.diabetes}
-                                                                onChange={(e) => setForm({ ...form, diabetes: e.target.value })}
+                                                                className="col-span-6"
+                                                                value={form.onmeds_diabetes}
+                                                                onChange={(e) => setForm({ ...form, onmeds_diabetes: e.target.value })}
                                                                 options={[
-                                                                    { value: "no", label: "NO" },
-                                                                    { value: "yes", label: "YES" },
+                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "no", label: "No" },
                                                                 ]}
                                                             />
                                                             <Radio_Field
                                                                 label="High cholesterol"
                                                                 name="high_cholesterol"
-                                                                className="col-span-3 text-nowrap"
+                                                                className="col-span-6 text-nowrap"
                                                                 value={form.high_cholesterol}
                                                                 onChange={(e) => setForm({ ...form, high_cholesterol: e.target.value })}
                                                                 options={[
-                                                                    { value: "no", label: "NO" },
                                                                     { value: "yes", label: "YES" },
+                                                                    { value: "no", label: "NO" },
                                                                     { value: "dont_know", label: "I DON'T KNOW" },
                                                                 ]}
                                                             />
                                                             <Radio_Field
                                                                 label="If yes, taking medications"
                                                                 name="onmeds_cholesterol"
-                                                                className="col-span-3"
-                                                                value={form.diabetes}
-                                                                onChange={(e) => setForm({ ...form, diabetes: e.target.value })}
+                                                                className="col-span-6"
+                                                                value={form.onmeds_cholesterol}
+                                                                onChange={(e) => setForm({ ...form, onmeds_cholesterol: e.target.value })}
                                                                 options={[
-                                                                    { value: "no", label: "NO" },
-                                                                    { value: "yes", label: "YES" },
+                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "no", label: "No" },
                                                                 ]}
                                                             />
                                                         </div>
@@ -521,13 +530,23 @@ export default function AddPatientPhilPEN() {
                                                         <h1 className="col-span-12 text-sm">Lifestyle & Vitals</h1>
                                                         <hr className="border-black/30 py-1" />
                                                         <div className="grid grid-cols-12 md:grid-cols-12 gap-4 divide-x divide-gray-300">
+                                                            <h1 className="col-span-12">Blood pressure (with use of digital device)</h1>
                                                             <Field
-                                                                label="Blood pressure (with use of digital device)"
-                                                                name="bp"
-                                                                className="col-span-3"
-                                                                value={form.bp}
-                                                                onChange={(e) => setForm({ ...form, bp: e.target.value })}
+                                                                label="Blood pressure 1st Reading"
+                                                                name="bp1streading"
+                                                                className="col-span-6"
+                                                                value={form.bp1streading}
+                                                                onChange={(e) => setForm({ ...form, bp1streading: e.target.value })}
                                                             />
+                                                            <Field
+                                                                label="Blood pressure 2nd Reading"
+                                                                name="bp2ndreading"
+                                                                className="col-span-6"
+                                                                value={form.bp2ndreading}
+                                                                onChange={(e) => setForm({ ...form, bp2ndreading: e.target.value })}
+                                                            />
+                                                            <hr className="col-span-12"/>
+                                                            <h1 className="col-span-12">Smoking History</h1>
                                                             <Radio_Field
                                                                 label="Current Smoker"
                                                                 name="currentsmoker"
@@ -535,8 +554,8 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.currentsmoker}
                                                                 onChange={(e) => setForm({ ...form, currentsmoker: e.target.value })}
                                                                 options={[
-                                                                    { value: "no", label: "NO" },
-                                                                    { value: "yes", label: "YES" },
+                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "no", label: "No" },
                                                                 ]}
                                                             />
                                                             <Radio_Field
@@ -546,8 +565,8 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.durationsmoking}
                                                                 onChange={(e) => setForm({ ...form, durationsmoking: e.target.value })}
                                                                 options={[
-                                                                    { value: "no", label: "NO" },
-                                                                    { value: "yes", label: "YES" },
+                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "no", label: "No" },
                                                                 ]}
                                                             />
                                                             <Radio_Field
@@ -557,8 +576,8 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.formersmoker}
                                                                 onChange={(e) => setForm({ ...form, formersmoker: e.target.value })}
                                                                 options={[
-                                                                    { value: "no", label: "NO" },
-                                                                    { value: "yes", label: "YES" },
+                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "no", label: "No" },
                                                                 ]}
                                                             />
                                                             <Radio_Field
@@ -568,10 +587,12 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.harddrinker}
                                                                 onChange={(e) => setForm({ ...form, harddrinker: e.target.value })}
                                                                 options={[
-                                                                    { value: "no", label: "NO" },
-                                                                    { value: "yes", label: "YES" },
+                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "no", label: "No" },
                                                                 ]}
                                                             />
+                                                            <hr className="col-span-12"/>
+                                                            <h1 className="col-span-12">Lifestyle & Diet</h1>
                                                             <Radio_Field
                                                                 label="Physical exercise?:"
                                                                 name="exercise"
@@ -579,8 +600,8 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.exercise}
                                                                 onChange={(e) => setForm({ ...form, exercise: e.target.value })}
                                                                 options={[
-                                                                    { value: "no", label: "NO" },
-                                                                    { value: "yes", label: "YES" },
+                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "no", label: "No" },
                                                                 ]}
                                                             />
                                                             <Radio_Field
@@ -590,8 +611,8 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.freqex}
                                                                 onChange={(e) => setForm({ ...form, freqex: e.target.value })}
                                                                 options={[
-                                                                    { value: "no", label: "NO" },
-                                                                    { value: "yes", label: "YES" },
+                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "no", label: "No" },
                                                                 ]}
                                                             />
 
@@ -603,8 +624,8 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.balanced_diet}
                                                                 onChange={(e) => setForm({ ...form, balanced_diet: e.target.value })}
                                                                 options={[
-                                                                    { value: "no", label: "NO" },
-                                                                    { value: "yes", label: "YES" },
+                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "no", label: "No" },
                                                                 ]}
                                                             />
                                                             <Radio_Field
@@ -614,8 +635,8 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.sleep_6_hours}
                                                                 onChange={(e) => setForm({ ...form, sleep_6_hours: e.target.value })}
                                                                 options={[
-                                                                    { value: "no", label: "NO" },
-                                                                    { value: "yes", label: "YES" },
+                                                                    { value: "Yes", label: "Yes" },
+                                                                    { value: "no", label: "No" },
                                                                 ]}
                                                             />
                                                         </div>
@@ -686,7 +707,7 @@ export default function AddPatientPhilPEN() {
                         Clear form
                     </button>
                     <div className="flex gap-3">
-                        <button className="rounded-lg border border-slate-400 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-200" onClick={() => getAge()}>
+                        <button className="rounded-lg border border-slate-400 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-200">
                             Save draft
                         </button>
                         <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500" onClick={() => { console.log(form); submitFieldData() }}>
