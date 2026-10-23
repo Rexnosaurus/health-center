@@ -12,4 +12,11 @@ export default class SupabaseAuth implements AuthenticationInterface {
         const { error } = await this.client.auth.signInWithPassword({ email: username, password: password });
         if(error) throw error;
     }
+
+    async getUserId() {
+        const { data: { session }} = await this.client.auth.getSession();
+        if(session) {
+            return session.user.id;
+        }
+    }
 }

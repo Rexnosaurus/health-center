@@ -7,6 +7,8 @@ import React, { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import DatabaseInterface, { Data } from "@/lib/utils/db/DatabaseInterface"
 import SupabaseDB from "@/lib/utils/db/SupabaseDB"
+import AuthenticationInterface from "@/lib/utils/auth/AuthenticationInterface";
+import SupabaseAuth from "@/lib/utils/auth/SupabaseAuth";
 
 //TODO
 // Media Query
@@ -223,6 +225,10 @@ export default function AddPatientPhilPEN() {
             }
         );
 
+        if(checkErr) {
+            console.log(checkErr);
+        }
+
         // Patient does not exist in global patient db
         // Add them to the global patient db
 
@@ -232,7 +238,7 @@ export default function AddPatientPhilPEN() {
                 "patients",
                 {
                     first_name: form.first_name,
-                    middle_name: form.middle_initial,
+                    middle_name: form.middle_initial,   // To be fixed
                     last_name: form.last_name,
                     birth_date: form.birth_date,
                     sex: form.sex,
@@ -251,40 +257,51 @@ export default function AddPatientPhilPEN() {
 
         // Patient exists in the global patient db
         // Use patient id and make a new record in risk assessments
-        else {
-            patientId = (checkData as { patient_id: number }[])[0].patient_id;
-            const { error: riskErr } = await db.insert(
-                "risk_assessments",
-                {
-                    patient_id: patientId,
-                    weight_kg: form.weight_kg,
-                    height_cm: form.height_cm,
-                    assessed_by: "John Doe",    // Replace with getUser
-                    personal_hx_heart_attack_stroke: form.hxheartattack,
-                    family_hx_heart_attack_stroke: form.hxheartattackfamily,
-                    hypertension: form.hypertension,
-                    hypertension_on_meds: form.onmeds_hypertension,
-                    diabetes: form.diabetes,
-                    diabetes_on_meds: form.onmeds_diabetes,
-                    high_cholesterol: form.high_cholesterol,
-                    cholesterol_on_meds: form.onmeds_cholesterol,
-                    currently_smoking: form.currentsmoker,
-                    smoking_duration: form.durationsmoking,
-                    former_smoker: form.formersmoker,
-                    heavy_alcohol: form.harddrinker,
-                    exercises: form.exercise,
-                    exercise_frequency: form.freqex,
-                    balanced_diet: form.balanced_diet,
-                    sleeps_6_hours: form.sleep_6_hours,
-                    hba1c: form.hba1c,
-                    fbs: form.fbs,
-                    total_cholesterol_12m: form.total_cholesterol_12m,
-                    ldl: form.ldl,
-                    hdl: form.hdl,
-                    microalbuminuria: form.microalbuminuria
-                },
-                true
-            )
+        // Trial Test 06:45AM:
+        //  Test 1 - Existing Patient:
+        //  FAIL. UUID getter needed, On Meds fields are not hooked up to their state.
+        
+        patientId = (checkData as { patient_id: number }[])[0].patient_id;
+        const auth: AuthenticationInterface = new SupabaseAuth(supabase);
+        const userId = (auth as SupabaseAuth).getUserId();
+
+        const { error: riskErr } = await db.insert(
+            "risk_assessments",
+            {
+                patient_id: patientId,                                      // int4, auto
+                weight_kg: parseFloat(form.weight_kg),                      // numeric
+                height_cm: parseFloat(form.height_cm),                      // numeric
+                assessed_by: userId,                                        // UUID, PLEASE REMOVE AFTER TEST
+                personal_hx_heart_attack_stroke: form.hxheartattack,
+                family_hx_heart_attack_stroke: form.hxheartattackfamily,
+                hypertension: form.hypertension,
+                hypertension_on_meds: form.onmeds_hypertension,
+                diabetes: form.diabetes,
+                diabetes_on_meds: form.onmeds_diabetes,
+                high_cholesterol: form.high_cholesterol,
+                cholesterol_on_meds: form.onmeds_cholesterol,
+                currently_smoking: form.currentsmoker,
+                smoking_duration: form.durationsmoking,
+                former_smoker: form.formersmoker,
+                heavy_alcohol: form.harddrinker,
+                exercises: form.exercise,
+                exercise_frequency: form.freqex,
+                balanced_diet: form.balanced_diet,
+                sleeps_6_hours: form.sleep_6_hours,
+                hba1c: form.hba1c,
+                fbs: form.fbs,
+                total_cholesterol_12m: form.total_cholesterol_12m,
+                ldl: form.ldl,
+                hdl: form.hdl,
+                microalbuminuria: form.microalbuminuria,
+                bp1streading: form.bp
+            },
+            true
+        );
+
+        if(riskErr) {
+            console.log(riskErr);
+        }
         }
 
         /*
