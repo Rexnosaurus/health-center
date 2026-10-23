@@ -317,7 +317,7 @@ export default function AddPatientPhilPEN() {
     }
 
     return (
-        <div className="grid h-full grid-cols-[300px_1fr] grid-rows-1 overflow-y-hidden bg-[#CEE2FF]">
+        <div className="grid h-dvh grid-cols-[300px_1fr] grid-rows-1 overflow-y-hidden bg-[#CEE2FF]">
             {/* ASIDE: form parts tracker */}
             <aside className="overflow-y-auto p-6">
                 <nav className="rounded-2xl border border-black bg-white p-4">
@@ -446,6 +446,7 @@ export default function AddPatientPhilPEN() {
                                                                 onChange={(e) => setForm({ ...form, hxheartattack: e.target.value })}
                                                                 options={[
                                                                     { value: "yes", label: "yes" },
+                                                                    { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
                                                                 ]}
                                                             />
@@ -573,8 +574,11 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.durationsmoking}
                                                                 onChange={(e) => setForm({ ...form, durationsmoking: e.target.value })}
                                                                 options={[
-                                                                    { value: "yes", label: "yes" },
-                                                                    { value: "no", label: "No" },
+                                                                    { value: "less_than_1_year", label: "less than 1 year" },
+                                                                    { value: "1_to_5_years", label: "1 to 5 years" },
+                                                                    { value: "more_than_5_years", label: "More Than 5 years" },
+                                                                    
+                                                                    
                                                                 ]}
                                                             />
                                                             <Radio_Field
@@ -619,8 +623,8 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.freqex}
                                                                 onChange={(e) => setForm({ ...form, freqex: e.target.value })}
                                                                 options={[
-                                                                    { value: "yes", label: "yes" },
-                                                                    { value: "no", label: "No" },
+                                                                    { value: "up_to_3_per_week", label: "up to 3 per week" },
+                                                                    { value: "3_or_more_per_week", label: "3 or more per week" },
                                                                 ]}
                                                             />
 
