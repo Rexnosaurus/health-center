@@ -2,10 +2,14 @@
 import Link from "next/link"
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
+import DatabaseInterface from "@/lib/utils/db/DatabaseInterface";
+import SupabaseDB from "@/lib/utils/db/SupabaseDB";
+
 export default function Dashboard() {
-    const [dob, setDob] = useState<Date>()
+
+    
     return (
-        <div className="min-h-screen w-full p-8 bg-blue-200">
+        <div className="fixed inset-x-0 bottom-0 top-[28px] overflow-hidden w-full p-8 bg-blue-200">
             <header className="flex items-start justify-between">
                 <div>
                     <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#a24b27]">PHILPEN</p>

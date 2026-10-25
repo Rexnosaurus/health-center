@@ -28,6 +28,8 @@ interface QueryOptions {
     count?: 'exact' | 'planned' | 'estimated';  // Usable for all queries
     defaultToNull?: boolean;                    // Only used for insert()
     head?: boolean;                             // Only used for select()
+    orderBy: {column: string; ascending?: boolean}
+    limit?: number;
 }
 
 export default class SupabaseDB implements DatabaseInterface {

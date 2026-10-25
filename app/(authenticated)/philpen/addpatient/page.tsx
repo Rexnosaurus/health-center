@@ -3,7 +3,8 @@
 import { Checkbox } from "@radix-ui/react-checkbox";
 import { DropdownMenu } from "@radix-ui/react-dropdown-menu";
 import { propagateServerField } from "next/dist/server/lib/render-server";
-import React, { useRef, useState } from "react";
+
+import React, { useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import DatabaseInterface, { Data } from "@/lib/utils/db/DatabaseInterface"
 import SupabaseDB from "@/lib/utils/db/SupabaseDB"
@@ -162,21 +163,23 @@ export default function AddPatientPhilPEN() {
 
     const [form, setForm] = useState(EMPTY_FIELDS);
 
-    function getAge() {
-        let birthDate = new Date(form.birth_date);
+    const age = useMemo(() => {
+        if (!form.birth_date) return "";
+
+        // Parse "YYYY-MM-DD" manually to avoid timezone shifts
+        const [y, m, d] = form.birth_date.split("-").map(Number);
+        if (!y || !m || !d) return "";
+
         const today = new Date();
+        let years = today.getFullYear() - y;
+        const monthDiff = today.getMonth() + 1 - m;
 
-        let age = today.getFullYear() - birthDate.getFullYear();
-        const monthDifference = today.getMonth() - birthDate.getMonth();
-        console.log(age)
-
-        if (monthDifference < 0 ||
-            (monthDifference === 0 && today.getDate() < birthDate.getDate())
-        ) {
-            age--;
+        if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < d)) {
+            years--;
         }
-        return age
-    }
+
+        return years >= 0 ? String(years) : "";
+    }, [form.birth_date]);
 
     function getBMI() {
         let h = form.height_cm;
@@ -233,7 +236,7 @@ export default function AddPatientPhilPEN() {
             }
         );
 
-        if(checkErr) {
+        if (checkErr) {
             console.log(checkErr);
         }
 
@@ -311,15 +314,24 @@ export default function AddPatientPhilPEN() {
             true
         );
 
-        if(riskErr) {
+        if (riskErr) {
             console.log(riskErr);
         }
     }
 
     return (
-        <div className="grid min-h-full grid-cols-[300px_1fr] grid-rows-1 overflow-y-hidden bg-[#CEE2FF]">
+        <div className="fixed inset-x-0 bottom-0 top-[28px] grid grid-cols-1 grid-rows-[auto_auto_1fr] md:grid-cols-[300px_minmax(0,1fr)] md:grid-rows-[auto_1fr] overflow-hidden bg-[#CEE2FF]">
+            <header className="px-6 pb-4 pt-6 md:col-span-2">
+                <p className="text-xs font-medium uppercase text-[#a24b27]">
+                    Add patient · New entry
+                </p>
+                <h1 className="mt-2 text-4xl font-medium">
+                    PhilPEN Risk Assessment
+                </h1>
+            </header>
+
             {/* ASIDE: form parts tracker */}
-            <aside className="overflow-y-auto py-6 pl-6">
+            <aside className="min-h-0 overflow-y-auto px-6 pb-6 ">
                 <nav className="rounded-2xl border border-black bg-white p-4">
                     <div className="flex items-center justify-between text-xs font-medium uppercase">
                         <span>Form parts</span>
@@ -329,9 +341,9 @@ export default function AddPatientPhilPEN() {
                     </div>
 
                     {/* progress bar follows the active part | dunno how to implement the %*/}
-                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
+                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200 ">
                         <div
-                            className="h-full rounded-full bg-blue-500"
+                            className="h-full rounded-full bg-blue-500 transition-all ease-in-out duration-500"
                             style={{ width: `${(active / total) * 100}%` }}
                         />
                     </div>
@@ -355,39 +367,24 @@ export default function AddPatientPhilPEN() {
                 </nav>
             </aside>
 
-            {/* RIGHT COLUMN */}
-            <div className="flex h-auto min-h-0 flex-col">
-                <header className="px-6 pb-4 pt-6">
-                    <p className="text-xs font-medium uppercase text-[#a24b27]">
-                        Add patient · New entry
-                    </p>
-                    <h1 className="mt-2 text-4xl font-medium">
-                        PhilPEN Risk Assessment
-                    </h1>
-                </header>
-
-                <section className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-6 no-scrollbar">
+            <div className="flex h-full min-h-0 flex-col">
+                <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-6 pb-6">
                     {PARTS.map((p) => {
                         const open = active === p.id;
                         return (
                             <article
                                 key={p.id}
-
-
                                 onFocusCapture={() => setActive(p.id)}
-                                className={`overflow-hidden rounded-xl border bg-white ${open ? "border-slate-600" : "border-slate-400"
-                                    }`}
+                                className={`flex flex-col overflow-hidden rounded-xl border bg-white ${open ? "min-h-0 flex-1 border-slate-600" : "shrink-0 border-slate-400"}`}
                             >
                                 <button
                                     type="button"
                                     onClick={() => goTo(p.id)}
                                     aria-expanded={open}
-                                    className={`flex w-full items-center gap-2 px-4 py-2 text-left ${open ? "bg-[#2474C6] text-white" : "bg-slate-200"
-                                        }`}
+                                    className={`flex w-full shrink-0 items-center gap-2 px-4 py-2 text-left ${open ? "bg-[#2474C6] text-white" : "bg-slate-200"}`}
                                 >
                                     <span
-                                        className={`flex h-7 w-7 px-2 items-center justify-center rounded-md text-xs font-semibold ${open ? "bg-white bg-opacity-20" : "bg-slate-300"
-                                            }`}
+                                        className={`flex h-7 w-7 px-2 items-center justify-center rounded-md text-xs font-semibold ${open ? "bg-white bg-opacity-20" : "bg-slate-300"}`}
                                     >
                                         {pad(p.id)}
                                     </span>
@@ -397,18 +394,11 @@ export default function AddPatientPhilPEN() {
                                     <span className="ml-auto text-xs opacity-70">{p.hint}</span>
                                 </button>
 
-                                <div
-                                    className={`grid transition-all ease-in-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-                                        }`}
-                                >
-                                    <div
-                                        className="min-h-0 overflow-hidden"
-
-                                    >
+                                <div className={`grid min-h-0 transition-all ease-in-out duration-500 ${open ? "flex-1 grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+                                    <div className="min-h-0 overflow-y-auto">
                                         <div className="p-5">
                                             {p.id === 1 && (
                                                 <div className="grid grid-cols-12 gap-4">
-                                                    {/* Patient Info */}
                                                     <Field label="Date of Assessment" type="date" className="col-span-2 truncate" name="assessment_date" value={form.assessment_date} onChange={handleChange} />
                                                     <Field label="No." className="col-span-2 hidden" name="patient_no" value={form.patient_no} onChange={handleChange} />
                                                     <Field label="Family serial no." className="col-span-2" name="family_serial_no" value={form.family_serial_no} onChange={handleChange} />
@@ -417,27 +407,25 @@ export default function AddPatientPhilPEN() {
                                                     <Field label="First name" className="col-span-5" name="first_name" value={form.first_name} onChange={handleChange} />
                                                     <Field label="M.I." className="col-span-2" name="middle_initial" value={form.middle_initial} onChange={handleChange} />
                                                     <Field label="Complete address" className="col-span-12" name="address" value={form.address} onChange={handleChange} />
-                                                    <Field label="Date of birth" type="date" className="col-span-2" name="birth_date" value={form.birth_date} onChange={handleChange}onClick={() => { getAge()}} />
-                                                    <Field label="Age" className="col-span-1" disabled />
+                                                    <Field label="Date of birth" type="date" className="col-span-2" name="birth_date" value={form.birth_date} onChange={handleChange} />
+                                                    <Field label="Age" className="col-span-1" value={age} readOnly />
                                                     <Select_Field label="Sex" className="col-span-1" name="sex" value={form.sex} onChange={handleChange}
                                                         options={[
                                                             { value: "Male", label: "Male" },
                                                             { value: "Female", label: "Female" },
                                                         ]}
                                                     />
-                                                    <Field label="Height (cm)" className="col-span-1 text-nowrap" name="height_cm" value={form.height_cm} onChange={handleChange}/>
-                                                    <Field label="Weight (kg)" className="col-span-1 text-nowrap" name="weight_kg" value={form.weight_kg} onChange={handleChange}/>
-
+                                                    <Field label="Height (cm)" className="col-span-1 text-nowrap" name="height_cm" value={form.height_cm} onChange={handleChange} />
+                                                    <Field label="Weight (kg)" className="col-span-1 text-nowrap" name="weight_kg" value={form.weight_kg} onChange={handleChange} />
                                                 </div>
                                             )}
 
                                             {p.id === 2 && (
                                                 <div className="space-y-4">
-                                                    {/* Medical History */}
                                                     <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
                                                         <h1 className="col-span-12 text-sm">Medical History</h1>
                                                         <hr className="border-black/30 py-1" />
-                                                        <div className="grid grid-cols-12 md:grid-cols-12 gap-4 divide-x divide-gray-300 justify-items">
+                                                        <div className="grid grid-cols-12 md:grid-cols-12 gap-4  justify-items">
                                                             <Radio_Field
                                                                 label="History of heart attack"
                                                                 name="hxheartattack"
@@ -470,7 +458,6 @@ export default function AddPatientPhilPEN() {
                                                                     { value: "yes", label: "yes" },
                                                                     { value: "no", label: "NO" },
                                                                     { value: "dont_know", label: "I DON'T KNOW" },
-
                                                                 ]}
                                                             />
                                                             <Radio_Field
@@ -494,7 +481,6 @@ export default function AddPatientPhilPEN() {
                                                                     { value: "yes", label: "yes" },
                                                                     { value: "no", label: "NO" },
                                                                     { value: "dont_know", label: "I DON'T KNOW" },
-
                                                                 ]}
                                                             />
                                                             <Radio_Field
@@ -553,7 +539,7 @@ export default function AddPatientPhilPEN() {
                                                                 value={form.bp2ndreading}
                                                                 onChange={(e) => setForm({ ...form, bp2ndreading: e.target.value })}
                                                             />
-                                                            <hr className="col-span-12"/>
+                                                            <hr className="col-span-12" />
                                                             <h1 className="col-span-12">Smoking History</h1>
                                                             <Radio_Field
                                                                 label="Current Smoker"
@@ -576,8 +562,6 @@ export default function AddPatientPhilPEN() {
                                                                     { value: "less_than_1_year", label: "less than 1 year" },
                                                                     { value: "1_to_5_years", label: "1 to 5 years" },
                                                                     { value: "more_than_5_years", label: "More Than 5 years" },
-                                                                    
-                                                                    
                                                                 ]}
                                                             />
                                                             <Radio_Field
@@ -602,7 +586,7 @@ export default function AddPatientPhilPEN() {
                                                                     { value: "no", label: "No" },
                                                                 ]}
                                                             />
-                                                            <hr className="col-span-12"/>
+                                                            <hr className="col-span-12" />
                                                             <h1 className="col-span-12">Lifestyle & Diet</h1>
                                                             <Radio_Field
                                                                 label="Physical exercise?:"
@@ -626,10 +610,8 @@ export default function AddPatientPhilPEN() {
                                                                     { value: "3_or_more_per_week", label: "3 or more per week" },
                                                                 ]}
                                                             />
-
                                                             <Radio_Field
-                                                                label="
-                                                                Intake of well-balanced diet (vegetables, fruits, meat, fish):?"
+                                                                label="Intake of well-balanced diet (vegetables, fruits, meat, fish):?"
                                                                 name="balanced_diet"
                                                                 className="col-span-3"
                                                                 value={form.balanced_diet}
@@ -652,6 +634,7 @@ export default function AddPatientPhilPEN() {
                                                             />
                                                         </div>
                                                     </div>
+
                                                     <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
                                                         <h1 className="col-span-12 text-sm">Laboratory Results</h1>
                                                         <hr className="border-black/30 py-1" />
@@ -700,10 +683,7 @@ export default function AddPatientPhilPEN() {
                                                             />
                                                         </div>
                                                     </div>
-
-
                                                 </div>
-
                                             )}
                                         </div>
                                     </div>
@@ -728,5 +708,6 @@ export default function AddPatientPhilPEN() {
                 </footer>
             </div>
         </div>
+
     );
 }
