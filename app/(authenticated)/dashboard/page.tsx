@@ -1,93 +1,89 @@
-import { getPatientCount } from "@/lib/data/maternal-care";
-import { getProfile } from "@/lib/supabase/profile"
-import { Suspense } from "react";
-
-
-//TO DO:
-// Realtime Update (Database Changes to Dashboard)
-// Hovers
-
-const CARD_STYLE = "w-full bg-white border-2 border-gray-300 rounded-xl px-3 py-2";
-const CARD_HEADER_STYLE = "font-semibold text-gray-700";
-const CARD_VALUE_STYLE = "text-4xl font-bold";
-const CARD_FOOTER_STYLE = "text-gray-700";
-
-//change this to Data something in the future.
-async function MaternalCareCount() {
-    const count = await getPatientCount();
-    return <>{count}</>;
-}
-
-//change this to user something in the future.
-async function getUserName() {
-    const profile = await getProfile();
-    return <>{profile?.fullName}</>
-}
-
+import Card from "@/components/layout/card";
+import Link from "next/link";
 export default function Dashboard() {
-    
     return (
-        <div className="flex flex-col px-6 py-4 gap-4 scrollbar-none [&::-webkit-scrollbar]:hidden overflow-auto">
-            <div>
-                <p className="text-[#A96439] uppercase">
-                    Welcome{" "}
-                    <Suspense 
-                        fallback={"...."}
-                    >
-                        {getUserName()},
-                    </Suspense>
-                </p>
-                <h1 className="text-4xl font-black">
-                    Dashboard
-                </h1>
-                <p>
-                    Reporting Period:
-                </p>
-            </div>
-            <div className="grid lg:grid-cols-4 lg:grid-rows-1 grid-cols-2 grid-rows-2 gap-4">
-                <div className={CARD_STYLE}>
-                    <h1 className={CARD_HEADER_STYLE}>Maternal Care Patients</h1>
-                    <h2 className={CARD_VALUE_STYLE}>
-                        <Suspense
-                            fallback={<span className="inline-block h-9 w-12 animate-pulse rounded bg-gray-300" />}
-                        >
-                            <MaternalCareCount />
-                        </Suspense>
-                    </h2>
-                    <p className={CARD_FOOTER_STYLE}>mm/dd/yyyy</p>
-                </div>
-                <div className={CARD_STYLE}>
-                    <h1 className={CARD_HEADER_STYLE}>PhilPEN Assessments</h1>
-                    <h2 className={CARD_VALUE_STYLE}>#</h2>
-                    <p className={CARD_FOOTER_STYLE}>Ener-o 1, 2026</p>
-                </div>
-                <div className={CARD_STYLE}>
-                    <h1 className={CARD_HEADER_STYLE}>Placeholder</h1>
-                    <h2 className={CARD_VALUE_STYLE}>#</h2>
-                    <p className={CARD_FOOTER_STYLE}>Placeholder</p>
-                </div>
-                <div className={CARD_STYLE}>
-                    <h1 className={CARD_HEADER_STYLE}>Placeholder</h1>
-                    <h2 className={CARD_VALUE_STYLE}>#</h2>
-                    <p className={CARD_FOOTER_STYLE}>Placeholder</p>
-                </div>
-            </div>
+        <div className="fixed inset-x-0 bottom-0 top-[34px] flex flex-col p-6 gap-4 overflow-hidden bg-[#d5e2f6]">
+            <header className="w-full bg-blue-200 h-28 rounded-[16px] p-4 shrink-0">
+                <p>Welcome Back,</p>
+            </header>
 
-            <div>
-                <h1 >CHOOSE A LIST</h1>
-                <div className="grid md:grid-cols-2 md:grid-rows-1 grid-cols-1 grid-rows-2 gap-4 pt-2" >
-                    <div className={CARD_STYLE}>
-                        <h1 className={CARD_HEADER_STYLE}>Placeholder</h1>
-                        <h2 className={CARD_VALUE_STYLE}>#</h2>
-                        <p className={CARD_FOOTER_STYLE}>Placeholder</p>
+            <div className="grid flex-1 min-h-0 grid-cols-1 grid-rows-[1fr_1fr] md:grid-cols-[80%_minmax(0,1fr)] md:grid-rows-1 gap-4 overflow-hidden">
+                <section>
+                    <div className="grid min-h-0 grid-cols-2 md:grid-cols-4 content-start  md:grid-rows-1 gap-4 mb-4 rounded-[16px] bg-white p-4">
+                        <header className="col-span-2 md:col-span-4">Quick Overview</header>
+                        <Card
+                            className="bg-pink-50"
+                            header="Maternal Care Patients"
+                            main="#"
+                            footer="View All →"
+                            footerClassName="text-pink-800"
+                            href=""
+                            icon={null}
+                        />
+                        <Card
+                            className="bg-blue-50"
+                            header="PhilPEN Registered"
+                            main="#"
+                            footer="View All →"
+                            footerClassName="text-blue-800"
+                            href=""
+                            icon={null}
+                        />
+                        <Card
+                            className="bg-green-50"
+                            header="Total Patients"
+                            main="#"
+                            footer="View All →"
+                            footerClassName="text-green-800"
+                            href=""
+                            icon={null}
+                        />
+                        <Card
+                            className="bg-yellow-50"
+                            header="Analytics"
+                            main="#"
+                            footer="View Reports →"
+                            footerClassName="text-yellow-800"
+                            href=""
+                            icon={null}
+                        />
                     </div>
+                    <div className="grid h-full min-h-0 content-start gap-4 rounded-[16px] bg-white p-4">
+                        <header className="">Recent Activities</header>
+                        <div className="w-full">
+                        </div>
+                    </div>
+                </section>
+                <aside className="space-y-4">
+                    <div className="rounded-[16px] bg-white p-4">
+                        <h1 className="mb-2">Quick Actions</h1>
+                        <div className="space-y-2 text-sm">
+                            <Link
+                                href="/maternal-care/addpatient"
+                                className="block w-full text-center bg-purple-100 py-2 px-2 rounded-[8px]"
+                            >
+                                Add Patient | Maternal Care
+                            </Link>
+                            <Link
+                                href="/philpen/addpatient"
+                                className="block w-full text-center bg-blue-100 py-2 px-2 rounded-[8px]"
+                            >
+                                Add Patient | PhilPEN
+                            </Link>
+                            <Link
+                                href="/monthly-report"
+                                className="block w-full text-center bg-yellow-100 py-2 px-2 rounded-[8px]"
+                            >
+                                Generate Monthly Report
+                            </Link>
+                        </div>
+                    </div>
+                    <div className="min-h-0 rounded-[16px] bg-white p-4">
+                        Announcement
 
-                    <div className={CARD_STYLE}>
-                        <h1 className={CARD_HEADER_STYLE}>Placeholder</h1>
-                        <h2 className={CARD_VALUE_STYLE}>#</h2>
-                        <p className={CARD_FOOTER_STYLE}>Placeholder</p>
                     </div>
-                </div>
+                </aside>
+
             </div>
         </div>
     );
