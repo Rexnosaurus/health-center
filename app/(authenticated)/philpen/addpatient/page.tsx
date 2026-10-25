@@ -317,9 +317,9 @@ export default function AddPatientPhilPEN() {
     }
 
     return (
-        <div className="grid h-dvh grid-cols-[300px_1fr] grid-rows-1 overflow-y-hidden bg-[#CEE2FF]">
+        <div className="grid min-h-full grid-cols-[300px_1fr] grid-rows-1 overflow-y-hidden bg-[#CEE2FF]">
             {/* ASIDE: form parts tracker */}
-            <aside className="overflow-y-auto p-6">
+            <aside className="overflow-y-auto py-6 pl-6">
                 <nav className="rounded-2xl border border-black bg-white p-4">
                     <div className="flex items-center justify-between text-xs font-medium uppercase">
                         <span>Form parts</span>
@@ -356,7 +356,7 @@ export default function AddPatientPhilPEN() {
             </aside>
 
             {/* RIGHT COLUMN */}
-            <div className="flex h-full min-h-0 flex-col">
+            <div className="flex h-auto min-h-0 flex-col">
                 <header className="px-6 pb-4 pt-6">
                     <p className="text-xs font-medium uppercase text-[#a24b27]">
                         Add patient · New entry
@@ -425,8 +425,8 @@ export default function AddPatientPhilPEN() {
                                                             { value: "Female", label: "Female" },
                                                         ]}
                                                     />
-                                                    <Field label="Height (cm)" className="col-span-1 text-nowrap" />
-                                                    <Field label="Weight (kg)" className="col-span-1 text-nowrap" />
+                                                    <Field label="Height (cm)" className="col-span-1 text-nowrap" name="height_cm" value={form.height_cm} onChange={handleChange}/>
+                                                    <Field label="Weight (kg)" className="col-span-1 text-nowrap" name="weight_kg" value={form.weight_kg} onChange={handleChange}/>
 
                                                 </div>
                                             )}
@@ -445,7 +445,6 @@ export default function AddPatientPhilPEN() {
                                                                 className="col-span-6"
                                                                 onChange={(e) => setForm({ ...form, hxheartattack: e.target.value })}
                                                                 options={[
-                                                                    { value: "yes", label: "yes" },
                                                                     { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
                                                                 ]}
