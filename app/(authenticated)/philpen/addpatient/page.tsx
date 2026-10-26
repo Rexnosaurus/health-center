@@ -271,10 +271,13 @@ export default function AddPatientPhilPEN() {
         // Trial Test 06:45AM:
         //  Test 1 - Existing Patient:
         //  FAIL. UUID getter needed, On Meds fields are not hooked up to their state.
-
-        patientId = (checkData as { patient_id: number }[])[0].patient_id;
+        else {
+            patientId = (checkData as { patient_id: number }[])[0].patient_id;
+        }
         const auth: AuthenticationInterface = new SupabaseAuth(supabase);
-        const userId = (auth as SupabaseAuth).getUserId();
+        const userId = await (auth as SupabaseAuth).getUserId();
+
+        if(process.env.NODE_ENV === "development") console.log(userId);
 
         const { error: riskErr } = await db.insert(
             "risk_assessments",
@@ -314,8 +317,6 @@ export default function AddPatientPhilPEN() {
         if (riskErr) {
             console.log(riskErr);
         }
-
-
     }
 
     return (
