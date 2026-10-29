@@ -106,7 +106,7 @@ function Radio_Field({
     return (
         <div role="radiogroup" className={`flex flex-col gap-1 ${className}`}>
             <span className="text-xs font-medium uppercase">{label}</span>
-            <div className="flex h-10 items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
                 {options.map((opt) => (
                     <label key={opt.value} className="cursor-pointer">
                         <input
@@ -118,7 +118,7 @@ function Radio_Field({
                         />
                         <span
                             className="
-                                flex h-10 min-w-20 items-center justify-center px-4
+                               flex min-h-8 min-w-11 items-center justify-center px-4
                                 rounded-md border-2 border-gray-400 bg-white text-sm
                                 transition-all duration-200
                                 peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white
@@ -134,10 +134,38 @@ function Radio_Field({
     );
 }
 const EMPTY_FIELDS = {
-    assessment_date: "", patient_no: "", family_serial_no: "",
-    last_name: "", first_name: "", middle_initial: "",
-    address: "", birth_date: "", sex: "",
-    height_cm: "", weight_kg: "",
+    assessment_date: "",
+    visit_date1: "",
+    visit_date2: "",
+    visit_date3: "",
+    visit_date4: "",
+    visit_date5: "",
+    visit_date6: "",
+    visit_date7: "",
+    visit_date8: "", 
+    patient_no: "", 
+    family_serial_no: "",
+    last_name: "", 
+    first_name: "",
+    middle_initial: "",
+    address: "", 
+    birth_date: "", 
+    sex: "",
+    height_cm: "", 
+    weight_kg: "", 
+    ANC: "",
+    BPsigns: "",
+    HBPsigns: "",
+    Dangersigns: "",
+    Dangersigns1: "",
+    Residency: "",
+    td1: "",
+    td2: "",
+    td3: "",
+    td4: "",
+    td5: "",
+    
+    
 }
 
 export default function AddPatientPhilPEN() {
@@ -275,34 +303,124 @@ export default function AddPatientPhilPEN() {
                                             )}
                                             {p.id === 2 && (
                                                 <div className="space-y-4">
-                                                    <Field label="Age Group (A 20-59 | B 60+)" className="col-span-2" />
-                                                    <div className="grid grid-cols-1 gap-4 bg-[#f2f3fa] rounded-md py-1 px-2 text-xs font-medium text-nowrap uppercase">
-                                                        <h1>Risk Factor Assessment</h1>
-                                                        <hr />
-                                                        test
-                                                        
-                                                    </div>
                                                     <div className="grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
                                                         <div className="col-span-12 flex flex-col gap-1">
-                                                            <h1 className="col-span-12 text-xs font-medium">Hypertension screening & medicine provision</h1>
+                                                            <h1 className="col-span-12 text-xs font-medium">PRENATAL CHECK-UP WITH BP MEASUREMENT</h1>
                                                             <hr className="col-span-12 border-t border-gray-400" />
-                                                        </div>
-                                                        <Field label="1st Reading" type="date" className="col-span-3" name="assessment_date" value={form.assessment_date} onChange={handleChange} />
-                                                        <Field label="2st Reading (≥3 Days)" type="date" className="col-span-3" name="assessment_date" value={form.assessment_date} onChange={handleChange} />
+                                                        </div >
+                                                            <Field label="Visit 1" type="date" className="col-span-3" name="visit_date1" value={form.visit_date1} onChange={handleChange} />
+                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  /> 
 
+                                                            <Field label="Visit 2" type="date" className="col-span-3" name="visit_date2" value={form.visit_date2} onChange={handleChange} />
+                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+
+                                                            <Field label="Visit 3" type="date" className="col-span-3" name="visit_date3" value={form.visit_date3} onChange={handleChange} />
+                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+
+                                                            <Field label="Visit 4" type="date" className="col-span-3" name="visit_date4" value={form.visit_date4} onChange={handleChange} />
+                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+
+                                                            <Field label="Visit 5" type="date" className="col-span-3" name="visit_date5" value={form.visit_date5} onChange={handleChange} />
+                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+
+                                                            <Field label="Visit 6" type="date" className="col-span-3" name="visit_date6" value={form.visit_date6} onChange={handleChange} />
+                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+
+                                                            <Field label="Visit 7" type="date" className="col-span-3" name="visit_date7" value={form.visit_date7} onChange={handleChange} />
+                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+                                                            
+                                                            <Field label="Visit 8" type="date" className="col-span-3" name="visit_date8" value={form.visit_date8} onChange={handleChange} />
+                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
                                                     </div>
-                                                    <div className="grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
-                                                        <div className="col-span-12 flex flex-col gap-1">
-                                                            <h1 className="col-span-12 text-xs font-medium">Type 2 diabetes mellitus screening</h1>
+                                                    <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
+                                                        <div className="grid grid-cols-12 md:grid-cols-12 gap-4 divide-x divide-gray-300">
+                                                            <Radio_Field
+                                                                label="COMPLETED 8ANC?"
+                                                                name="BPsigns"
+                                                                value={form.BPsigns}
+                                                                className="col-span-5"
+                                                                onChange={(e) => setForm({ ...form, BPsigns: e.target.value })}
+                                                                options={[
+                                                                    { value: "yes", label: "yes" },
+                                                                    { value: "no", label: "No" },
+                                                                ]}
+                                                            />
+                                                            <Radio_Field
+                                                                label="IDENTIFIED WITH HIGH BP DANGER SIGNS & REFERRED?"
+                                                                name="HBPsigns"
+                                                                value={form.HBPsigns}
+                                                                className="col-span-6"
+                                                                onChange={(e) => setForm({ ...form, HBPsigns: e.target.value })}
+                                                                options={[
+                                                                    { value: "yes", label: "yes" },
+                                                                    { value: "no", label: "No" },
+                                                                ]}
+                                                            />
+                                                            <Radio_Field
+                                                                label="WITH DANGER SIGNS?"
+                                                                name="Dangersigns"
+                                                                value={form.Dangersigns}
+                                                                className="col-span-5"
+                                                                onChange={(e) => setForm({ ...form, Dangersigns: e.target.value })}
+                                                                options={[
+                                                                    { value: "yes", label: "yes" },
+                                                                    { value: "no", label: "No" },
+                                                                ]}
+                                                            />
+                                                             <Radio_Field
+                                                                label="IF YES, IDENTIFY ATLEAST 1"
+                                                                name="Dangersigns1"
+                                                                value={form.Dangersigns1}
+                                                                className="col-span-6"
+                                                                onChange={(e) => setForm({ ...form, Dangersigns1: e.target.value })}
+                                                                options={[
+                                                                    { value: "Severe Headache", label: "Severe Headache" },
+                                                                    { value: "Visual Disturbances", label: "Visual Disturbances" },
+                                                                    { value: "Severe Epigastric Pain", label: "Severe Epigastric Pain" },
+                                                                ]}
+                                                            />
+                                                            <Radio_Field
+                                                                label="A. RESIDENT / B. TRANS-IN / C. TRANS-OUT BEFORE RECEIVING 8ANC"
+                                                                name="residency?"
+                                                                value={form.Residency}
+                                                                className="col-span-5"
+                                                                onChange={(e) => setForm({ ...form, Residency: e.target.value })}
+                                                                options={[
+                                                                    { value: "A. Resident", label: "A. Resident" },
+                                                                    { value: "B. Trans-In", label: "B. Trans-In" },
+                                                                    { value: "C. Trans-Out", label: "C. Trans-Out" },
+                                                                ]}
+                                                            />
+                                                            <Field label="Weight (kg)" className="col-span-1" />
+                                                            <Field label="BMI" className="col-span-1" />
+                                                            <Field label="Nutrational Status" className="col-span-2" />
+ 
+                                                        </div>
+                                                        <div className="grid grid-cols-12 gap-4">
+                                                            <h1 className="col-span-12 text-xs font-medium gap-2">IMMUNIZATION - TETANUS DIPHTHERIA (TD) - CONTAINING VACCINE DATES</h1>
                                                             <hr className="col-span-12 border-t border-gray-400" />
+
+                                                            <Field label="TD 1" type="date" className="col-span-2" name="td1" value={form.td1} onChange={handleChange} />
+                                                            <Field label="TD 2" type="date" className="col-span-2" name="td2" value={form.td2} onChange={handleChange} />
+                                                            <Field label="TD 3" type="date" className="col-span-2" name="td3" value={form.td3} onChange={handleChange} />
+                                                            <Field label="TD 4" type="date" className="col-span-2" name="td4" value={form.td4} onChange={handleChange} />
+                                                            <Field label="TD 5" type="date" className="col-span-2" name="td5" value={form.td5} onChange={handleChange} />
+
+                                                            <Field label="REMARKS/ACTION TAKEN" className="col-span-12" />
                                                         </div>
                                                     </div>
-                                                    <div className="grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
+                                                    
 
-
-                                                        <textarea className="col-span-12 resize-none no-scrollbar" name="" id=""></textarea>
-
-                                                    </div>
+                                                       
+                                                    
 
                                                 </div>
                                             )}
