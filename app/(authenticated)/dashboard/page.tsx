@@ -1,16 +1,18 @@
 import Card from "@/components/layout/card";
 import Link from "next/link";
+import RecentActivities from "@/components/dashboard/recent-activities";
 export default function Dashboard() {
     return (
-        <div className="fixed inset-x-0 bottom-0 top-[34px] flex flex-col p-6 gap-4 overflow-hidden bg-[#d5e2f6]">
+        <div className="w-full min-h-[calc(100vh-34px)] flex flex-col p-6 gap-4 overflow-hidden bg-[#d5e2f6]">
             <header className="w-full bg-blue-200 h-28 rounded-[16px] p-4 shrink-0">
                 <p>Welcome Back,</p>
             </header>
 
-            <div className="grid flex-1 min-h-0 grid-cols-1 grid-rows-[1fr_1fr] md:grid-cols-[80%_minmax(0,1fr)] md:grid-rows-1 gap-4 overflow-hidden">
+            <div className="grid flex-1 min-h-0 grid-cols-1 grid-rows-[1fr_1fr] md:grid-cols-[70%_minmax(0,1fr)] md:grid-rows-1 gap-4 overflow-hidden">
                 <section>
                     <div className="grid min-h-0 grid-cols-2 md:grid-cols-4 content-start  md:grid-rows-1 gap-4 mb-4 rounded-[16px] bg-white p-4">
-                        <header className="col-span-2 md:col-span-4">Quick Overview</header>
+                        <header className="col-span-2 md:col-span-4 font-bold">Quick Overview</header>
+                        
                         <Card
                             className="bg-pink-50"
                             header="Maternal Care Patients"
@@ -43,44 +45,45 @@ export default function Dashboard() {
                             header="Analytics"
                             main="#"
                             footer="View Reports →"
-                            footerClassName="text-yellow-800"
+                            footerClassName="text-yellow-800 text-nowrap"
                             href=""
                             icon={null}
                         />
                     </div>
-                    <div className="grid h-full min-h-0 content-start gap-4 rounded-[16px] bg-white p-4">
-                        <header className="">Recent Activities</header>
-                        <div className="w-full">
+                    <div className="grid min-h-0 gap-4 rounded-[16px] bg-white p-4">
+                        <header className="font-bold">Recent Activities</header>
+                        <div className="col-span-4">
+                            <RecentActivities />
                         </div>
                     </div>
                 </section>
                 <aside className="space-y-4">
-                    <div className="rounded-[16px] bg-white p-4">
-                        <h1 className="mb-2">Quick Actions</h1>
-                        <div className="space-y-2 text-sm">
+                    <div className="hidden md:block rounded-[16px] bg-white p-4">
+                        <h1 className="mb-2 font-bold">Quick Actions</h1>
+                        <div className="space-y-2 text-sm ">
                             <Link
                                 href="/maternal-care/addpatient"
-                                className="block w-full text-center bg-purple-100 py-2 px-2 rounded-[8px]"
+                                className="block w-full bg-purple-100 py-2 px-2 rounded-[8px]"
                             >
                                 Add Patient | Maternal Care
                             </Link>
                             <Link
                                 href="/philpen/addpatient"
-                                className="block w-full text-center bg-blue-100 py-2 px-2 rounded-[8px]"
+                                className="block w-full bg-blue-100 py-2 px-2 rounded-[8px]"
                             >
                                 Add Patient | PhilPEN
                             </Link>
                             <Link
                                 href="/monthly-report"
-                                className="block w-full text-center bg-yellow-100 py-2 px-2 rounded-[8px]"
+                                className="block w-full bg-yellow-100 py-2 px-2 rounded-[8px]"
                             >
                                 Generate Monthly Report
                             </Link>
                         </div>
                     </div>
-                    <div className="min-h-0 rounded-[16px] bg-white p-4">
+                    <div className="min-h-0 rounded-[16px] bg-white p-4 font-bold">
                         Announcement
-
+                        
                     </div>
                 </aside>
 
