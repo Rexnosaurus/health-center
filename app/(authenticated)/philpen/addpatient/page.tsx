@@ -88,7 +88,7 @@ function Radio_Field({
     return (
         <div role="radiogroup" className={`flex flex-col gap-1 ${className}`}>
             <span className="text-xs font-medium uppercase">{label}</span>
-            <div className="flex h-10 items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
                 {options.map((opt) => (
                     <label key={opt.value} className="cursor-pointer">
                         <input
@@ -271,10 +271,13 @@ export default function AddPatientPhilPEN() {
         // Trial Test 06:45AM:
         //  Test 1 - Existing Patient:
         //  FAIL. UUID getter needed, On Meds fields are not hooked up to their state.
-
-        patientId = (checkData as { patient_id: number }[])[0].patient_id;
+        else {
+            patientId = (checkData as { patient_id: number }[])[0].patient_id;
+        }
         const auth: AuthenticationInterface = new SupabaseAuth(supabase);
-        const userId = (auth as SupabaseAuth).getUserId();
+        const userId = await (auth as SupabaseAuth).getUserId();
+
+        if(process.env.NODE_ENV === "development") console.log(userId);
 
         const { error: riskErr } = await db.insert(
             "risk_assessments",
@@ -314,8 +317,6 @@ export default function AddPatientPhilPEN() {
         if (riskErr) {
             console.log(riskErr);
         }
-
-
     }
 
     return (
@@ -398,10 +399,10 @@ export default function AddPatientPhilPEN() {
                                         <div className="p-5">
                                             {p.id === 1 && (
                                                 <div className="grid grid-cols-12 gap-4">
-                                                    <Field label="Date of Assessment" type="date" className="col-span-2 truncate" name="assessment_date" value={form.assessment_date} onChange={handleChange} />
+                                                    <Field label="Date of Assessment" type="date" className="col-span-4 truncate" name="assessment_date" value={form.assessment_date} onChange={handleChange} />
                                                     <Field label="No." className="col-span-2 hidden" name="patient_no" value={form.patient_no} onChange={handleChange} />
-                                                    <Field label="Family serial no." className="col-span-2" name="family_serial_no" value={form.family_serial_no} onChange={handleChange} />
-                                                    <div className="col-span-6" />
+                                                    <Field label="Family serial no." className="col-span-3" name="family_serial_no" value={form.family_serial_no} onChange={handleChange} />
+                                                    <div className="col-span-5" />
                                                     <Field label="Last name" className="col-span-5" name="last_name" value={form.last_name} onChange={handleChange} />
                                                     <Field label="First name" className="col-span-5" name="first_name" value={form.first_name} onChange={handleChange} />
                                                     <Field label="M.I." className="col-span-2" name="middle_initial" value={form.middle_initial} onChange={handleChange} />
@@ -414,8 +415,8 @@ export default function AddPatientPhilPEN() {
                                                             { value: "Female", label: "Female" },
                                                         ]}
                                                     />
-                                                    <Field label="Height (cm)" className="col-span-1 text-nowrap" name="height_cm" value={form.height_cm} onChange={handleChange} />
-                                                    <Field label="Weight (kg)" className="col-span-1 text-nowrap" name="weight_kg" value={form.weight_kg} onChange={handleChange} />
+                                                    <Field label="Height (cm)" className="col-span-2 text-nowrap" name="height_cm" value={form.height_cm} onChange={handleChange} />
+                                                    <Field label="Weight (kg)" className="col-span-2 text-nowrap" name="weight_kg" value={form.weight_kg} onChange={handleChange} />
                                                 </div>
                                             )}
 
@@ -424,7 +425,7 @@ export default function AddPatientPhilPEN() {
                                                     <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
                                                         <h1 className="col-span-12 text-sm">Medical History</h1>
                                                         <hr className="border-black/30 py-1" />
-                                                        <div className="grid grid-cols-12 md:grid-cols-12 gap-4  justify-items">
+                                                        <div className="grid grid-cols-12 gap-x-8 gap-y-5 justify-items">
                                                             <Radio_Field
                                                                 label="History of heart attack"
                                                                 name="hxheartattack"
