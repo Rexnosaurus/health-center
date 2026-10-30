@@ -189,9 +189,19 @@ export default function AddPatientPhilPEN() {
     }
 
     return (
-        <div className="grid h-full grid-cols-[300px_1fr] grid-rows-1 overflow-hidden bg-pink-200">
+        <div className="fixed inset-x-0 bottom-0 top-[28px] grid grid-cols-1 grid-rows-[auto_auto_1fr] md:grid-cols-[300px_minmax(0,1fr)] md:grid-rows-[auto_1fr] overflow-hidden bg-[#CEE2FF]">
+            <div className="fixed inset-x-0 bottom-0 top-[28px] grid grid-cols-1 grid-rows-[auto_auto_1fr] md:grid-cols-[300px_minmax(0,1fr)] md:grid-rows-[auto_1fr] overflow-hidden bg-[#CEE2FF]">
+                <header className="px-6 pb-4 pt-6 md:col-span-2">
+                    <p className="text-xs font-medium uppercase text-[#a24b27]">
+                        Add patient · New entry
+                    </p>
+                    <h1 className="mt-2 text-4xl font-medium">
+                        Maternal Care — Target Client Registration
+                    </h1>
+                </header>
+                
             {/* ASIDE: form parts tracker */}
-            <aside className="overflow-y-auto p-6">
+            <aside className="min-h-0 overflow-y-auto px-6 pb-6 ">
                 <nav className="rounded-2xl border border-black bg-white p-4">
                     <div className="flex items-center justify-between text-xs font-medium uppercase">
                         <span>Form parts</span>
@@ -228,15 +238,7 @@ export default function AddPatientPhilPEN() {
             </aside>
 
             {/* RIGHT COLUMN */}
-            <div className="flex min-h-0 flex-col">
-                <header className="px-6 pb-4 pt-6">
-                    <p className="text-xs font-medium uppercase text-[#a24b27]">
-                        Add patient · New entry
-                    </p>
-                    <h1 className="mt-2 text-4xl font-medium">
-                        Maternal Care — Target Client Registration
-                    </h1>
-                </header>
+            
 
                 <section className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-6 no-scrollbar">
                     {PARTS.map((p) => {
