@@ -28,7 +28,8 @@ interface QueryOptions {
     count?: 'exact' | 'planned' | 'estimated';  // Usable for all queries
     defaultToNull?: boolean;                    // Only used for insert()
     head?: boolean;                             // Only used for select()
-    orderBy: { column: string; ascending?: boolean }
+    get?: boolean;                              // Used for RPC
+    orderBy?: { column: string; ascending?: boolean }
     limit?: number;
 }
 
@@ -195,6 +196,7 @@ export default class SupabaseDB implements DatabaseInterface {
     async rpc(
         fn: string,
         args?: { [key: string]: unknown },
+        options?: QueryOptions
     ) {
         const { status, statusText, data, error, count } = await this.client.rpc(fn, args);
 

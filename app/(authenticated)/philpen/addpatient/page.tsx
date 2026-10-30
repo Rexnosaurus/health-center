@@ -10,6 +10,7 @@ import DatabaseInterface, { Data } from "@/lib/utils/db/DatabaseInterface"
 import SupabaseDB from "@/lib/utils/db/SupabaseDB"
 import AuthenticationInterface from "@/lib/utils/auth/AuthenticationInterface";
 import SupabaseAuth from "@/lib/utils/auth/SupabaseAuth";
+// import PhilPenHelpers from "@/lib/services/philpen";
 
 const supabase = createClient();
 const db: DatabaseInterface = new SupabaseDB(supabase);
@@ -127,12 +128,14 @@ const EMPTY_FIELDS = {
     family_serial_no: "",
     last_name: "",
     first_name: "",
-    middle_initial: "",
+    middle_name: "",
+    suffix: "",
     address: "",
     birth_date: "",
     sex: "",
     height_cm: "",
     weight_kg: "",
+    contact_number: "",
 
     //Risk Assessment
     hxheartattack: "",
@@ -206,52 +209,51 @@ export default function AddPatientPhilPEN() {
     }
 
     // test func only
-    async function readPatient(patientId: number) {
-
-        console.log(patientId);
-        const { data: { user } } = await supabase.auth.getUser();
-        console.log(user?.id ?? null);
-
-        //single patient test
-        const { data, error }: Data = await db.select(
-            "patients",
-            "*",
-            [{
-                target: "patient_id",
-                operator: "eq",
-                value: patientId
-            }],
-            {
-                count: "exact",
-                head: false
-            }
-        );
-
-        if (error) {
-            console.error(error);
-            return null;
-        }
-
-        const rows = data as Record<string, any>[] | null;
-
-        if (!rows || rows.length === 0) {
-            return null;
-        }
-
-        const patient = rows[0];
-        console.log(patient);
-        console.table(patient);
-
-        return patient;
-    }
 
     //List w/ Limit using rpc
     async function patientList(limit: number) {
         console.log(limit);
 
+        const db: DatabaseInterface = new SupabaseDB(supabase);
+        const { data: rdata, error: rerror } = await (db as SupabaseDB).rpc(
+            "get_patients",
+            {
+                p_limit: limit,
+                p_offset: 0,
+            }
+        );
+
+        /*
         const { data, error } = await supabase.rpc('get_patients', {
             p_limit: limit,
             p_offset: 0,
+        });
+        */
+
+        console.log(rdata);
+
+        if (rerror) {
+            console.log(rerror);
+            return [];
+        }
+
+        return rdata ?? [];
+    }
+
+    //Get single patient by id using rpc
+    async function getPatient(id: number) {
+        const db: DatabaseInterface = new SupabaseDB(supabase);
+        const { count, data, error } = await (db as SupabaseDB).rpc('exists_in_patients',
+            {
+                p_first_name: form.first_name,
+                p_middle_name: form.middle_name,
+                p_lastname: form.last_name,
+                p_suffix: form.suffix,
+                p_sex: form.sex,    
+                p_birth_date: form.birth_date,
+            },
+        {
+            count: "exact"
         });
 
         console.log(data);
@@ -264,22 +266,25 @@ export default function AddPatientPhilPEN() {
         return data ?? [];
     }
 
-    //Get single patient by id using rpc
-    async function getPatient(id: number) {
-        const { data, error } = await supabase.rpc('get_patient', {
-            p_patient_id: id,
+    async function insertPatient() {
+        const db: DatabaseInterface = new SupabaseDB(supabase);
+
+        const { data: patientId, error } = await (db as SupabaseDB).rpc('insert_someone', {
+            p_first_name: form.first_name,
+            p_last_name: form.last_name,
+            p_middle_name: form.middle_name,
+            p_birth_date: form.birth_date,
+            p_sex: form.sex,
+            p_contact_number: form.contact_number,
+            p_address: form.address
         });
-
-        console.log(data)
-
+        
         if (error) {
             console.log(error);
             return [];
         }
-
-        return data ?? [];
+        console.log(patientId);
     }
-
 
     /////////////////////////////////end of test
     async function submitFieldData() {
@@ -324,7 +329,7 @@ export default function AddPatientPhilPEN() {
                 "patients",
                 {
                     first_name: form.first_name,
-                    middle_name: form.middle_initial,   // To be fixed
+                    middle_name: form.middle_name,   // To be fixed
                     last_name: form.last_name,
                     birth_date: form.birth_date,
                     sex: form.sex,
@@ -377,7 +382,7 @@ export default function AddPatientPhilPEN() {
                 exercises: form.exercise,
                 exercise_frequency: form.freqex,
                 balanced_diet: form.balanced_diet,
-                sleeps_6_hours: form.sleep_6_hours,
+                sleeps_6_hours: form.sleep_6_hours
             },
             true
         );
@@ -473,10 +478,12 @@ export default function AddPatientPhilPEN() {
                                                     <div className="col-span-5" />
                                                     <Field label="Last name" className="col-span-5" name="last_name" value={form.last_name} onChange={handleChange} />
                                                     <Field label="First name" className="col-span-5" name="first_name" value={form.first_name} onChange={handleChange} />
-                                                    <Field label="M.I." className="col-span-2" name="middle_initial" value={form.middle_initial} onChange={handleChange} />
+                                                    <Field label="M.I." className="col-span-2" name="middle_name" value={form.middle_name} onChange={handleChange} />
+                                                    <Field label="Suffix" className="col-span-2" name="suffix" value={form.suffix} onChange={handleChange} />
                                                     <Field label="Complete address" className="col-span-12" name="address" value={form.address} onChange={handleChange} />
                                                     <Field label="Date of birth" type="date" className="col-span-2" name="birth_date" value={form.birth_date} onChange={handleChange} />
                                                     <Field label="Age" className="col-span-1" value={age} readOnly />
+                                                    <Field label="Contact Number" className="col-span-2" name="contact_number" value={form.contact_number} onChange={handleChange} />
                                                     <Select_Field label="Sex" className="col-span-1" name="sex" value={form.sex} onChange={handleChange}
                                                         options={[
                                                             { value: "Male", label: "Male" },
@@ -773,7 +780,7 @@ export default function AddPatientPhilPEN() {
                         <button className="rounded-lg border border-slate-400 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-200" onClick={() => patientList(50)}>
                             Save draft
                         </button>
-                        <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500" onClick={() => { console.log(form); readPatient(1) }}>
+                        <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500" onClick={() => { console.log(form); insertPatient()}}>
                             Save entry
                         </button>
                     </div>

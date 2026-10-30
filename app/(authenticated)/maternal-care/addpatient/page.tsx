@@ -415,13 +415,9 @@ export default function AddPatientPhilPEN() {
                                                             <Field label="REMARKS/ACTION TAKEN" className="col-span-12" />
                                                         </div>
                                                     </div>
-                                                    
-
-                                                       
-                                                    
-
                                                 </div>
                                             )}
+                                            
                                         </div>
                                     </div>
                                 </div>
