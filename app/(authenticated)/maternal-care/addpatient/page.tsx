@@ -189,8 +189,7 @@ export default function AddPatientPhilPEN() {
     }
 
     return (
-        <div className="fixed inset-x-0 bottom-0 top-[28px] grid grid-cols-1 grid-rows-[auto_auto_1fr] md:grid-cols-[300px_minmax(0,1fr)] md:grid-rows-[auto_1fr] overflow-hidden bg-[#CEE2FF]">
-            <div className="fixed inset-x-0 bottom-0 top-[28px] grid grid-cols-1 grid-rows-[auto_auto_1fr] md:grid-cols-[300px_minmax(0,1fr)] md:grid-rows-[auto_1fr] overflow-hidden bg-[#CEE2FF]">
+        <div className="fixed inset-x-0 bottom-0 top-[28px] grid grid-cols-1 grid-rows-[auto_auto_1fr] md:grid-cols-[300px_minmax(0,1fr)] md:grid-rows-[auto_1fr] overflow-hidden bg-pink-200">
                 <header className="px-6 pb-4 pt-6 md:col-span-2">
                     <p className="text-xs font-medium uppercase text-[#a24b27]">
                         Add patient · New entry
@@ -199,10 +198,9 @@ export default function AddPatientPhilPEN() {
                         Maternal Care — Target Client Registration
                     </h1>
                 </header>
-                
             {/* ASIDE: form parts tracker */}
-            <aside className="min-h-0 overflow-y-auto px-6 pb-6 ">
-                <nav className="rounded-2xl border border-black bg-white p-4">
+            <aside className="min-h-0 overflow-y-auto px-6 pb-6">
+                <nav className="rounded-2xl border border-black bg-white p-4 ">
                     <div className="flex items-center justify-between text-xs font-medium uppercase">
                         <span>Form parts</span>
                         <span>
@@ -213,7 +211,7 @@ export default function AddPatientPhilPEN() {
                     {/* progress bar follows the active part | dunno how to implement the %*/}
                     <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
                         <div
-                            className="h-full rounded-full bg-pink-500"
+                            className="h-full rounded-full bg-pink-500  transition-all ease-in-out duration-500"
                             style={{ width: `${(active / total) * 100}%` }}
                         />
                     </div>
@@ -237,9 +235,7 @@ export default function AddPatientPhilPEN() {
                 </nav>
             </aside>
 
-            {/* RIGHT COLUMN */}
-            
-
+            <div className= "flex h-full min-h-0 flex-col">
                 <section className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-6 no-scrollbar">
                     {PARTS.map((p) => {
                         const open = active === p.id;
@@ -311,36 +307,36 @@ export default function AddPatientPhilPEN() {
                                                             <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
                                                             <Field label="Visit 1" type="date" className="col-span-3" name="visit_date1" value={form.visit_date1} onChange={handleChange} />
-                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
-                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  /> 
+                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  /> 
 
                                                             <Field label="Visit 2" type="date" className="col-span-3" name="visit_date2" value={form.visit_date2} onChange={handleChange} />
-                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
-                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
 
                                                             <Field label="Visit 3" type="date" className="col-span-3" name="visit_date3" value={form.visit_date3} onChange={handleChange} />
-                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
-                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
 
                                                             <Field label="Visit 4" type="date" className="col-span-3" name="visit_date4" value={form.visit_date4} onChange={handleChange} />
-                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
-                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
 
                                                             <Field label="Visit 5" type="date" className="col-span-3" name="visit_date5" value={form.visit_date5} onChange={handleChange} />
-                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
-                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
 
                                                             <Field label="Visit 6" type="date" className="col-span-3" name="visit_date6" value={form.visit_date6} onChange={handleChange} />
-                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
-                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
 
                                                             <Field label="Visit 7" type="date" className="col-span-3" name="visit_date7" value={form.visit_date7} onChange={handleChange} />
-                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
-                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
                                                             
                                                             <Field label="Visit 8" type="date" className="col-span-3" name="visit_date8" value={form.visit_date8} onChange={handleChange} />
-                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
-                                                            <Field label="" placeholder="BP" className="col-span-1 gap-5"  />
+                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
                                                     </div>
                                                     <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
                                                         <div className="grid grid-cols-12 md:grid-cols-12 gap-4 divide-x divide-gray-300">
