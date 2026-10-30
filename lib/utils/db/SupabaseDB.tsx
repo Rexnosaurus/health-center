@@ -28,7 +28,7 @@ interface QueryOptions {
     count?: 'exact' | 'planned' | 'estimated';  // Usable for all queries
     defaultToNull?: boolean;                    // Only used for insert()
     head?: boolean;                             // Only used for select()
-    orderBy: {column: string; ascending?: boolean}
+    orderBy: { column: string; ascending?: boolean }
     limit?: number;
 }
 
@@ -49,55 +49,55 @@ export default class SupabaseDB implements DatabaseInterface {
         // TypeScript why do I have to condition these
         // this high up. I hate this TS(2589).
         // - Yuuna
-        if(returnRows) {
+        if (returnRows) {
             const query = this.client
-            .from(into)
-            .insert(values, options)
-            .select();
+                .from(into)
+                .insert(values, options)
+                .select();
 
             const { status, statusText, data, error, count } = await query;
-            const returnable: SupabaseData = { 
+            const returnable: SupabaseData = {
                 status: status,
                 statusText: statusText,
                 data: data,
                 error: error,
                 count: count
             };
-            
+
             return returnable;
         }
         else {
             const query = this.client
-            .from(into)
-            .insert(values, options);
+                .from(into)
+                .insert(values, options);
 
             const { status, statusText, data, error, count } = await query;
-            const returnable: SupabaseData = { 
+            const returnable: SupabaseData = {
                 status: status,
                 statusText: statusText,
                 data: data,
                 error: error,
                 count: count
             };
-            
+
             return returnable;
         }
     }
 
     // READ
     async select(
-        from:   string,
+        from: string,
         select: string,
         filters?: Filters[],
         options?: QueryOptions,
     ) {
         let query = this.client
-        .from(from)
-        .select(select, options)
+            .from(from)
+            .select(select, options)
 
-        if(filters && filters.length > 0) {
-            for(const filter of filters) {
-                switch(filter.operator) {
+        if (filters && filters.length > 0) {
+            for (const filter of filters) {
+                switch (filter.operator) {
                     case 'eq': query = query.eq(filter.target, filter.value); break;
                     case 'neq': query = query.neq(filter.target, filter.value); break;
                     case 'gt': query = query.gt(filter.target, filter.value); break;
@@ -109,7 +109,7 @@ export default class SupabaseDB implements DatabaseInterface {
         }
 
         const { status, statusText, data, error, count } = await query;
-        const returnable: SupabaseData = { 
+        const returnable: SupabaseData = {
             status: status,
             statusText: statusText,
             data: options?.count ? (options?.head ? undefined : data) : data,
@@ -123,7 +123,7 @@ export default class SupabaseDB implements DatabaseInterface {
     // UPDATE
     async update(
         from: string,
-        value: {column: string, newValue: unknown},
+        value: { column: string, newValue: unknown },
         returnRows?: boolean,
         filters?: Filters[],
         options?: QueryOptions
@@ -131,10 +131,10 @@ export default class SupabaseDB implements DatabaseInterface {
         let query = this.client
             .from(from)
             .update(value)
-            
-        if(filters && filters.length > 0) {
-            for(const filter of filters) {
-                switch(filter.operator) {
+
+        if (filters && filters.length > 0) {
+            for (const filter of filters) {
+                switch (filter.operator) {
                     case 'eq': query = query.eq(filter.target, filter.value); break;
                     case 'neq': query = query.neq(filter.target, filter.value); break;
                     case 'gt': query = query.gt(filter.target, filter.value); break;
@@ -145,10 +145,10 @@ export default class SupabaseDB implements DatabaseInterface {
             }
         }
 
-        if(returnRows) {
+        if (returnRows) {
             const selected = query.select();
             const { status, statusText, data, error, count } = await selected;
-            const returnable: SupabaseData = { 
+            const returnable: SupabaseData = {
                 status: status,
                 statusText: statusText,
                 data: options?.count ? (options?.head ? undefined : data) : data,
@@ -160,7 +160,7 @@ export default class SupabaseDB implements DatabaseInterface {
         }
         else {
             const { status, statusText, data, error, count } = await query;
-            const returnable: SupabaseData = { 
+            const returnable: SupabaseData = {
                 status: status,
                 statusText: statusText,
                 data: options?.count ? (options?.head ? undefined : data) : data,
@@ -180,7 +180,7 @@ export default class SupabaseDB implements DatabaseInterface {
         options?: QueryOptions
     ) {
         // To be implemented
-        switch(mode) {
+        switch (mode) {
             case "archive":
                 // Move entry to an archive table.
                 break;
@@ -189,5 +189,26 @@ export default class SupabaseDB implements DatabaseInterface {
                 // True entry deletion.
                 break;
         }
+    }
+
+    // RPC
+    async rpc(
+        fn: string,
+        args?: { [key: string]: unknown },
+    ) {
+        const { status, statusText, data, error, count } = await this.client.rpc(fn, args);
+
+        const returnable: SupabaseData = {
+            status: status,
+            statusText: statusText,
+            // table-returning functions give array; scalar functions give a single value
+            data: data === null || data === undefined
+                ? null
+                : Array.isArray(data) ? data : [data],
+            error: error,
+            count: count,
+        };
+
+        return returnable;
     }
 }

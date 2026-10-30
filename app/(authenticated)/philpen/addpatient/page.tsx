@@ -11,6 +11,9 @@ import SupabaseDB from "@/lib/utils/db/SupabaseDB"
 import AuthenticationInterface from "@/lib/utils/auth/AuthenticationInterface";
 import SupabaseAuth from "@/lib/utils/auth/SupabaseAuth";
 
+const supabase = createClient();
+const db: DatabaseInterface = new SupabaseDB(supabase);
+
 //TODO
 // Media Query
 // radio function (Styled Radio Button for the field)
@@ -187,11 +190,6 @@ export default function AddPatientPhilPEN() {
 
     }
 
-    function getDate() {
-        let now = new Date();
-        return now.getDate();
-    }
-
     function handleChange(
         e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
     ) {
@@ -207,6 +205,83 @@ export default function AddPatientPhilPEN() {
         setActive(id);
     }
 
+    // test func only
+    async function readPatient(patientId: number) {
+
+        console.log(patientId);
+        const { data: { user } } = await supabase.auth.getUser();
+        console.log(user?.id ?? null);
+
+        //single patient test
+        const { data, error }: Data = await db.select(
+            "patients",
+            "*",
+            [{
+                target: "patient_id",
+                operator: "eq",
+                value: patientId
+            }],
+            {
+                count: "exact",
+                head: false
+            }
+        );
+
+        if (error) {
+            console.error(error);
+            return null;
+        }
+
+        const rows = data as Record<string, any>[] | null;
+
+        if (!rows || rows.length === 0) {
+            return null;
+        }
+
+        const patient = rows[0];
+        console.log(patient);
+        console.table(patient);
+
+        return patient;
+    }
+
+    //List w/ Limit using rpc
+    async function patientList(limit: number) {
+        console.log(limit);
+
+        const { data, error } = await supabase.rpc('get_patients', {
+            p_limit: limit,
+            p_offset: 0,
+        });
+
+        console.log(data);
+
+        if (error) {
+            console.log(error);
+            return [];
+        }
+
+        return data ?? [];
+    }
+
+    //Get single patient by id using rpc
+    async function getPatient(id: number) {
+        const { data, error } = await supabase.rpc('get_patient', {
+            p_patient_id: id,
+        });
+
+        console.log(data)
+
+        if (error) {
+            console.log(error);
+            return [];
+        }
+
+        return data ?? [];
+    }
+
+
+    /////////////////////////////////end of test
     async function submitFieldData() {
         const supabase = createClient();
         const db: DatabaseInterface = new SupabaseDB(supabase);
@@ -266,6 +341,7 @@ export default function AddPatientPhilPEN() {
             }
         }
 
+
         // Patient exists in the global patient db
         // Use patient id and make a new record in risk assessments
         // Trial Test 06:45AM:
@@ -277,7 +353,7 @@ export default function AddPatientPhilPEN() {
         const auth: AuthenticationInterface = new SupabaseAuth(supabase);
         const userId = await (auth as SupabaseAuth).getUserId();
 
-        if(process.env.NODE_ENV === "development") console.log(userId);
+        if (process.env.NODE_ENV === "development") console.log(userId);
 
         const { error: riskErr } = await db.insert(
             "risk_assessments",
@@ -302,14 +378,6 @@ export default function AddPatientPhilPEN() {
                 exercise_frequency: form.freqex,
                 balanced_diet: form.balanced_diet,
                 sleeps_6_hours: form.sleep_6_hours,
-                hba1c: form.hba1c,
-                fbs: form.fbs,
-                total_cholesterol_12m: form.total_cholesterol_12m,
-                ldl: form.ldl,
-                hdl: form.hdl,
-                microalbuminuria: form.microalbuminuria,
-                bp1streading: form.bp1streading,
-                bp2ndreading: form.bp2ndreading
             },
             true
         );
@@ -693,15 +761,19 @@ export default function AddPatientPhilPEN() {
                     })}
                 </section>
 
+
                 <footer className="flex bottom-0 items-center justify-between border-t border-[#e2ded2] px-6 py-4">
-                    <button className="rounded-lg border border-[#a24b27]/40 px-4 py-2 text-sm font-medium text-[#a24b27] hover:bg-slate-300" onClick={() => setForm(EMPTY_FIELDS)}>
+                    <button className="rounded-lg border border-[#a24b27]/40 px-4 py-2 text-sm font-medium text-[#a24b27] hover:bg-slate-300" onClick={() =>
+                        //setForm(EMPTY_FIELDS)
+                        getPatient(1)
+                    }>
                         Clear form
                     </button>
                     <div className="flex gap-3">
-                        <button className="rounded-lg border border-slate-400 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-200">
+                        <button className="rounded-lg border border-slate-400 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-200" onClick={() => patientList(50)}>
                             Save draft
                         </button>
-                        <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500" onClick={() => { console.log(form); submitFieldData() }}>
+                        <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500" onClick={() => { console.log(form); readPatient(1) }}>
                             Save entry
                         </button>
                     </div>

@@ -54,4 +54,11 @@ export default interface DatabaseInterface {
         mode: 'archive' | 'delete',
         ...rest: unknown[]
     ): Promise<Data> | Promise<void>;
+
+    // Call a server-side func
+    rpc(
+        fn: string,
+        args?: { [key: string]: unknown },
+        ...rest: unknown[]
+    ): Promise<Data>;
 }

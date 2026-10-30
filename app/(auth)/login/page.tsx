@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Eye, EyeOff } from 'lucide-react';
 import SupabaseAuth from "@/lib/utils/auth/SupabaseAuth";
 import AuthenticationInterface from "@/lib/utils/auth/AuthenticationInterface";
 
@@ -139,7 +138,6 @@ export default function Home() {
                 className="absolute right-3 top-1/2 items-center text-gray-500 hover:text-gray-700"
                 onClick={() => setShowPassword(!showPassword)}
               >
-                {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                 
               </button>
             </div>
