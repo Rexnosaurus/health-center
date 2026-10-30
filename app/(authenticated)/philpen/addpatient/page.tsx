@@ -136,6 +136,7 @@ const EMPTY_FIELDS = {
     height_cm: "",
     weight_kg: "",
     contact_number: "",
+    patient_id: "",
 
     //Risk Assessment
     hxheartattack: "",
@@ -156,12 +157,6 @@ const EMPTY_FIELDS = {
     freqex: "",
     balanced_diet: "",
     sleep_6_hours: "",
-    hba1c: "",
-    fbs: "",
-    total_cholesterol_12m: "",
-    ldl: "",
-    hdl: "",
-    microalbuminuria: ""
 }
 
 export default function AddPatientPhilPEN() {
@@ -241,29 +236,45 @@ export default function AddPatientPhilPEN() {
     }
 
     //Get single patient by id using rpc
-    async function getPatient(id: number) {
+    async function getPatient() {
         const db: DatabaseInterface = new SupabaseDB(supabase);
-        const { count, data, error } = await (db as SupabaseDB).rpc('exists_in_patients',
+        const { data, error } = await (db as SupabaseDB).rpc('exists_in_patients',
             {
                 p_first_name: form.first_name,
                 p_middle_name: form.middle_name,
                 p_lastname: form.last_name,
                 p_suffix: form.suffix,
-                p_sex: form.sex,    
+                p_sex: form.sex,
                 p_birth_date: form.birth_date,
-            },
-        {
-            count: "exact"
-        });
+            });
 
-        console.log(data);
+
+        console.log(data[0]);
 
         if (error) {
             console.log(error);
             return [];
         }
 
-        return data ?? [];
+        return data[0] ?? [];
+    }
+
+    async function getPatientWithId() {
+        const db: DatabaseInterface = new SupabaseDB(supabase);
+        const { data, error } = await (db as SupabaseDB).rpc(
+            "exists_in_patients_return_id",
+            {
+                p_first_name: form.first_name.trim(),
+                p_middle_name: form.middle_name?.trim() || null,
+                p_lastname: form.last_name.trim(),
+                p_suffix: form.suffix?.trim() || null,
+                p_sex: form.sex,
+                p_birth_date: form.birth_date
+            }
+        )
+
+        if (error) throw error;
+        return data ?? null;
     }
 
     async function insertPatient() {
@@ -274,99 +285,45 @@ export default function AddPatientPhilPEN() {
             p_last_name: form.last_name,
             p_middle_name: form.middle_name,
             p_birth_date: form.birth_date,
+            p_suffix: form.suffix,
             p_sex: form.sex,
             p_contact_number: form.contact_number,
             p_address: form.address
         });
-        
+
         if (error) {
             console.log(error);
             return [];
         }
         console.log(patientId);
+        return patientId;
     }
 
-    /////////////////////////////////end of test
-    async function submitFieldData() {
-        const supabase = createClient();
-        const db: DatabaseInterface = new SupabaseDB(supabase);
-
+        
+        /////////////////////////////////end of test
+        async function submitFieldData() {
         let patientId;
-
-        // Check if Patient exists in records
-        const { data: checkData, count: checkCount, error: checkErr }: Data = await db.select(
-            "patients",
-            "patient_id",
-            [{
-                target: "first_name",
-                operator: "eq",
-                value: form.first_name
-            }, {
-                target: "last_name",
-                operator: "eq",
-                value: form.last_name
-            }, {
-                target: "birth_date",
-                operator: "eq",
-                value: form.birth_date
-            }],
-            {
-                count: "exact",
-                head: false
-            }
-        );
-
-        if (checkErr) {
-            console.log(checkErr);
+        
+        if((await getPatient())) { // Yes Entry in Global
+            patientId = await getPatientWithId();
+        }
+        else {  // No Entry in Global
+            console.log("here")
+            patientId = await insertPatient();
         }
 
-        // Patient does not exist in global patient db
-        // Add them to the global patient db
-
-        if (!(checkCount as number > 0)) {
-            // Patient Info
-            const { error: patientErr, data: patientData } = await db.insert(
-                "patients",
-                {
-                    first_name: form.first_name,
-                    middle_name: form.middle_name,   // To be fixed
-                    last_name: form.last_name,
-                    birth_date: form.birth_date,
-                    sex: form.sex,
-                    address: form.address
-                },
-                true
-            );
-
-            patientId = (patientData as { patient_id: number }[])[0].patient_id;
-
-            if (process.env.NODE_ENV === "development") console.log(`Inserted patient data: ${patientId}`);
-            if (patientErr) {
-                console.log(`Error: ${patientErr}`);
-            }
-        }
-
-
-        // Patient exists in the global patient db
-        // Use patient id and make a new record in risk assessments
-        // Trial Test 06:45AM:
-        //  Test 1 - Existing Patient:
-        //  FAIL. UUID getter needed, On Meds fields are not hooked up to their state.
-        else {
-            patientId = (checkData as { patient_id: number }[])[0].patient_id;
-        }
+        // Insert into risk ass
+        console.log(`supposedly logged into risk ass with patient id: ${patientId}.`);
+        console.log(await supabase.auth.getUser())
+    
         const auth: AuthenticationInterface = new SupabaseAuth(supabase);
-        const userId = await (auth as SupabaseAuth).getUserId();
-
-        if (process.env.NODE_ENV === "development") console.log(userId);
-
         const { error: riskErr } = await db.insert(
             "risk_assessments",
             {
-                patient_id: patientId,                                      // int4, auto
+                patient_id: parseInt(patientId as unknown as string),           // int4, auto
                 weight_kg: parseFloat(form.weight_kg),                      // numeric
                 height_cm: parseFloat(form.height_cm),                      // numeric
-                assessed_by: userId,                                        // UUID, PLEASE REMOVE AFTER TEST
+                assessed_by: await (auth as SupabaseAuth).getUserId(),                          // UUID, PLEASE REMOVE AFTER TEST
                 personal_hx_heart_attack_stroke: form.hxheartattack,
                 family_hx_heart_attack_stroke: form.hxheartattackfamily,
                 hypertension: form.hypertension,
@@ -584,8 +541,8 @@ export default function AddPatientPhilPEN() {
                                                             <Radio_Field
                                                                 label="If yes, taking medications"
                                                                 name="onmeds_cholesterol"
-                                                                className="col-span-6"
-                                                                value={form.onmeds_cholesterol}
+                                                                className="col-span-6 text-nowrap"
+                                                                value={form.onmeds_diabetes}
                                                                 onChange={(e) => setForm({ ...form, onmeds_cholesterol: e.target.value })}
                                                                 options={[
                                                                     { value: "yes", label: "yes" },
@@ -714,48 +671,6 @@ export default function AddPatientPhilPEN() {
                                                         <h1 className="col-span-12 text-sm">Laboratory Results</h1>
                                                         <hr className="border-black/30 py-1" />
                                                         <div className="grid grid-cols-12 md:grid-cols-12 gap-4 divide-x divide-gray-300">
-                                                            <Field
-                                                                label="HbA1c (within the last 3 months)"
-                                                                name="hba1c"
-                                                                className="col-span-3"
-                                                                value={form.hba1c}
-                                                                onChange={(e) => setForm({ ...form, hba1c: e.target.value })}
-                                                            />
-                                                            <Field
-                                                                label="FBS (within the last month)"
-                                                                name="fbs"
-                                                                className="col-span-3"
-                                                                value={form.fbs}
-                                                                onChange={(e) => setForm({ ...form, fbs: e.target.value })}
-                                                            />
-                                                            <Field
-                                                                label="Total cholesterol (within the last 12 months)"
-                                                                name="total_cholesterol_12m"
-                                                                className="col-span-3"
-                                                                value={form.total_cholesterol_12m}
-                                                                onChange={(e) => setForm({ ...form, total_cholesterol_12m: e.target.value })}
-                                                            />
-                                                            <Field
-                                                                label="LDL-cholesterol (within the last 12 months)"
-                                                                name="ldl"
-                                                                className="col-span-3"
-                                                                value={form.ldl}
-                                                                onChange={(e) => setForm({ ...form, ldl: e.target.value })}
-                                                            />
-                                                            <Field
-                                                                label="HDL-cholesterol (within the last 12 months)"
-                                                                name="hdl"
-                                                                className="col-span-3"
-                                                                value={form.hdl}
-                                                                onChange={(e) => setForm({ ...form, hdl: e.target.value })}
-                                                            />
-                                                            <Field
-                                                                label="Microalbuminuria"
-                                                                name="microalbuminuria"
-                                                                className="col-span-3"
-                                                                value={form.microalbuminuria}
-                                                                onChange={(e) => setForm({ ...form, microalbuminuria: e.target.value })}
-                                                            />
                                                         </div>
                                                     </div>
                                                 </div>
@@ -771,8 +686,8 @@ export default function AddPatientPhilPEN() {
 
                 <footer className="flex bottom-0 items-center justify-between border-t border-[#e2ded2] px-6 py-4">
                     <button className="rounded-lg border border-[#a24b27]/40 px-4 py-2 text-sm font-medium text-[#a24b27] hover:bg-slate-300" onClick={() =>
-                        //setForm(EMPTY_FIELDS)
-                        getPatient(1)
+                        setForm(EMPTY_FIELDS)
+                        
                     }>
                         Clear form
                     </button>
@@ -780,7 +695,7 @@ export default function AddPatientPhilPEN() {
                         <button className="rounded-lg border border-slate-400 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-200" onClick={() => patientList(50)}>
                             Save draft
                         </button>
-                        <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500" onClick={() => { console.log(form); insertPatient()}}>
+                        <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500" onClick={() => { console.log(form); submitFieldData() }}>
                             Save entry
                         </button>
                     </div>
