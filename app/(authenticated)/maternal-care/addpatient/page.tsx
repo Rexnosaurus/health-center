@@ -134,6 +134,7 @@ function Radio_Field({
     );
 }
 const EMPTY_FIELDS = {
+    //patient info
     assessment_date: "",
     visit_date1: "",
     visit_date2: "",
@@ -153,6 +154,9 @@ const EMPTY_FIELDS = {
     sex: "",
     height_cm: "", 
     weight_kg: "", 
+    agegroup: "",
+
+    //prenatalpart1
     ANC: "",
     BPsigns: "",
     HBPsigns: "",
@@ -164,6 +168,8 @@ const EMPTY_FIELDS = {
     td3: "",
     td4: "",
     td5: "",
+
+    //prenatalpart2
     deworm: "",
     dategiven: "",
     ifa1: "",
@@ -172,30 +178,31 @@ const EMPTY_FIELDS = {
     ifa4: "",
     ifa5: "",
     ifa6: "",
-    ifacom: "",
-    mm1: "",
-    mm2: "",
-    mm3: "",
-    mm4: "",
-    mm5: "",
-    mm6: "",
-    MMcom: "",
-    cc1: "",
-    cc2: "",
-    cc3: "",
-    CCcom: "",
+    ifacomplete: "",
+    micronut1: "",
+    micronut2: "",
+    micronut3: "",
+    micronut4: "",
+    micronut5: "",
+    micronut6: "",
+    Micronutcomplete: "",
+    calcium1: "",
+    calcium2: "",
+    calcium3: "",
+    Calciumcomplete: "",
     cbcdate: "",
     cbcchoice: "",
-    gbdate: "",
-    gbchoice: "",
-    hbdate: "",
-    hbchoice: "",
-    hdate: "",
-    hchoice: "",
-    sdate: "",
-    schoice: "",
-    cdate: "",
-    cchoice: "",
+    gestationaldate: "",
+    gestationalchoice: "",
+    hepatitisdate: "",
+    hepatitischoice: "",
+    hivdate: "",
+    hivchoice: "",
+    syphilisdate: "",
+    syphilischoice: "",
+
+    //laboratoryscreenings
+    
 }
 
 export default function AddPatientPhilPEN() {
@@ -327,6 +334,13 @@ export default function AddPatientPhilPEN() {
                                                     <Field label="Height (cm)" className="col-span-1" />
                                                     <Field label="Weight (kg)" className="col-span-1" />
                                                     <Field label="BMI" className="col-span-1" />
+                                                    <Select_Field label="Age group: A. 10-14, B. 15-19, C. 20-49 " className="col-span-3" name="agegroup" value={form.agegroup} onChange={handleChange}
+                                                        options={[
+                                                            { value: "A", label: "A" },
+                                                            { value: "B", label: "B" },
+                                                            { value: "C", label: "C" },
+                                                        ]}
+                                                    />
                                                 </div>
                                             )}
                                             {p.id === 2 && (
@@ -489,10 +503,10 @@ export default function AddPatientPhilPEN() {
                                                                 
                                                             <Radio_Field
                                                                 label="ifa completed?"
-                                                                name="ifacom"
-                                                                value={form.ifacom}
+                                                                name="ifacomplete"
+                                                                value={form.ifacomplete}
                                                                 className="col-span-5"
-                                                                onChange={(e) => setForm({ ...form, ifacom: e.target.value })}
+                                                                onChange={(e) => setForm({ ...form, ifacomplete: e.target.value })}
                                                                 options={[
                                                                     { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
@@ -505,29 +519,29 @@ export default function AddPatientPhilPEN() {
                                                             <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
                                                             <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 1" type="date" className="col-span-3" name="mm1" value={form.mm1} onChange={handleChange} />
+                                                            <Field label="Visit 1" type="date" className="col-span-3" name="micronut1" value={form.micronut1} onChange={handleChange} />
                                                             
                                                             <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 2" type="date" className="col-span-3" name="mm2" value={form.mm2} onChange={handleChange} />
+                                                            <Field label="Visit 2" type="date" className="col-span-3" name="micronut2" value={form.micronut2} onChange={handleChange} />
                                                             
                                                             <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 3" type="date" className="col-span-3" name="mm3" value={form.mm3} onChange={handleChange} />
+                                                            <Field label="Visit 3" type="date" className="col-span-3" name="micronut3" value={form.micronut3} onChange={handleChange} />
                                                             
                                                             <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 4" type="date" className="col-span-3" name="mm4" value={form.mm4} onChange={handleChange} />
+                                                            <Field label="Visit 4" type="date" className="col-span-3" name="micronut4" value={form.micronut4} onChange={handleChange} />
                                                             
                                                             <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 5" type="date" className="col-span-3" name="mm5" value={form.mm5} onChange={handleChange} />
+                                                            <Field label="Visit 5" type="date" className="col-span-3" name="micronut5" value={form.micronut5} onChange={handleChange} />
                                                             
                                                             <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 6" type="date" className="col-span-3" name="mm6" value={form.mm6} onChange={handleChange} />
+                                                            <Field label="Visit 6" type="date" className="col-span-3" name="micronut6" value={form.micronut6} onChange={handleChange} />
                                                                 
                                                             <Radio_Field
                                                                 label="MM completed?"
-                                                                name="MMcom"
-                                                                value={form.MMcom}
+                                                                name="Micronutcomplete"
+                                                                value={form.Micronutcomplete}
                                                                 className="col-span-5"
-                                                                onChange={(e) => setForm({ ...form, MMcom: e.target.value })}
+                                                                onChange={(e) => setForm({ ...form, Micronutcomplete: e.target.value })}
                                                                 options={[
                                                                     { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
@@ -538,20 +552,20 @@ export default function AddPatientPhilPEN() {
                                                             <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
                                                             <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 1" type="date" className="col-span-3" name="cc1" value={form.cc1} onChange={handleChange} />
+                                                            <Field label="Visit 1" type="date" className="col-span-3" name="calcium1" value={form.calcium1} onChange={handleChange} />
                                                             
                                                             <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 2" type="date" className="col-span-3" name="cc2" value={form.cc2} onChange={handleChange} />
+                                                            <Field label="Visit 2" type="date" className="col-span-3" name="calcium2" value={form.calcium2} onChange={handleChange} />
                                                             
                                                             <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 3" type="date" className="col-span-3" name="cc3" value={form.cc3} onChange={handleChange} />
+                                                            <Field label="Visit 3" type="date" className="col-span-3" name="calcium3" value={form.calcium3} onChange={handleChange} />
                                                             
                                                              <Radio_Field
                                                                 label="CC Completed?"
-                                                                name="CCcom"
-                                                                value={form.CCcom}
+                                                                name="Calciumcomplete"
+                                                                value={form.Calciumcomplete}
                                                                 className="col-span-5"
-                                                                onChange={(e) => setForm({ ...form, CCcom: e.target.value })}
+                                                                onChange={(e) => setForm({ ...form, Calciumcomplete: e.target.value })}
                                                                 options={[
                                                                     { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
@@ -589,13 +603,13 @@ export default function AddPatientPhilPEN() {
                                                             <h1 className="col-span-12 text-xs font-medium">GESTATIONAL DIABETES</h1>
                                                             <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
-                                                            <Field label="" type="date" className="col-span-3" name="gbdate" value={form.gbdate} onChange={handleChange} />
+                                                            <Field label="" type="date" className="col-span-3" name="gestationaldate" value={form.gestationaldate} onChange={handleChange} />
                                                             <Radio_Field
                                                                 label=""
-                                                                name="gbchoice"
-                                                                value={form.gbchoice}
+                                                                name="gestationalchoice"
+                                                                value={form.gestationalchoice}
                                                                 className="col-span-5"
-                                                                onChange={(e) => setForm({ ...form, gbchoice: e.target.value })}
+                                                                onChange={(e) => setForm({ ...form, gestationalchoice: e.target.value })}
                                                                 options={[
                                                                     { value: "positive", label: "positive" },
                                                                     { value: "negative", label: "negative" },
@@ -608,13 +622,13 @@ export default function AddPatientPhilPEN() {
                                                             <h1 className="col-span-12 text-xs font-medium">hepatitis b</h1>
                                                             <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
-                                                            <Field label="" type="date" className="col-span-3" name="hbdate" value={form.hbdate} onChange={handleChange} />
+                                                            <Field label="" type="date" className="col-span-3" name="hepatitisdate" value={form.hepatitisdate} onChange={handleChange} />
                                                             <Radio_Field
                                                                 label=""
-                                                                name="hbchoice"
-                                                                value={form.hbchoice}
+                                                                name="hepatitischoice"
+                                                                value={form.hepatitischoice}
                                                                 className="col-span-5"
-                                                                onChange={(e) => setForm({ ...form, hbchoice: e.target.value })}
+                                                                onChange={(e) => setForm({ ...form, hepatitischoice: e.target.value })}
                                                                 options={[
                                                                     { value: "reactive", label: "reactive" },
                                                                     { value: "non-reactive", label: "non-reactive" },
@@ -627,13 +641,13 @@ export default function AddPatientPhilPEN() {
                                                             <h1 className="col-span-12 text-xs font-medium">hiv</h1>
                                                             <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
-                                                            <Field label="" type="date" className="col-span-3" name="hdate" value={form.hdate} onChange={handleChange} />
+                                                            <Field label="" type="date" className="col-span-3" name="hivdate" value={form.hivdate} onChange={handleChange} />
                                                             <Radio_Field
                                                                 label=""
-                                                                name="hchoice"
-                                                                value={form.hchoice}
+                                                                name="hivchoice"
+                                                                value={form.hivchoice}
                                                                 className="col-span-5"
-                                                                onChange={(e) => setForm({ ...form, hchoice: e.target.value })}
+                                                                onChange={(e) => setForm({ ...form, hivchoice: e.target.value })}
                                                                 options={[
                                                                     { value: "reactive", label: "reactive" },
                                                                     { value: "non-reactive", label: "non-reactive" },
@@ -646,13 +660,13 @@ export default function AddPatientPhilPEN() {
                                                             <h1 className="col-span-12 text-xs font-medium">syphilis</h1>
                                                             <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
-                                                            <Field label="" type="date" className="col-span-3" name="sdate" value={form.sdate} onChange={handleChange} />
+                                                            <Field label="" type="date" className="col-span-3" name="syphilisdate" value={form.syphilisdate} onChange={handleChange} />
                                                             <Radio_Field
                                                                 label=""
-                                                                name="schoice"
-                                                                value={form.schoice}
+                                                                name="syphilischoice"
+                                                                value={form.syphilischoice}
                                                                 className="col-span-5"
-                                                                onChange={(e) => setForm({ ...form, schoice: e.target.value })}
+                                                                onChange={(e) => setForm({ ...form, syphilischoice: e.target.value })}
                                                                 options={[
                                                                     { value: "reactive", label: "reactive" },
                                                                     { value: "non-reactive", label: "non-reactive" },
@@ -718,10 +732,10 @@ export default function AddPatientPhilPEN() {
                                                                 
                                                             <Radio_Field
                                                                 label="ifa completed?"
-                                                                name="ifacom"
-                                                                value={form.ifacom}
+                                                                name="ifacomplete"
+                                                                value={form.ifacomplete}
                                                                 className="col-span-5"
-                                                                onChange={(e) => setForm({ ...form, ifacom: e.target.value })}
+                                                                onChange={(e) => setForm({ ...form, ifacomplete: e.target.value })}
                                                                 options={[
                                                                     { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
@@ -734,29 +748,29 @@ export default function AddPatientPhilPEN() {
                                                             <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
                                                             <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 1" type="date" className="col-span-3" name="mm1" value={form.mm1} onChange={handleChange} />
+                                                            <Field label="Visit 1" type="date" className="col-span-3" name="micronut1" value={form.micronut1} onChange={handleChange} />
                                                             
                                                             <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 2" type="date" className="col-span-3" name="mm2" value={form.mm2} onChange={handleChange} />
+                                                            <Field label="Visit 2" type="date" className="col-span-3" name="micronut2" value={form.micronut2} onChange={handleChange} />
                                                             
                                                             <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 3" type="date" className="col-span-3" name="mm3" value={form.mm3} onChange={handleChange} />
+                                                            <Field label="Visit 3" type="date" className="col-span-3" name="micronut3" value={form.micronut3} onChange={handleChange} />
                                                             
                                                             <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 4" type="date" className="col-span-3" name="mm4" value={form.mm4} onChange={handleChange} />
+                                                            <Field label="Visit 4" type="date" className="col-span-3" name="micronut4" value={form.micronut4} onChange={handleChange} />
                                                             
                                                             <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 5" type="date" className="col-span-3" name="mm5" value={form.mm5} onChange={handleChange} />
+                                                            <Field label="Visit 5" type="date" className="col-span-3" name="micronut5" value={form.micronut5} onChange={handleChange} />
                                                             
                                                             <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 6" type="date" className="col-span-3" name="mm6" value={form.mm6} onChange={handleChange} />
+                                                            <Field label="Visit 6" type="date" className="col-span-3" name="micronut6" value={form.micronut6} onChange={handleChange} />
                                                                 
                                                             <Radio_Field
                                                                 label="MM completed?"
-                                                                name="MMcom"
-                                                                value={form.MMcom}
+                                                                name="Micronutcomplete"
+                                                                value={form.Micronutcomplete}
                                                                 className="col-span-5"
-                                                                onChange={(e) => setForm({ ...form, MMcom: e.target.value })}
+                                                                onChange={(e) => setForm({ ...form, Micronutcomplete: e.target.value })}
                                                                 options={[
                                                                     { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
@@ -767,20 +781,20 @@ export default function AddPatientPhilPEN() {
                                                             <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
                                                             <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 1" type="date" className="col-span-3" name="cc1" value={form.cc1} onChange={handleChange} />
+                                                            <Field label="Visit 1" type="date" className="col-span-3" name="calcium1" value={form.calcium1} onChange={handleChange} />
                                                             
                                                             <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 2" type="date" className="col-span-3" name="cc2" value={form.cc2} onChange={handleChange} />
+                                                            <Field label="Visit 2" type="date" className="col-span-3" name="calcium2" value={form.calcium2} onChange={handleChange} />
                                                             
                                                             <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 3" type="date" className="col-span-3" name="cc3" value={form.cc3} onChange={handleChange} />
+                                                            <Field label="Visit 3" type="date" className="col-span-3" name="calcium3" value={form.calcium3} onChange={handleChange} />
                                                             
                                                              <Radio_Field
                                                                 label="CC Completed?"
-                                                                name="CCcom"
-                                                                value={form.CCcom}
+                                                                name="Calciumcomplete"
+                                                                value={form.Calciumcomplete}
                                                                 className="col-span-5"
-                                                                onChange={(e) => setForm({ ...form, CCcom: e.target.value })}
+                                                                onChange={(e) => setForm({ ...form, Calciumcomplete: e.target.value })}
                                                                 options={[
                                                                     { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },

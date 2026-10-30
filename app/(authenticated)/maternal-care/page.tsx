@@ -9,7 +9,7 @@ export default function Dashboard() {
 
     
     return (
-        <div className="fixed inset-x-0 bottom-0 top-[48px] overflow-hidden w-full p-8 bg-[#FDF2F8]">
+        <div className="fixed inset-x-0 bottom-0 top-[48px] overflow-hidden w-full p-8 bg-pink-200">
             <header className="flex items-start justify-between">
                 <div>
                     <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#a24b27]">Prenetal Care</p>
