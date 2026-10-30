@@ -682,11 +682,11 @@ export default function AddPatientPhilPEN() {
                                                      <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
                                                         <div className="grid grid-cols-12 md:grid-cols-12 gap- divide-x divide-gray-300">
                                                             <Radio_Field
-                                                                label="deworming tablet during 2nd trimester?"
-                                                                name="deworm"
-                                                                value={form.deworm}
+                                                                label="Delivery Outcome"
+                                                                name="delOutcome"
+                                                                value={form.delOutcome}
                                                                 className="col-span-4"
-                                                                onChange={(e) => setForm({ ...form, deworm: e.target.value })}
+                                                                onChange={(e) => setForm({ ...form, delOutcome: e.target.value })}
                                                                 options={[
                                                                     { value: "Full term", label: "full term" },
                                                                     { value: "Pre term", label: "pre term" },
@@ -709,38 +709,49 @@ export default function AddPatientPhilPEN() {
                                                         </div>
                                                     <div className="grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
                                                         <div className="col-span-12 flex flex-col gap-2">
-                                                            <h1 className="col-span-12 text-xs font-medium">iron with folic acid (IFA)</h1>
-                                                            <hr className="col-span-12 border-t border-gray-400" />
+
                                                         </div >
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 1" type="date" className="col-span-3" name="ifa1" value={form.ifa1} onChange={handleChange} />
                                                             
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 2" type="date" className="col-span-3" name="ifa2" value={form.ifa2} onChange={handleChange} />
+                                                            <Field label="Date Of Delivery" type="date" className="col-span-3" name="ifa1" value={form.ifa1} onChange={handleChange} />
+
+                                                            <Field label="Time of Delivery" type="time" className="col-span-3" name="ifa1" value={form.ifa1} onChange={handleChange} />
+
+                                                            <Select_Field label="Sex" className="col-span-1" name="sex" value={form.sex} onChange={handleChange}
+                                                        options={[
+                                                            { value: "Male", label: "Male" },
+                                                            { value: "Female", label: "Female" },
+                                                        ]}
+                                                    />
                                                             
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 3" type="date" className="col-span-3" name="ifa3" value={form.ifa3} onChange={handleChange} />
+                                                            <Field label="Weight" className="col-span-2" />
                                                             
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 4" type="date" className="col-span-3" name="ifa4" value={form.ifa4} onChange={handleChange} />
+                                                            <Field label="Weight Class" className="col-span-2"/>
+                                                        
+                                                            <Select_Field label="Place of Delivery " className="col-span-3" name="pDelivery" value={form.pDelivery} onChange={handleChange}
+                                                        options={[
+                                                            { value: "Health Facility", label: "Health Facility" },
+                                                            { value: "None Health Facility", label: "None Health Facility" },
+                                                        ]}
+                                                    />
+
+                                                            <Select_Field label="Place of Delivery " className="col-span-3" name="pDelivery" value={form.pDelivery} onChange={handleChange}
+                                                        options={[
+                                                            { value: "Health Facility", label: "Health Facility" },
+                                                            { value: "None Health Facility", label: "None Health Facility" },
+                                                        ]}
+                                                    />
                                                             
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 5" type="date" className="col-span-3" name="ifa5" value={form.ifa5} onChange={handleChange} />
+                                                            <Select_Field label="Birth Attendant " className="col-span-3" name="birthAttendant" value={form.birthAttendant} onChange={handleChange}
+                                                        options={[
+                                                            { value: "None", label: "-" },
+                                                            { value: "Doctor", label: "MD - Doctor" },
+                                                            { value: "Nurse", label: "RN - Nurse" },
+                                                            { value: "Midwife", label: "MW -Midwife" },
+                                                            { value: "Others", label: "O - Others" },
+                                                        ]}
+                                                    />
+                                                            <Field label="REMARKS/ACTION TAKEN" className="col-span-12" />
                                                             
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 6" type="date" className="col-span-3" name="i6" value={form.ifa6} onChange={handleChange} />
-                                                                
-                                                            <Radio_Field
-                                                                label="ifa completed?"
-                                                                name="ifacomplete"
-                                                                value={form.ifacomplete}
-                                                                className="col-span-5"
-                                                                onChange={(e) => setForm({ ...form, ifacomplete: e.target.value })}
-                                                                options={[
-                                                                    { value: "yes", label: "yes" },
-                                                                    { value: "no", label: "No" },
-                                                                ]}
-                                                            />
                                                     </div>
                                                     <div className="grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
                                                         <div className="col-span-12 flex flex-col gap-2">

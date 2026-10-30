@@ -1,18 +1,21 @@
 import Card from "@/components/layout/card";
 import Link from "next/link";
 import RecentActivities from "@/components/dashboard/recent-activities";
+
+import { ListClock } from "lucide-react";
 export default function Dashboard() {
     return (
         <div className="w-full min-h-[calc(100vh-34px)] flex flex-col p-6 gap-4 overflow-hidden bg-[#d5e2f6]">
             <header className="w-full bg-blue-200 h-28 rounded-[16px] p-4 shrink-0">
                 <p>Welcome Back,</p>
+
             </header>
 
             <div className="grid flex-1 min-h-0 grid-cols-1 grid-rows-[1fr_1fr] md:grid-cols-[70%_minmax(0,1fr)] md:grid-rows-1 gap-4 overflow-hidden">
                 <section>
                     <div className="grid min-h-0 grid-cols-2 md:grid-cols-4 content-start  md:grid-rows-1 gap-4 mb-4 rounded-[16px] bg-white p-4">
                         <header className="col-span-2 md:col-span-4 font-bold">Quick Overview</header>
-                        
+
                         <Card
                             className="bg-pink-50"
                             header="Maternal Care Patients"
@@ -51,10 +54,13 @@ export default function Dashboard() {
                         />
                     </div>
                     <div className="grid min-h-0 gap-4 rounded-[16px] bg-white p-4">
-                        <header className="font-bold">Recent Activities</header>
+                        <div className="flex gap-2 text-nowrap overflow-hidden">
+                            <ListClock /> <span>Recent Activities</span>
+                        </div>
                         <div className="col-span-4">
                             <RecentActivities />
                         </div>
+
                     </div>
                 </section>
                 <aside className="space-y-4">
@@ -83,7 +89,7 @@ export default function Dashboard() {
                     </div>
                     <div className="min-h-0 rounded-[16px] bg-white p-4 font-bold">
                         Announcement
-                        
+
                     </div>
                 </aside>
 
