@@ -135,15 +135,6 @@ function Radio_Field({
 }
 const EMPTY_FIELDS = {
     //patient info
-    assessment_date: "",
-    visit_date1: "",
-    visit_date2: "",
-    visit_date3: "",
-    visit_date4: "",
-    visit_date5: "",
-    visit_date6: "",
-    visit_date7: "",
-    visit_date8: "", 
     patient_no: "", 
     family_serial_no: "",
     last_name: "", 
@@ -157,6 +148,15 @@ const EMPTY_FIELDS = {
     agegroup: "",
 
     //prenatalpart1
+    assessment_date: "",
+    visit_date1: "",
+    visit_date2: "",
+    visit_date3: "",
+    visit_date4: "",
+    visit_date5: "",
+    visit_date6: "",
+    visit_date7: "",
+    visit_date8: "", 
     ANC: "",
     BPsigns: "",
     HBPsigns: "",
@@ -190,6 +190,8 @@ const EMPTY_FIELDS = {
     calcium2: "",
     calcium3: "",
     Calciumcomplete: "",
+
+    //laboratoryscreenings
     cbcdate: "",
     cbcchoice: "",
     gestationaldate: "",
@@ -201,7 +203,34 @@ const EMPTY_FIELDS = {
     syphilisdate: "",
     syphilischoice: "",
 
-    //laboratoryscreenings
+    //intrapartum
+    deliverydate: "",
+    delOutcome: "",
+    deltype: "",
+    dateofdel: "",
+    timeofdel: "",
+    birthweight: "",
+    placeofdelivery: "",
+    pDelivery: "",
+    gender: "",
+    birthAttendant: "",
+    
+    //postnatal
+    postvisit_date1: "",
+    postvisit_date2: "",
+    postvisit_date3: "",
+    postvisit_date4: "",
+    postANC: "",
+    postBPsigns: "",
+    postHBPsigns: "",
+    postDangersigns: "",
+    postDangersigns1: "",
+    postResidency: "",
+    postifa1: "",
+    postifa2: "",
+    postifa3: "",
+    postifacomplete: "",
+
     
 }
 
@@ -260,8 +289,8 @@ export default function AddPatientPhilPEN() {
                                     type="button"
                                     onClick={() => goTo(p.id)}
                                     className={`flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm ${active === p.id
-                                        ? "bg-pink-500 font-semibold text-white"
-                                        : "text-slate-600 hover:bg-pink-200"
+                                        ? "bg-pink-400 font-semibold text-white"
+                                        : "text-slate-600 hover:bg-pink-300"
                                         }`}
                                 >
                                     {pad(p.id)} · {p.title}
@@ -289,7 +318,7 @@ export default function AddPatientPhilPEN() {
                                     type="button"
                                     onClick={() => goTo(p.id)}
                                     aria-expanded={open}
-                                    className={`flex w-full items-center gap-2 px-4 py-2 text-left ${open ? "bg-pink-500 text-white" : "bg-slate-200"
+                                    className={`flex w-full items-center gap-2 px-4 py-2 text-left ${open ? "bg-pink-400 text-white" : "bg-slate-200"
                                         }`}
                                 >
                                     <span
@@ -322,7 +351,9 @@ export default function AddPatientPhilPEN() {
                                                     <Field label="Last name" className="col-span-5" />
                                                     <Field label="First name" className="col-span-5" />
                                                     <Field label="M.I." className="col-span-2" />
-                                                    <Field label="Complete address" className="col-span-12" />
+                                                    <Field label="Complete address" className="col-span-10" />
+                                                    <Field label="Gravide" className="col-span-1"/>
+                                                    <Field label="Parity" className="col-span-1"/>
                                                     <Field label="Date of birth" type="date" className="col-span-2" />
                                                     <Field label="Age" className="col-span-1" />
                                                     <Select_Field label="Sex" className="col-span-1" name="sex" value={form.sex} onChange={handleChange}
@@ -478,28 +509,29 @@ export default function AddPatientPhilPEN() {
                                                             />
                                                             <Field label="Date Given" type="date" className="col-span-3" name="dategiven" value={form.dategiven} onChange={handleChange} />
                                                         </div>
+                                                        <br></br>
                                                     <div className="grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
                                                         <div className="col-span-12 flex flex-col gap-2">
                                                             <h1 className="col-span-12 text-xs font-medium">iron with folic acid (IFA)</h1>
                                                             <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="tabs" placeholder="No." className="col-span-1 "  />
                                                             <Field label="Visit 1" type="date" className="col-span-3" name="ifa1" value={form.ifa1} onChange={handleChange} />
                                                             
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="tabs" placeholder="No." className="col-span-1 "  />
                                                             <Field label="Visit 2" type="date" className="col-span-3" name="ifa2" value={form.ifa2} onChange={handleChange} />
                                                             
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="tabs" placeholder="No." className="col-span-1 "  />
                                                             <Field label="Visit 3" type="date" className="col-span-3" name="ifa3" value={form.ifa3} onChange={handleChange} />
                                                             
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="tabs" placeholder="No." className="col-span-1 "  />
                                                             <Field label="Visit 4" type="date" className="col-span-3" name="ifa4" value={form.ifa4} onChange={handleChange} />
                                                             
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="tabs" placeholder="No." className="col-span-1 "  />
                                                             <Field label="Visit 5" type="date" className="col-span-3" name="ifa5" value={form.ifa5} onChange={handleChange} />
                                                             
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 6" type="date" className="col-span-3" name="i6" value={form.ifa6} onChange={handleChange} />
+                                                            <Field label="tabs" placeholder="No." className="col-span-1 "  />
+                                                            <Field label="Visit 6" type="date" className="col-span-3" name="ifa6" value={form.ifa6} onChange={handleChange} />
                                                                 
                                                             <Radio_Field
                                                                 label="ifa completed?"
@@ -513,27 +545,28 @@ export default function AddPatientPhilPEN() {
                                                                 ]}
                                                             />
                                                     </div>
+                                                    <br></br>
                                                     <div className="grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
                                                         <div className="col-span-12 flex flex-col gap-2">
                                                             <h1 className="col-span-12 text-xs font-medium">multiple micronutrient (MM)</h1>
                                                             <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="tabs" placeholder="No." className="col-span-1 "  />
                                                             <Field label="Visit 1" type="date" className="col-span-3" name="micronut1" value={form.micronut1} onChange={handleChange} />
                                                             
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="tabs" placeholder="No." className="col-span-1 "  />
                                                             <Field label="Visit 2" type="date" className="col-span-3" name="micronut2" value={form.micronut2} onChange={handleChange} />
                                                             
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="tabs" placeholder="No." className="col-span-1 "  />
                                                             <Field label="Visit 3" type="date" className="col-span-3" name="micronut3" value={form.micronut3} onChange={handleChange} />
                                                             
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="tabs" placeholder="No." className="col-span-1 "  />
                                                             <Field label="Visit 4" type="date" className="col-span-3" name="micronut4" value={form.micronut4} onChange={handleChange} />
                                                             
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="tabs" placeholder="No." className="col-span-1 "  />
                                                             <Field label="Visit 5" type="date" className="col-span-3" name="micronut5" value={form.micronut5} onChange={handleChange} />
                                                             
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="tabs" placeholder="No." className="col-span-1 "  />
                                                             <Field label="Visit 6" type="date" className="col-span-3" name="micronut6" value={form.micronut6} onChange={handleChange} />
                                                                 
                                                             <Radio_Field
@@ -547,17 +580,18 @@ export default function AddPatientPhilPEN() {
                                                                     { value: "no", label: "No" },
                                                                 ]}
                                                             />
+                                                            <br></br>
                                                         <div className="col-span-12 flex flex-col gap-2">
                                                             <h1 className="col-span-12 text-xs font-medium">Calcium Carbonate (CC)</h1>
                                                             <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="tabs" placeholder="No." className="col-span-1 "  />
                                                             <Field label="Visit 1" type="date" className="col-span-3" name="calcium1" value={form.calcium1} onChange={handleChange} />
                                                             
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="tabs" placeholder="No." className="col-span-1 "  />
                                                             <Field label="Visit 2" type="date" className="col-span-3" name="calcium2" value={form.calcium2} onChange={handleChange} />
                                                             
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="tabs" placeholder="No." className="col-span-1 "  />
                                                             <Field label="Visit 3" type="date" className="col-span-3" name="calcium3" value={form.calcium3} onChange={handleChange} />
                                                             
                                                              <Radio_Field
@@ -579,10 +613,9 @@ export default function AddPatientPhilPEN() {
                                             {p.id === 4 && (
                                                 <div className="space-y-4">
                                                      <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
-                                                    <div className="grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
-                                                        <div className="col-span-12 flex flex-col gap-2">
+                                                    <div className="grid grid-cols-12 gap-1 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
+                                                        <div className="col-span-12 flex flex-col gap-1">
                                                             <h1 className="col-span-12 text-xs font-medium">cbc / hgb & hct</h1>
-                                                            <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
                                                             <Field label="" type="date" className="col-span-3" name="cbcdate" value={form.cbcdate} onChange={handleChange} />
                                                             <Radio_Field
@@ -596,12 +629,10 @@ export default function AddPatientPhilPEN() {
                                                                     { value: "without anemia", label: "without anemia" },
                                                                 ]}
                                                             />
-                                                           
                                                         </div>
-                                                        <div className="grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
+                                                        <div className="grid grid-cols-12 gap-1 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
                                                         <div className="col-span-12 flex flex-col gap-2">
                                                             <h1 className="col-span-12 text-xs font-medium">GESTATIONAL DIABETES</h1>
-                                                            <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
                                                             <Field label="" type="date" className="col-span-3" name="gestationaldate" value={form.gestationaldate} onChange={handleChange} />
                                                             <Radio_Field
@@ -617,10 +648,9 @@ export default function AddPatientPhilPEN() {
                                                             />
                                                            
                                                         </div>
-                                                        <div className="grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
+                                                        <div className="grid grid-cols-12 gap-1 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
                                                         <div className="col-span-12 flex flex-col gap-2">
                                                             <h1 className="col-span-12 text-xs font-medium">hepatitis b</h1>
-                                                            <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
                                                             <Field label="" type="date" className="col-span-3" name="hepatitisdate" value={form.hepatitisdate} onChange={handleChange} />
                                                             <Radio_Field
@@ -636,10 +666,9 @@ export default function AddPatientPhilPEN() {
                                                             />
                                                            
                                                         </div>
-                                                        <div className="grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
+                                                        <div className="grid grid-cols-12 gap-1 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
                                                         <div className="col-span-12 flex flex-col gap-2">
                                                             <h1 className="col-span-12 text-xs font-medium">hiv</h1>
-                                                            <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
                                                             <Field label="" type="date" className="col-span-3" name="hivdate" value={form.hivdate} onChange={handleChange} />
                                                             <Radio_Field
@@ -655,10 +684,9 @@ export default function AddPatientPhilPEN() {
                                                             />
                                                            
                                                         </div>
-                                                        <div className="grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
+                                                        <div className="grid grid-cols-12 gap-1 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
                                                         <div className="col-span-12 flex flex-col gap-2">
                                                             <h1 className="col-span-12 text-xs font-medium">syphilis</h1>
-                                                            <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
                                                             <Field label="" type="date" className="col-span-3" name="syphilisdate" value={form.syphilisdate} onChange={handleChange} />
                                                             <Radio_Field
@@ -696,10 +724,10 @@ export default function AddPatientPhilPEN() {
                                                             />
                                                             <Radio_Field
                                                                 label="Delivery type"
-                                                                name="schoice"
-                                                                value={form.schoice}
+                                                                name="deltype"
+                                                                value={form.deltype}
                                                                 className="col-span-5"
-                                                                onChange={(e) => setForm({ ...form, schoice: e.target.value })}
+                                                                onChange={(e) => setForm({ ...form, deltype: e.target.value })}
                                                                 options={[
                                                                     { value: "cesarean section", label: "cesarean section" },
                                                                     { value: "vaginal delivery", label: "vaginal delivery" },
@@ -712,11 +740,11 @@ export default function AddPatientPhilPEN() {
 
                                                         </div >
                                                             
-                                                            <Field label="Date Of Delivery" type="date" className="col-span-3" name="ifa1" value={form.ifa1} onChange={handleChange} />
+                                                            <Field label="Date Of Delivery" type="date" className="col-span-3" name="dateofdel" value={form.dateofdel} onChange={handleChange} />
 
-                                                            <Field label="Time of Delivery" type="time" className="col-span-3" name="ifa1" value={form.ifa1} onChange={handleChange} />
+                                                            <Field label="Time of Delivery" type="time" className="col-span-3" name="timeofdel" value={form.timeofdel} onChange={handleChange} />
 
-                                                            <Select_Field label="Sex" className="col-span-1" name="sex" value={form.sex} onChange={handleChange}
+                                                            <Select_Field label="Sex" className="col-span-1" name="gender" value={form.gender} onChange={handleChange}
                                                         options={[
                                                             { value: "Male", label: "Male" },
                                                             { value: "Female", label: "Female" },
@@ -743,7 +771,7 @@ export default function AddPatientPhilPEN() {
                                                             
                                                             <Select_Field label="Birth Attendant " className="col-span-3" name="birthAttendant" value={form.birthAttendant} onChange={handleChange}
                                                         options={[
-                                                            { value: "None", label: "-" },
+                                                            
                                                             { value: "Doctor", label: "MD - Doctor" },
                                                             { value: "Nurse", label: "RN - Nurse" },
                                                             { value: "Midwife", label: "MW -Midwife" },
@@ -753,114 +781,128 @@ export default function AddPatientPhilPEN() {
                                                             <Field label="REMARKS/ACTION TAKEN" className="col-span-12" />
                                                             
                                                     </div>
-                                                    <div className="grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
-                                                        <div className="col-span-12 flex flex-col gap-2">
-                                                            <h1 className="col-span-12 text-xs font-medium">multiple micronutrient (MM)</h1>
-                                                            <hr className="col-span-12 border-t border-gray-400" />
-                                                        </div >
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 1" type="date" className="col-span-3" name="micronut1" value={form.micronut1} onChange={handleChange} />
-                                                            
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 2" type="date" className="col-span-3" name="micronut2" value={form.micronut2} onChange={handleChange} />
-                                                            
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 3" type="date" className="col-span-3" name="micronut3" value={form.micronut3} onChange={handleChange} />
-                                                            
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 4" type="date" className="col-span-3" name="micronut4" value={form.micronut4} onChange={handleChange} />
-                                                            
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 5" type="date" className="col-span-3" name="micronut5" value={form.micronut5} onChange={handleChange} />
-                                                            
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 6" type="date" className="col-span-3" name="micronut6" value={form.micronut6} onChange={handleChange} />
-                                                                
-                                                            <Radio_Field
-                                                                label="MM completed?"
-                                                                name="Micronutcomplete"
-                                                                value={form.Micronutcomplete}
-                                                                className="col-span-5"
-                                                                onChange={(e) => setForm({ ...form, Micronutcomplete: e.target.value })}
-                                                                options={[
-                                                                    { value: "yes", label: "yes" },
-                                                                    { value: "no", label: "No" },
-                                                                ]}
-                                                            />
-                                                        <div className="col-span-12 flex flex-col gap-2">
-                                                            <h1 className="col-span-12 text-xs font-medium">Calcium Carbonate (CC)</h1>
-                                                            <hr className="col-span-12 border-t border-gray-400" />
-                                                        </div >
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 1" type="date" className="col-span-3" name="calcium1" value={form.calcium1} onChange={handleChange} />
-                                                            
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 2" type="date" className="col-span-3" name="calcium2" value={form.calcium2} onChange={handleChange} />
-                                                            
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Visit 3" type="date" className="col-span-3" name="calcium3" value={form.calcium3} onChange={handleChange} />
-                                                            
-                                                             <Radio_Field
-                                                                label="CC Completed?"
-                                                                name="Calciumcomplete"
-                                                                value={form.Calciumcomplete}
-                                                                className="col-span-5"
-                                                                onChange={(e) => setForm({ ...form, Calciumcomplete: e.target.value })}
-                                                                options={[
-                                                                    { value: "yes", label: "yes" },
-                                                                    { value: "no", label: "No" },
-                                                                ]}
-                                                            />
-                                                        </div>
+                                                   
                                                     </div>
                                                     
                                                 </div>
                                             )}
-                                            {p.id === 5 && (
+                                            {p.id === 6 && (
                                                 <div className="space-y-4">
-                                                <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
                                                     <div className="grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
-                                                        <div className="col-span-12 flex flex-col gap-2">
-                                                            <h1 className="col-span-12 text-xs font-medium">delivery outcome</h1>
+                                                        <div className="col-span-12 flex flex-col gap-1">
+                                                            <h1 className="col-span-12 text-xs font-medium">POSTNATAL CHECK-UP WITH BP MEASUREMENT</h1>
                                                             <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
+                                                            <Field label="Visit 1" type="date" className="col-span-3" name="postvisit_date1" value={form.postvisit_date1} onChange={handleChange} />
+                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  /> 
+
+                                                            <Field label="Visit 2" type="date" className="col-span-3" name="postvisit_date2" value={form.postvisit_date2} onChange={handleChange} />
+                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
+
+                                                            <Field label="Visit 3" type="date" className="col-span-3" name="postvisit_date3" value={form.postvisit_date3} onChange={handleChange} />
+                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
+
+                                                            <Field label="Visit 4" type="date" className="col-span-3" name="visit_date4" value={form.postvisit_date4} onChange={handleChange} />
+                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
+
+                                                    </div>
+                                                    <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
+                                                        <div className="grid grid-cols-12 md:grid-cols-12 gap-4 divide-x divide-gray-300">
                                                             <Radio_Field
-                                                                label=""
-                                                                name="cbcchoice"
-                                                                value={form.cbcchoice}
-                                                                className="col-span-5 "
-                                                                onChange={(e) => setForm({ ...form, cbcchoice: e.target.value })}
-                                                                options={[
-                                                                    { value: "Full term", label: "full term" },
-                                                                    { value: "Pre term", label: "pre term" },
-                                                                    { value: "fatal death", label: "fatal death" },
-                                                                    { value: "miscarriage", label: "miscarriage" },
-                                                                ]}
-                                                            />
-                                                           
-                                                        </div>
-                                                        <div className="grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-1 px-2 text-nowrap uppercase">
-                                                        <div className="col-span-12 flex flex-col gap-2">
-                                                            <h1 className="col-span-12 text-xs font-medium">delivery type</h1>
-                                                            <hr className="col-span-12 border-t border-gray-400" />
-                                                        </div >
-                                                            <Radio_Field
-                                                                label=""
-                                                                name="schoice"
-                                                                value={form.schoice}
+                                                                label="COMPLETED 8ANC?"
+                                                                name="postBPsigns"
+                                                                value={form.postBPsigns}
                                                                 className="col-span-5"
-                                                                onChange={(e) => setForm({ ...form, schoice: e.target.value })}
+                                                                onChange={(e) => setForm({ ...form, BPsigns: e.target.value })}
                                                                 options={[
-                                                                    { value: "cesarean section", label: "cesarean section" },
-                                                                    { value: "vaginal delivery", label: "vaginal delivery" },
-                                                                    { value: "combines vaginal cesarean", label: "combined vaginal cesarean" },
+                                                                    { value: "yes", label: "yes" },
+                                                                    { value: "no", label: "No" },
                                                                 ]}
                                                             />
-                                                           <Field label="" type="date" className="col-span-3" name="sdate" value={form.sdate} onChange={handleChange} />
+                                                            <Radio_Field
+                                                                label="IDENTIFIED WITH HIGH BP DANGER SIGNS & REFERRED?"
+                                                                name="postHBPsigns"
+                                                                value={form.postHBPsigns}
+                                                                className="col-span-6"
+                                                                onChange={(e) => setForm({ ...form, postHBPsigns: e.target.value })}
+                                                                options={[
+                                                                    { value: "yes", label: "yes" },
+                                                                    { value: "no", label: "No" },
+                                                                ]}
+                                                            />
+                                                            <Radio_Field
+                                                                label="WITH DANGER SIGNS?"
+                                                                name="postDangersigns"
+                                                                value={form.postDangersigns}
+                                                                className="col-span-5"
+                                                                onChange={(e) => setForm({ ...form, postDangersigns: e.target.value })}
+                                                                options={[
+                                                                    { value: "yes", label: "yes" },
+                                                                    { value: "no", label: "No" },
+                                                                ]}
+                                                            />
+                                                             <Radio_Field
+                                                                label="IF YES, IDENTIFY ATLEAST 1"
+                                                                name="postDangersigns1"
+                                                                value={form.postDangersigns1}
+                                                                className="col-span-6"
+                                                                onChange={(e) => setForm({ ...form, postDangersigns1: e.target.value })}
+                                                                options={[
+                                                                    { value: "Severe Headache", label: "Severe Headache" },
+                                                                    { value: "Visual Disturbances", label: "Visual Disturbances" },
+                                                                    { value: "Severe Epigastric Pain", label: "Severe Epigastric Pain" },
+                                                                ]}
+                                                            />
+                                                            <Radio_Field
+                                                                label="A. RESIDENT / B. TRANS-IN / C. TRANS-OUT BEFORE RECEIVING 8ANC"
+                                                                name="postResidency"
+                                                                value={form.postResidency}
+                                                                className="col-span-5"
+                                                                onChange={(e) => setForm({ ...form, postResidency: e.target.value })}
+                                                                options={[
+                                                                    { value: "A. Resident", label: "A. Resident" },
+                                                                    { value: "B. Trans-In", label: "B. Trans-In" },
+                                                                    { value: "C. Trans-Out", label: "C. Trans-Out" },
+                                                                ]}
+                                                            />
+ 
+                                                        </div>
+                                                        <div className="grid grid-cols-12 gap-4">
+                                                           <div className="col-span-12 flex flex-col gap-2">
+                                                            <h1 className="col-span-12 text-xs font-medium">iron with folic acid (IFA)</h1>
+                                                            <hr className="col-span-12 border-t border-gray-400" />
+                                                        </div >
+                                                            <Field label="tabs" placeholder="No." className="col-span-1 "  />
+                                                            <Field label="Visit 1" type="date" className="col-span-3" name="postifa1" value={form.postifa1} onChange={handleChange} />
+                                                            
+                                                            <Field label="tabs" placeholder="No." className="col-span-1 "  />
+                                                            <Field label="Visit 2" type="date" className="col-span-3" name="postifa2" value={form.postifa2} onChange={handleChange} />
+                                                            
+                                                            <Field label="tabs" placeholder="No." className="col-span-1 "  />
+                                                            <Field label="Visit 3" type="date" className="col-span-3" name="postifa3" value={form.postifa3} onChange={handleChange} />
+
+                                                            <Radio_Field
+                                                                label="ifa completed?"
+                                                                name="postifacomplete"
+                                                                value={form.postifacomplete}
+                                                                className="col-span-5"
+                                                                onChange={(e) => setForm({ ...form, postifacomplete: e.target.value })}
+                                                                options={[
+                                                                    { value: "yes", label: "yes" },
+                                                                    { value: "no", label: "No" },
+                                                                ]}
+                                                            />
+                                                            
+                                                            <Field label="REMARKS/ACTION TAKEN" className="col-span-12" />
                                                         </div>
                                                     </div>
                                                 </div>
                                             )}
+                                            
 
                                         </div>
                                     </div>
