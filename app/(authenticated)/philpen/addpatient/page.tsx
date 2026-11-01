@@ -320,10 +320,10 @@ export default function AddPatientPhilPEN() {
         const { error: riskErr } = await db.insert(
             "risk_assessments",
             {
-                patient_id: parseInt(patientId as unknown as string),           // int4, auto
-                weight_kg: parseFloat(form.weight_kg),                      // numeric
-                height_cm: parseFloat(form.height_cm),                      // numeric
-                assessed_by: await (auth as SupabaseAuth).getUserId(),                          // UUID, PLEASE REMOVE AFTER TEST
+                patient_id: parseInt(patientId as unknown as string),  // int4, auto
+                weight_kg: parseFloat(form.weight_kg),                 // numeric
+                height_cm: parseFloat(form.height_cm),                 // numeric
+                assessed_by: await (auth as SupabaseAuth).getUserId(), // UUID, PLEASE REMOVE AFTER TEST
                 personal_hx_heart_attack_stroke: form.hxheartattack,
                 family_hx_heart_attack_stroke: form.hxheartattackfamily,
                 hypertension: form.hypertension,

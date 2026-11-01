@@ -1,6 +1,7 @@
 import Card from "@/components/layout/card";
 import Link from "next/link";
 import RecentActivities from "@/components/dashboard/recent-activities";
+import { getPatientCount } from "@/lib/data/risk-assessments";
 
 import { ListClock } from "lucide-react";
 export default function Dashboard() {
@@ -19,7 +20,7 @@ export default function Dashboard() {
                         <Card
                             className="bg-pink-50"
                             header="Maternal Care Patients"
-                            main="#"
+                            main=""
                             footer="View All →"
                             footerClassName="text-pink-800"
                             href=""
