@@ -56,12 +56,9 @@ export default interface DatabaseInterface {
     ): Promise<Data> | Promise<void>;
 
     // Call a server-side func
-    // Disable 10/30/2026 -Yuuna
-    /*
     rpc(
         fn: string,
         args?: { [key: string]: unknown },
         ...rest: unknown[]
     ): Promise<Data>;
-    */
 }

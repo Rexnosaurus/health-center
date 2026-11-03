@@ -1,9 +1,12 @@
 import Card from "@/components/layout/card";
 import Link from "next/link";
 import RecentActivities from "@/components/dashboard/recent-activities";
-import { getPatientCount } from "@/lib/data/risk-assessments";
-
+import RiskAssessedCount from "@/components/dashboard/risk-assessed-count";
+import MaternalCount from "@/components/dashboard/maternal-care-count";
+import PatientCount from "@/components/dashboard/patients-count";
 import { ListClock } from "lucide-react";
+import { Suspense } from "react";
+
 export default function Dashboard() {
     return (
         <div className="w-full min-h-[calc(100vh-34px)] flex flex-col p-6 gap-4 overflow-hidden bg-[#d5e2f6]">
@@ -18,27 +21,36 @@ export default function Dashboard() {
                         <header className="col-span-2 md:col-span-4 font-bold">Quick Overview</header>
 
                         <Card
-                            className="bg-pink-50"
-                            header="Maternal Care Patients"
-                            main=""
-                            footer="View All →"
-                            footerClassName="text-pink-800"
-                            href=""
-                            icon={null}
-                        />
-                        <Card
                             className="bg-blue-50"
                             header="PhilPEN Registered"
-                            main="#"
+                            main={<Suspense fallback={<span className="animate-pulse">…</span>}>
+                                <RiskAssessedCount />
+                            </Suspense>}
                             footer="View All →"
                             footerClassName="text-blue-800"
                             href=""
                             icon={null}
                         />
                         <Card
+                            className="bg-pink-50"
+                            header="Maternal Care Patients"
+                            main={
+                            <Suspense fallback={<span className="animate-pulse">…</span>}>
+                                <MaternalCount />
+                            </Suspense>
+                            }
+                            footer="View All →"
+                            footerClassName="text-pink-800"
+                            href=""
+                            icon={null}
+                        />
+                        <Card
                             className="bg-green-50"
                             header="Total Patients"
-                            main="#"
+                            main={
+                            <Suspense fallback={<span className="animate-pulse">…</span>}>
+                                <PatientCount />
+                            </Suspense>}
                             footer="View All →"
                             footerClassName="text-green-800"
                             href=""

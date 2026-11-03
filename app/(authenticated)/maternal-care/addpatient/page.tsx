@@ -1,8 +1,5 @@
 "use client";
-import { DatePicker } from "@/components/ui/date-picker";
-import { Checkbox } from "@radix-ui/react-checkbox";
-import { DropdownMenu } from "@radix-ui/react-dropdown-menu";
-import { propagateServerField } from "next/dist/server/lib/render-server";
+
 import React, { useRef, useState } from "react";
 
 //TODO
@@ -108,7 +105,7 @@ function Radio_Field({
             <span className="text-xs font-medium uppercase">{label}</span>
             <div className="flex flex-wrap items-center gap-2">
                 {options.map((opt) => (
-                    <label key={opt.value} className="cursor-pointer">
+                    <label key={opt.value} className="relative cursor-pointer">
                         <input
                             {...props}
                             type="radio"
@@ -265,7 +262,7 @@ export default function AddPatientPhilPEN() {
                     </h1>
                 </header>
             {/* ASIDE: form parts tracker */}
-            <aside className="min-h-0 overflow-y-auto px-6 pb-6">
+            <aside className="hidden md:block min-h-0 overflow-y-auto px-6 pb-6 md:row-start-2">
                 <nav className="rounded-2xl border border-black bg-white p-4 ">
                     <div className="flex items-center justify-between text-xs font-medium uppercase">
                         <span>Form parts</span>
