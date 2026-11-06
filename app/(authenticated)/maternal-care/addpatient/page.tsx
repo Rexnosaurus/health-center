@@ -379,36 +379,29 @@ export default function AddPatientPhilPEN() {
                                                             <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
                                                             <Field label="Visit 1" type="date" className="col-span-3" name="visit_date1" value={form.visit_date1} onChange={handleChange} />
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  /> 
+                                                            <Field label="BP Reading" placeholder="BP" className="col-span-1 "  />
 
                                                             <Field label="Visit 2" type="date" className="col-span-3" name="visit_date2" value={form.visit_date2} onChange={handleChange} />
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="BP Reading" placeholder="BP" className="col-span-1 "  />
 
                                                             <Field label="Visit 3" type="date" className="col-span-3" name="visit_date3" value={form.visit_date3} onChange={handleChange} />
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="BP Reading" placeholder="BP" className="col-span-1 "  />
 
                                                             <Field label="Visit 4" type="date" className="col-span-3" name="visit_date4" value={form.visit_date4} onChange={handleChange} />
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="BP Reading" placeholder="BP" className="col-span-1 "  />
 
                                                             <Field label="Visit 5" type="date" className="col-span-3" name="visit_date5" value={form.visit_date5} onChange={handleChange} />
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="BP Reading" placeholder="BP" className="col-span-1 "  />
 
                                                             <Field label="Visit 6" type="date" className="col-span-3" name="visit_date6" value={form.visit_date6} onChange={handleChange} />
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="BP Reading" placeholder="BP" className="col-span-1 "  />
 
                                                             <Field label="Visit 7" type="date" className="col-span-3" name="visit_date7" value={form.visit_date7} onChange={handleChange} />
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="BP Reading" placeholder="BP" className="col-span-1 "  />
                                                             
                                                             <Field label="Visit 8" type="date" className="col-span-3" name="visit_date8" value={form.visit_date8} onChange={handleChange} />
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="BP Reading" placeholder="BP" className="col-span-1 "  />
+                                                            
                                                     </div>
                                                     <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
                                                         <div className="grid grid-cols-12 md:grid-cols-12 gap-4 divide-x divide-gray-300">
@@ -791,21 +784,17 @@ export default function AddPatientPhilPEN() {
                                                             <hr className="col-span-12 border-t border-gray-400" />
                                                         </div >
                                                             <Field label="Visit 1" type="date" className="col-span-3" name="postvisit_date1" value={form.postvisit_date1} onChange={handleChange} />
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  /> 
-
+                                                            <Field label="BP Reading" placeholder="BP" className="col-span-1 "  />
+                                                            
                                                             <Field label="Visit 2" type="date" className="col-span-3" name="postvisit_date2" value={form.postvisit_date2} onChange={handleChange} />
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="BP Reading" placeholder="BP" className="col-span-1 "  />
 
                                                             <Field label="Visit 3" type="date" className="col-span-3" name="postvisit_date3" value={form.postvisit_date3} onChange={handleChange} />
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
+                                                            <Field label="BP Reading" placeholder="BP" className="col-span-1 "  />
 
                                                             <Field label="Visit 4" type="date" className="col-span-3" name="visit_date4" value={form.postvisit_date4} onChange={handleChange} />
-                                                            <Field label="Systolic" placeholder="BP" className="col-span-1 "  />
-                                                            <Field label="Diastolic" placeholder="BP" className="col-span-1 "  />
-
+                                                            <Field label="BP Reading" placeholder="BP" className="col-span-1 "  />
+                                                           
                                                     </div>
                                                     <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
                                                         <div className="grid grid-cols-12 md:grid-cols-12 gap-4 divide-x divide-gray-300">
