@@ -23,7 +23,8 @@ export default class SupabaseAuth implements AuthenticationInterface {
         return this.client.auth.getUser();
     }
 
-    async getProfile(): string {
+    async getProfile(): Promise<string> {
+        console.log(await this.getUserId());
         const db: DatabaseInterface = new SupabaseDB(this.client);
         const { data, error } = await db.select(
             "users",
@@ -36,7 +37,7 @@ export default class SupabaseAuth implements AuthenticationInterface {
         )
 
         if(error) console.log(error)
-        const ret = (data as {0: {full_name: string}})[0].full_name;
+        const [{ full_name: ret } = {}] = (data ?? []) as { full_name: string }[];
         console.log(ret);
         return ret as unknown as string;
     }

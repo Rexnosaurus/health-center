@@ -10,7 +10,7 @@ const supabase = createClient();
 const auth: AuthenticationInterface = new SupabaseAuth(supabase);
 const profile_name = await (auth as SupabaseAuth).getProfile();
 
-export default async function UserCard() {
+export default function UserCard() {
   return (
     <div className="flex items-center gap-3">
       <div className="flex flex-col leading-tight xl:flex">

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import UserCard from "./user-card-new";
 
 //TO DO:
 // Dropdown Menu at User-Card
@@ -17,7 +18,7 @@ const links = [
   { href: "/monthly-report", label: "Monthly Reports" },
 ];
 
-export default function Navbar({ userSlot }: { userSlot: React.ReactNode }) {
+export default function Navbar() {
   const pathname = usePathname();
   const [isOpen, setOpen] = useState(false);
 
@@ -63,9 +64,7 @@ export default function Navbar({ userSlot }: { userSlot: React.ReactNode }) {
       </nav>
 
       <div className="flex items-center justify-end pointer-event-auto">
-
-        {userSlot}
-
+          <UserCard />
         <button
           onClick={() => setOpen((o) => !o)}
           className="relative h-10 w-10 rounded-lg md:hidden [@media(hover:hover)]:hover:bg-sky-100 active:bg-sky-100"

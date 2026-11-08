@@ -1,6 +1,4 @@
-import { Suspense } from "react";
 import Navbar from "@/components/layout/navbar";
-import UserCard from "@/components/layout/user-card";
 
 export default function AuthenticatedLayout({
   children,
@@ -9,15 +7,18 @@ export default function AuthenticatedLayout({
 }) {
   return (
     <div className="flex min-h-screen w-full flex-col bg-gray-100">
+      { /* OLD LAYOUT CODE
       <Navbar
         userSlot={
           <Suspense
             fallback={<div className="h-9 w-36 animate-pulse rounded-lg bg-gray-300" />}
           >
-            {/* <UserCard /> */}
+            {/* <UserCard /> //}
           </Suspense>
         }
       />
+    */}
+      <Navbar />
       <main className="flex-1">{children}</main>
     </div>
   );

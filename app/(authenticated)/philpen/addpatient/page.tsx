@@ -520,7 +520,7 @@ export default function AddPatientPhilPEN() {
                                                                     label="If yes, taking medications?"
                                                                     name="onmeds_hypertension"
                                                                     value={form.onmeds_hypertension}
-                                                                    className="min-w-0 w-full"
+                                                                    className={`min-w-0 w-full ${form.hypertension === "yes" ? "visible" : "invisible"}`}
                                                                     onChange={handleChange}
                                                                     options={[
                                                                         { value: "yes", label: "Yes" },
@@ -545,7 +545,7 @@ export default function AddPatientPhilPEN() {
                                                                     label="If yes, taking medications?"
                                                                     name="onmeds_diabetes"
                                                                     value={form.onmeds_diabetes}
-                                                                    className="min-w-0 w-full"
+                                                                    className={`min-w-0 w-full ${form.diabetes === "yes" ? "visible" : "invisible"}`}
                                                                     onChange={handleChange}
                                                                     options={[
                                                                         { value: "yes", label: "Yes" },
@@ -570,7 +570,7 @@ export default function AddPatientPhilPEN() {
                                                                     label="If yes, taking medications?"
                                                                     name="onmeds_cholesterol"
                                                                     value={form.onmeds_cholesterol}
-                                                                    className="min-w-0 w-full"
+                                                                    className={`min-w-0 w-full ${form.high_cholesterol === "yes" ? "visible" : "invisible"}`}
                                                                     onChange={handleChange}
                                                                     options={[
                                                                         { value: "yes", label: "Yes" },
@@ -631,7 +631,7 @@ export default function AddPatientPhilPEN() {
                                                                 <RadioField
                                                                     label="If yes, how many years smoking?"
                                                                     name="durationsmoking"
-                                                                    className="min-w-0 w-full"
+                                                                    className={`min-w-0 w-full ${form.currentsmoker === "yes" ? "visible" : "invisible"}`}
                                                                     value={form.durationsmoking}
                                                                     onChange={handleChange}
                                                                     options={[

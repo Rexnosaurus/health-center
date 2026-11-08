@@ -502,10 +502,10 @@ export default function AddPatientPhilPEN() {
                                                         <div className="grid grid-cols-12 md:grid-cols-12 gap-4 divide-x divide-gray-300">
                                                             <Radio_Field
                                                                 label="COMPLETED 8ANC?"
-                                                                name="BPsigns"
-                                                                value={form.BPsigns}
+                                                                name="ANC"
+                                                                value={form.ANC}
                                                                 className="col-span-5"
-                                                                onChange={(e) => setForm({ ...form, BPsigns: e.target.value })}
+                                                                onChange={(e) => setForm({ ...form, ANC: e.target.value })}
                                                                 options={[
                                                                     { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
@@ -1313,10 +1313,10 @@ export default function AddPatientPhilPEN() {
                                                         <div className="grid grid-cols-12 md:grid-cols-12 gap-4 divide-x divide-gray-300">
                                                             <Radio_Field
                                                                 label="COMPLETED 8ANC?"
-                                                                name="postBPsigns"
-                                                                value={form.postBPsigns}
+                                                                name="postANC"
+                                                                value={form.postANC}
                                                                 className="col-span-5"
-                                                                onChange={(e) => setForm({ ...form, BPsigns: e.target.value })}
+                                                                onChange={(e) => setForm({ ...form, postANC: e.target.value })}
                                                                 options={[
                                                                     { value: "yes", label: "yes" },
                                                                     { value: "no", label: "No" },
