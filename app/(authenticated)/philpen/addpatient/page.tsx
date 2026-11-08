@@ -1,8 +1,8 @@
 "use client";
 import React, { useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import DatabaseInterface, { Data } from "@/lib/utils/db/DatabaseInterface"
-import SupabaseDB from "@/lib/utils/db/SupabaseDB"
+import DatabaseInterface, { Data } from "@/lib/utils/db/DatabaseInterface";
+import SupabaseDB from "@/lib/utils/db/SupabaseDB";
 import AuthenticationInterface from "@/lib/utils/auth/AuthenticationInterface";
 import SupabaseAuth from "@/lib/utils/auth/SupabaseAuth";
 import { Field, SelectField, RadioField } from "@/components/forms/form-fields";
@@ -114,8 +114,8 @@ export default function AddPatientPhilPEN() {
     }
 
 
-    const total = PARTS.length;
-    const pad = (n: number) => String(n).padStart(1, "0");
+  const total = PARTS.length;
+  const pad = (n: number) => String(n).padStart(1, "0");
 
     function goTo(id: number) {
         setActive(id);
