@@ -27,7 +27,7 @@ export default function Dashboard() {
           <p className="text-xs text-gray-500 mt-1">6 pages Landscape</p>
 
           <div className="flex items-center gap-3 mt-4">
-            <button className="px-5 py-2 text-sm font-medium text-gray-600 border border-gray-300 rounded-full hover:bg-gray-50 transition">
+            <button className="px-5 py-2 text-sm font-medium text-gray-600 border border-gray-300 rounded-full hover:bg-gray-300 transition">
               Preview
             </button>
             <button className="px-5 py-2 text-sm font-medium text-white bg-blue-600 rounded-full hover:bg-blue-700 transition">
@@ -43,7 +43,7 @@ export default function Dashboard() {
           <p className="text-xs text-gray-500 mt-1">2 pages Landscape</p>
 
           <div className="flex items-center gap-3 mt-4">
-            <button className="px-5 py-2 text-sm font-medium text-gray-600 border border-gray-300 rounded-full hover:bg-gray-50 transition">
+            <button className="px-5 py-2 text-sm font-medium text-gray-600 border border-gray-300 rounded-full hover:bg-gray-300 transition">
               Preview
             </button>
             <button className="px-5 py-2 text-sm font-medium text-white bg-blue-600 rounded-full hover:bg-blue-700 transition">

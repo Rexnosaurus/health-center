@@ -245,7 +245,7 @@ const EMPTY_FIELDS = {
   postifacomplete: "",
 };
 
-export default function AddPatientPhilPEN() {
+export default function AddPatientMaternalCare() {
   const [active, setActive] = useState(1);
 
   const [form, setForm] = useState(EMPTY_FIELDS);
@@ -301,7 +301,7 @@ export default function AddPatientPhilPEN() {
                   onClick={() => goTo(p.id)}
                   className={`flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm ${
                     active === p.id
-                      ? "bg-pink-400 font-semibold text-white"
+                      ? "bg-pink-500 font-semibold text-white"
                       : "text-slate-600 hover:bg-pink-300"
                   }`}
                 >
@@ -330,7 +330,7 @@ export default function AddPatientPhilPEN() {
                   onClick={() => goTo(p.id)}
                   aria-expanded={open}
                   className={`flex w-full items-center gap-2 px-4 py-2 text-left ${
-                    open ? "bg-pink-400 text-white" : "bg-slate-200"
+                    open ? "bg-pink-500 text-white" : "bg-slate-200"
                   }`}
                 >
                   <span
@@ -466,12 +466,7 @@ export default function AddPatientPhilPEN() {
                               onChange={handleChange}
                             />
                             <Field
-                              label="Systolic"
-                              placeholder="BP"
-                              className="col-span-3 lg:col-span-1"
-                            />
-                            <Field
-                              label="Diastolic"
+                              label="BP Reading"
                               placeholder="BP"
                               className="col-span-3 lg:col-span-1"
                             />
@@ -618,12 +613,12 @@ export default function AddPatientPhilPEN() {
                       {p.id === 3 && (
                         <div className="space-y-4">
                           <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
-                            <div className="grid grid-cols-12 md:grid-cols-12 gap-4 divide-x divide-gray-300">
+                            <div className="grid grid-cols-12 md:grid-cols-12 gap-4">
                               <Radio_Field
                                 label="deworming tablet during 2nd trimester?"
                                 name="deworm"
                                 value={form.deworm}
-                                className="col-span-12 lg:col-span-5"
+                                className="col-span-6 lg:col-span-3"
                                 onChange={(e) =>
                                   setForm({ ...form, deworm: e.target.value })
                                 }
@@ -635,7 +630,7 @@ export default function AddPatientPhilPEN() {
                               <Field
                                 label="Date Given"
                                 type="date"
-                                className="col-span-12 :col-span-3"
+                                className="col-span-2 :col-span-3"
                                 name="dategiven"
                                 value={form.dategiven}
                                 onChange={handleChange}
@@ -1272,13 +1267,9 @@ export default function AddPatientPhilPEN() {
                               value={form.postvisit_date1}
                               onChange={handleChange}
                             />
+
                             <Field
-                              label="Systolic"
-                              placeholder="BP"
-                              className="col-span-3 lg:col-span-1"
-                            />
-                            <Field
-                              label="Diastolic"
+                              label="BP Reading"
                               placeholder="BP"
                               className="col-span-3 lg:col-span-1"
                             />
@@ -1291,13 +1282,9 @@ export default function AddPatientPhilPEN() {
                               value={form.postvisit_date2}
                               onChange={handleChange}
                             />
+                           
                             <Field
-                              label="Systolic"
-                              placeholder="BP"
-                              className="col-span-3 lg:col-span-1"
-                            />
-                            <Field
-                              label="Diastolic"
+                              label="BP Reading"
                               placeholder="BP"
                               className="col-span-3 lg:col-span-1"
                             />
@@ -1428,7 +1415,7 @@ export default function AddPatientPhilPEN() {
             <button className="rounded-lg border border-slate-400 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-200">
               Save draft
             </button>
-            <button className="rounded-lg bg-pink-500 px-4 py-2 text-sm font-medium text-white hover:bg-pink-700">
+            <button className="rounded-lg bg-pink-600 px-4 py-2 text-sm font-medium text-white hover:bg-pink-700">
               Save entry
             </button>
           </div>

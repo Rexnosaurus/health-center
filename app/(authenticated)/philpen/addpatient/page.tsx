@@ -755,8 +755,8 @@ export default function AddPatientPhilPEN() {
                             Save draft
                         </button>
                         <button
-                            className="rounded-lg bg-blue-500 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-500"
-                            onClick={async () => {
+                            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-700"
+                            onClick={async () => {7
                                 if (!isComplete) return;
                                 const ok = await submitFieldData();
                                 if (ok) setForm(EMPTY_FIELDS);
