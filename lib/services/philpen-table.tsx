@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/client";
 import { RowActions } from "@/components/table/row-actions";
 import SupabaseDB from "../utils/db/SupabaseDB";
 import DatabaseInterface from "../utils/db/DatabaseInterface";
+import { useRouter } from "next/navigation";
+
 interface Row {
     id: number;
     patient_name: string;
@@ -15,6 +17,8 @@ interface Row {
 export function ViewTable() {
     const supabase = createClient();
     const db: DatabaseInterface = new SupabaseDB(supabase);
+
+    const router = useRouter();
 
     const [rows, setRows] = useState<Row[]>([]);
     const [loading, setLoading] = useState(true);
@@ -46,7 +50,10 @@ export function ViewTable() {
             </thead>
             <tbody className="divide-y divide-black/20">
                 {rows.map((r, i) => (
-                    <tr key={`${r.id}-${i}`} className="divide-x divide-black/20 transition-colors hover:bg-gray-50" >
+                    <tr key={`${r.id}-${i}`} className="divide-x divide-black/20 transition-colors hover:bg-gray-50"
+                    onClick={() => {
+                        router.push(`/philpen/view/${r.id}`)
+                    }}>
                         <td className="text-center">{r.id}</td>
                         <td className="text-center">{r.patient_name}</td>
                         <td className="text-center">{r.cardiovascular_risk_factors}</td>

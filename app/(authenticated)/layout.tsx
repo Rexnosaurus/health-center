@@ -1,4 +1,5 @@
 import Navbar from "@/components/layout/navbar";
+import { Suspense } from "react";
 
 export default function AuthenticatedLayout({
   children,
@@ -18,7 +19,7 @@ export default function AuthenticatedLayout({
         }
       />
     */}
-      <Navbar />
+        <Navbar />  
       <main className="flex-1">{children}</main>
     </div>
   );

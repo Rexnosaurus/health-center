@@ -7,7 +7,7 @@ import PatientCount from "@/components/dashboard/patients-count";
 import { ListClock } from "lucide-react";
 import { Suspense } from "react";
 
-export default function Dashboard() {
+export default function Dashboard() { 
     return (
         <div className="w-full min-h-[calc(100vh-34px)] flex flex-col p-6 gap-4 overflow-hidden ">
             <header className="w-full bg-blue-200 h-28 rounded-[16px] p-4 shrink-0">
