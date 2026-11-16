@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import {FileUser, ClipboardPlus, FlaskConical, HeartHandshake, BookHeart} from "lucide-react";
 
 //TODO
 // Media Query
@@ -12,37 +13,43 @@ const PARTS = [
     id: 1,
     title: "Patient header",
     heading: "Client information",
-    hint: "DOH TCL columns 1-13",
+    hint: "DOH TCL columns 1-13", 
+    icon: FileUser,
   },
   {
     id: 2,
     title: "Pre Natal Care Part 1",
     heading: "Pre Natal Care Part 1",
     hint: "8ANC visits, danger signs, BMI, Td vaccines",
+    icon: ClipboardPlus,
   },
   {
     id: 3,
     title: "Pre Natal Care Part 2",
     heading: "Pre Natal Care Part 2",
     hint: "Deworming, IFA, MM, Calcium Carbonate",
+    icon: ClipboardPlus,
   },
   {
     id: 4,
     title: "Laboratory Screenings",
     heading: "LABORATORY SCREENINGS",
     hint: "",
+    icon: FlaskConical,
   },
   {
     id: 5,
     title: "Intrapartum Care",
     heading: "INTRAPARTUM CARE",
     hint: "Delivery outcome, type, birth weight, place, attendant",
+    icon: BookHeart,
   },
   {
     id: 6,
     title: "Pospartum Care",
     heading: "Pospartum Care (4PNC)",
     hint: "4 visits, IFA, Vitamin A",
+    icon: HeartHandshake,
   },
 ];
 
@@ -294,21 +301,27 @@ export default function AddPatientMaternalCare() {
           </div>
 
           <ul className="mt-4 space-y-1">
-            {PARTS.map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  onClick={() => goTo(p.id)}
-                  className={`flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm ${
-                    active === p.id
-                      ? "bg-pink-500 font-semibold text-white"
-                      : "text-slate-600 hover:bg-pink-300"
-                  }`}
-                >
-                  {pad(p.id)} · {p.title}
-                </button>
-              </li>
-            ))}
+              {PARTS.map((p) => {
+                const IconComponent = p.icon;
+                return (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      onClick={() => goTo(p.id)}
+                      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm ${
+                        active === p.id
+                          ? "bg-pink-500 font-semibold text-white"
+                          : "text-slate-600 hover:bg-pink-300"
+                      }`}
+                    >
+                      {IconComponent && <IconComponent className="h-4 w-4 shrink-0" />}
+                      <span className="text-nowrap">
+                        {pad(p.id)} · {p.title}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
           </ul>
         </nav>
       </aside>
@@ -1396,6 +1409,7 @@ export default function AddPatientMaternalCare() {
                           </div>
                         </div>
                       )}
+
                     </div>
                   </div>
                 </div>
