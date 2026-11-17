@@ -12,7 +12,7 @@ export const instant = false // no clue what this does but next.js docs said so.
     REUSABLE STYLES HERE
 */
 
-const SECTION_HEADER_STYLE = "text-2xl font-semibold text-gray-700";
+const SECTION_HEADER_STYLE = "text-xl font-bold text-slate-800 tracking-tight";
 const DEBUG_MODE = false;
 const BOX_SHADOW = "shadow-[0_0_6px_3px_rgba(0,0,0,0.1)]";
 
@@ -74,59 +74,74 @@ export default async function PhilpenViewPage(
     const smoke = null;
 
     return (
-        <div className={`grid grid-cols-[1fr_2fr] grid-rows-[auto_1fr] gap-4 w-screen h-full p-4 px-12 ${DEBUG_MODE ? "bg-blue-50" : ""}`}>
-            <div className={`flex flex-row col-span-2 h-fit w-fit items-center pl-1 pr-3 py-1 border-x-gray-50 rounded-xl ${BOX_SHADOW}`}>
-                <BackButton />
-            </div>
-            <div className={`flex flex-col h-full w-full rounded-lg p-3 ${BOX_SHADOW} ${DEBUG_MODE ? "bg-blue-200" : ""}`}>
-                <header>
-                    <h1 className={ SECTION_HEADER_STYLE }>
-                        Patient Information
-                    </h1>
-                </header>
-                <span className="h-0 border border-x-gray-50 rounded-2xl m-1" />
-                <section className="flex flex-wrap content-start h-full">
-                    <DataFieldView label="Full Name" value={`${mPatData.first_name} ${mPatData.middle_name} ${mPatData.last_name}`}/>
-                    <DataFieldView label="Birth Date" value={`${new Date(mPatData.birth_date).toLocaleDateString()}`}/>
-                    <DataFieldView label="Age" value={`${Math.floor((new Date().getTime() - new Date(mPatData.birth_date).getTime()) / (1000 * 60 * 60 * 24 * 365.25))}`}/>
-                    <DataFieldView label="Sex" value={`${mPatData.sex}`}/>
-                    <DataFieldView label="Address" value={`${mPatData.address}`}/>
-                    <DataFieldView label="Contact" value={`${mPatData.contact_number}`}/>
-                    <DataFieldView label="Date Registered" value={`${new Date(mPatData.date_registered).toLocaleDateString()}`}/>
-                    <DataFieldView label="Registered By" value={`${mPatData.registered_by}`}/>
-                </section>
-            </div>
-            <div className={`flex flex-col h-fit w-full rounded-lg p-3 ${BOX_SHADOW} ${DEBUG_MODE ? "bg-green-200" : ""}`}>
-                <header className="">
-                    <h1 className={ SECTION_HEADER_STYLE }>
-                        Assessment Results
-                    </h1>
-                </header>
-                <span className="h-0 border border-x-gray-50 rounded-2xl m-1" />
-                <section className="flex flex-wrap content-start h-full">
-                    <DataFieldView label="Weight" value={`${mRiskData.weight_kg}`} units="kg" />
-                    <DataFieldView label="Height" value={`${mRiskData.height_cm}`} units="cm" />
-                    <DataFieldView label="BMI" value={`${mRiskData.bmi}`} />
-                    <DataFieldView label="History of Heart Attack" value={`${mRiskData.personal_hx_heart_attack}`} />
-                    <DataFieldView label="History of Heart Attack in First Degree Relative" value={`${mRiskData.family_hx_heart_attack}`} />
-                    <DataFieldView label="Hypertension" value={`${mRiskData.hypertension}`} />
-                    <DataFieldView label="On Hypertensive Medication?" value={`${mRiskData.hypertension_on_meds}`} />
-                    <DataFieldView label="Diabetes" value={`${mRiskData.diabetes}`} />
-                    <DataFieldView label="On Diabetic Mediciation?" value={`${mRiskData.diabetes_on_meds}`} />
-                    <DataFieldView label="High Cholesterol" value={`${mRiskData.high_cholesterol}`} />
-                    <DataFieldView label="On Cholesterol Medication?" value={`${mRiskData.cholesterol_on_meds}`} />
-                    <DataFieldView label="Currently Smoking" value={`${mRiskData.currently_smoking}`} />
-                    <DataFieldView label="Years of Smoking" value={`${mRiskData.smoking_duration}`} />
-                    <DataFieldView label="Formerly a Smoker but subsequently stopped?" value={`${mRiskData.former_smoker}`} />
-                    <DataFieldView label="Intake of >1 Standard Alcoholic Drink Per Day?" value={`${mRiskData.heavy_alcohol}`} infoTip="Consumes more than 10 grams of alcohol daily"/>
-                    <DataFieldView label="Physical Exercise" value={`${mRiskData.exercises}`} />
-                    <DataFieldView label="Physical Exercise Frequency" value={`${mRiskData.exercise_frequency}`} />
-                    <DataFieldView label="Intake of well-balanced diet" value={`${mRiskData.balanced_diet}`} />
-                    <DataFieldView label="Sleeps 6 hours a day?" value={`${mRiskData.sleeps_6_hours}`} />
-                </section>
+            <div className={`min-h-screen bg-slate-50/60 p-6 lg:p-10 ${DEBUG_MODE ? "border-4 border-blue-400" : ""}`}>
+                <div className="max-w-7xl mx-auto space-y-6">
+                <div className="flex items-center bg-white px-3 py-2 rounded-2xl shadow-sm border border-slate-100 w-fit">
+                    <BackButton />
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 flex flex-col">
+                    <header className="flex items-center justify-between pb-2">
+                        <h1 className={ SECTION_HEADER_STYLE }>
+                            Patient Information
+                        </h1>
+                    </header>
+                    <span className="h-0 border border-x-gray-50 rounded-2xl m-1" />
+                    <section className="space-y-4 pt-2 flex flex-col w-full [&_div]:w-full">
+                        <DataFieldView label="Full Name" value={`${mPatData.first_name} ${mPatData.middle_name} ${mPatData.last_name}`}/>
+                        <DataFieldView label="Birth Date" value={`${new Date(mPatData.birth_date).toLocaleDateString()}`}/>
+                        <div className="grid grid-cols-2 gap-3 w-full">
+                            <DataFieldView label="Age" value={`${Math.floor((new Date().getTime() - new Date(mPatData.birth_date).getTime()) / (1000 * 60 * 60 * 24 * 365.25))}`}/>
+                            <DataFieldView label="Sex" value={`${mPatData.sex}`}/>
+                        </div>
+                        <DataFieldView label="Address" value={`${mPatData.address}`}/>
+                        <DataFieldView label="Contact" value={`${mPatData.contact_number}`}/>
+                        <DataFieldView label="Date Registered" value={`${new Date(mPatData.date_registered).toLocaleDateString()}`}/>
+                        <DataFieldView label="Registered By" value={`${mPatData.registered_by}`}/>
+                    </section>
+                </div>
+                <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 flex flex-col lg:col-span-2">
+                    <header className="flex items-center justify-between pb-2">
+                        <h1 className={ SECTION_HEADER_STYLE }>
+                            Assessment Results
+                        </h1>
+                    </header>
+                    <span className="h-0 border border-x-gray-50 rounded-2xl m-1" />
+                    <section className="space-y-4 pt-2 flex flex-col w-full [&_div]:w-full">
+
+                        <div className="grid grid-cols-3 gap-3 w-full">
+                            <DataFieldView label="Weight" value={`${mRiskData.weight_kg}`} units="kg" />
+                            <DataFieldView label="Height" value={`${mRiskData.height_cm}`} units="cm" />
+                            <DataFieldView label="BMI" value={`${mRiskData.bmi}`} />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3 w-full">
+                            <DataFieldView label="History of Heart Attack" value={`${mRiskData.personal_hx_heart_attack}`} />
+                            <DataFieldView label="History of Heart Attack in First Degree Relative" value={`${mRiskData.family_hx_heart_attack}`} />
+                            <DataFieldView label="Hypertension" value={`${mRiskData.hypertension}`} />
+                            <DataFieldView label="On Hypertensive Medication?" value={`${mRiskData.hypertension_on_meds}`} />
+                            <DataFieldView label="Diabetes" value={`${mRiskData.diabetes}`} />
+                            <DataFieldView label="On Diabetic Mediciation?" value={`${mRiskData.diabetes_on_meds}`} />
+                            <DataFieldView label="High Cholesterol" value={`${mRiskData.high_cholesterol}`} />
+                            <DataFieldView label="On Cholesterol Medication?" value={`${mRiskData.cholesterol_on_meds}`} />
+                            <DataFieldView label="Currently Smoking" value={`${mRiskData.currently_smoking}`} />
+                            <DataFieldView label="Years of Smoking" value={`${mRiskData.smoking_duration}`} />
+                            <DataFieldView label="Formerly a Smoker but subsequently stopped?" value={`${mRiskData.former_smoker}`} />
+                        <div className="whitespace-nowrap [&_p]:inline">
+                                <DataFieldView label="Intake of >1 Standard Alcoholic Drink Per Day?" value={`${mRiskData.heavy_alcohol}`} infoTip="Consumes more than 10 grams of alcohol daily"/>
+                        </div>
+                            <DataFieldView label="Physical Exercise" value={`${mRiskData.exercises}`} />
+                            <DataFieldView label="Physical Exercise Frequency" value={`${mRiskData.exercise_frequency}`} />
+                            <DataFieldView label="Intake of well-balanced diet" value={`${mRiskData.balanced_diet}`} />
+                            <DataFieldView label="Sleeps 6 hours a day?" value={`${mRiskData.sleeps_6_hours}`} />
+                        </div>
+                    </section>
+                </div>
             </div>
         </div>
-    )
+    </div>
+    );
 }
 
 /*
@@ -155,13 +170,13 @@ function resolveAttribute(
                     mode: "warn",
                     msg: "The patient has Hypertension, but is on medication."
                 })
-            }
-            else {
+          }
+          else {
                 return ({
                     mode: "good",
                     msg: "The patient has no signs of Hypertension."
                 })
-            }
+          }
         case "diab":
             return ({
                 mode: "danger",
@@ -176,7 +191,7 @@ function resolveAttribute(
             return ({
                 mode: "danger",
                 msg: "Test"
-            })
+          })
     }
 }
 

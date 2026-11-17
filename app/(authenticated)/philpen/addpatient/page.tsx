@@ -6,6 +6,7 @@ import SupabaseDB from "@/lib/utils/db/SupabaseDB";
 import AuthenticationInterface from "@/lib/utils/auth/AuthenticationInterface";
 import SupabaseAuth from "@/lib/utils/auth/SupabaseAuth";
 import { Field, SelectField, RadioField } from "@/components/forms/form-fields";
+import {FileUser, FileExclamationPoint} from "lucide-react";
 
 const supabase = createClient();
 const db: DatabaseInterface = new SupabaseDB(supabase);
@@ -16,12 +17,14 @@ const PARTS = [
         title: "Patient header",
         heading: "Client information",
         hint: "No., name, address, birth date, sex",
+        icon: FileUser,
     },
     {
         id: 2,
         title: "PhilPEN risk assessment",
         heading: "PhilPEN risk assessment",
         hint: "Risk factors, BP, BMI",
+        icon: FileExclamationPoint,
     },
 ];
 
@@ -307,23 +310,29 @@ export default function AddPatientPhilPEN() {
                         />
                     </div>
 
-                    <ul className="mt-4 space-y-1">
-                        {PARTS.map((p) => (
+                     <ul className="mt-4 space-y-1">
+                        {PARTS.map((p) => {
+                            const IconComponent = p.icon;
+                            return (
                             <li key={p.id}>
                                 <button
-                                    type="button"
-                                    onClick={() => goTo(p.id)}
-                                    className={`flex w-full items-center rounded-lg px-3 py-2.5 text-left text-sm ${active === p.id
-                                        ? "bg-blue-600 font-semibold text-white"
-                                        : "text-slate-600 hover:bg-blue-200"
-                                        }`}
+                                type="button"
+                                onClick={() => goTo(p.id)}
+                                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm ${
+                                    active === p.id
+                                    ? "bg-blue-500 font-semibold text-white"
+                                    : "text-slate-600 hover:bg-blue-300"
+                                }`}
                                 >
+                                {IconComponent && <IconComponent className="h-4 w-4 shrink-0" />}
+                                <span className="text-nowrap">
                                     {pad(p.id)} · {p.title}
+                                </span>
                                 </button>
                             </li>
-                        ))}
+                            );
+                        })}
                     </ul>
-
                 </nav>
                 <div className={`mt-3 px-4 overflow-hidden rounded-full text-sm ${!isComplete ? "bg-red-300" : "bg-green-300"}`}>
                     Missing {missing.length} Field(s)
