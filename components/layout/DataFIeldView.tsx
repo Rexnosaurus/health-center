@@ -1,29 +1,31 @@
 import { Info } from "lucide-react";
 
 export default function DataFieldView(
-    { label, value, units, infoTip, className } : { label: string, value: string, units?: string, infoTip?: string, className?: string }
+    { label, value, units, hint, hintCapitalized = true, className } :
+    {   label: string,
+        value: string,
+        units?: string,
+        hint?: string,
+        hintCapitalized?: boolean,
+        className?: string 
+    }
 ) {
     // Foramt:
     /*
-        Label
+        Label (hint)
         | Text Box |
     */
 
     return (
-        <div className={`flex flex-col w-fit h-fit ${ className }`}>
-            <div className="flex flex-row relative px-1 mx-1 mr-4 mb-[-0.5rem] bg-gray-100 z-1 items-center">
-                <h2 className="w-fit text-xs text-gray-500">{ label }</h2>
-                <div className={`${ infoTip ? "flex aspect-square h-fit max-h-4 w-fit justify-center items-center" : "hidden"}`} title={ infoTip }>
-                    <Info className={`text-gray-400 aspect-square ml-1 h-fit`}/>
-                </div>
-            </div>
-            <div className="flex flex-row gap-1 px-3 py-[0.375rem] border-2 border-gray-200 border-b-blue-300 rounded-md shadow-sm">
-                <h1 className="w-full text-sm">
-                    { value }
-                </h1>
-                <h1 className="w-fit text-sm text-right text-gray-600">
-                    { units }
-                </h1>
+        <div className={`flex flex-col w-full h-fit ${ className }`}>
+            <span className="flex flex-row items-end gap-1 select-none">
+                <h2 className="text-xs font-medium uppercase leading-relaxed text-black/70">{ label }</h2>
+                <h3 className={`text-xs font-medium ${hintCapitalized ? "capitalize" : ""} leading-relaxed text-black/65 ${hint ? "" : "hidden"}`}>{`(${ hint })`}</h3>
+            </span>
+
+            <div className="grid grid-cols-[1fr_auto] items-center min-h-10 h-fit w-full px-4 bg-white border border-slate-300 rounded-lg">
+                <p className="w-full">{ value }</p>
+                <p className="w-fit font-sm text-black/40">{ units }</p>
             </div>
         </div>
     )

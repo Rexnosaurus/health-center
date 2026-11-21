@@ -7,7 +7,7 @@ export default function AuthenticatedLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen h-screen w-full flex-col bg-gray-100">
+    <div className="flex min-h-screen h-fit w-full flex-col bg-gray-50">
       { /* OLD LAYOUT CODE
       <Navbar
         userSlot={
@@ -20,7 +20,7 @@ export default function AuthenticatedLayout({
       />
     */}
         <Navbar />  
-      <main className="flex-1 h-full">{children}</main>
+      <main className="flex-1 min-h-full h-fit">{children}</main>
     </div>
   );
 }
