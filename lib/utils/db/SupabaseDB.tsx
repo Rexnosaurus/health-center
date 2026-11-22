@@ -124,7 +124,7 @@ export default class SupabaseDB implements DatabaseInterface {
     // UPDATE
     async update(
         from: string,
-        value: { column: string, newValue: unknown },
+        value: { [key: string]: unknown },
         returnRows?: boolean,
         filters?: Filters[],
         options?: QueryOptions
