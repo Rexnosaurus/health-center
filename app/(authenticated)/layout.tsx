@@ -1,26 +1,22 @@
-import Navbar from "@/components/layout/navbar";
 import { Suspense } from "react";
+import Navbar from "@/components/layout/navbar";
+import UserCard from "@/components/layout/user-card-new";
+import { getProfile } from "@/lib/utils/ProfileCache";
 
-export default function AuthenticatedLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+async function NavbarWithRole() {
+  const profile = await getProfile();
+  const isAdmin = profile?.role === "admin" && profile.is_active;
+
+  return <Navbar isAdmin={isAdmin} userSlot={<UserCard />} />;
+}
+
+export default function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen h-fit w-full flex-col bg-gray-50">
-      { /* OLD LAYOUT CODE
-      <Navbar
-        userSlot={
-          <Suspense
-            fallback={<div className="h-9 w-36 animate-pulse rounded-lg bg-gray-300" />}
-          >
-            {/* <UserCard /> //}
-          </Suspense>
-        }
-      />
-    */}
-        <Navbar />  
-      <main className="flex-1 min-h-full h-fit">{children}</main>
+    <div className="flex min-h-screen w-full flex-col bg-gray-100">
+      <Suspense fallback={<div className="sticky top-0 z-50 h-12 bg-[#fffbfb] shadow-md" />}>
+        <NavbarWithRole />
+      </Suspense>
+      <main className="flex-1">{children}</main>
     </div>
   );
 }
