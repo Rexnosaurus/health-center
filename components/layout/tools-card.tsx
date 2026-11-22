@@ -25,7 +25,7 @@ export default function ToolsCard({
 }: ToolsCardProps) {
   return (
     <div
-      className={`relative isolate flex flex-row overflow-hidden rounded-xl ${className}`}
+      className={`relative isolate flex flex-row overflow-hidden rounded-xl h-fit${className}`}
     >
       {/* Background icon always behind */}
       {icon && (
@@ -43,14 +43,14 @@ export default function ToolsCard({
       />
 
       {/* Texts */}
-      <div className="p-5">
+      <div className="max-w-[80%] h-fit p-5">
         <div className="text-3xl font-semibold text-slate-900">{header}</div>
-        <p className="text-sm text-slate-600 text-nowrap">{main}</p>
+        <p className="text-sm text-slate-600">{main}</p>
 
         <button
           type="button"
           onClick={onButtonClick}
-          className={`mt-2 cursor-pointer text-xs underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${buttonClassName}`}
+          className={`w-fit h-fit px-3 py-1 rounded-3xl mt-2 hover:ring-1 hover:ring-black cursor-pointer text-s underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${buttonClassName}`}
         >
           {buttonText}
         </button>

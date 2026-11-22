@@ -58,7 +58,20 @@ export function ViewTable() {
                         <td className="text-center">{r.patient_name}</td>
                         <td className="text-center">{r.cardiovascular_risk_factors}</td>
                         <td className="text-center">{new Date(r.assessment_date).toLocaleDateString()}</td>
-                        <td><RowActions /></td>
+                        <td><RowActions 
+                        viewCallback={(e) => {
+                            e.stopPropagation();
+                            router.push(`/philpen/view/${r.id}`);
+                        }}
+                        editCallback={(e) => {
+                            e.stopPropagation();
+                            router.push(`/philpen/edit/${r.id}`);
+                        }}
+                        deleteCallback={(e) => {
+                            e.stopPropagation();
+                            console.log("detele");
+                        }}
+                        /></td>
                     </tr>
                 ))}
             </tbody>
