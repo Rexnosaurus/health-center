@@ -6,44 +6,49 @@ interface CardProps {
     footer: string;
     footerClassName?: string;
     href: string;
-    icon: { src: string; alt?: string } | null;
+    //icon: { src: string; alt?: string } | null;
+    icon: ReactNode;
+    iconClassName?: string;
     className?: string;
     colorTabClassName?: string;
 }
 
-export default function Card({ 
+export default function Card({
     header,
     main,
     footer,
-    footerClassName,
+    footerClassName = "",
     href,
     icon,
+    iconClassName = "h-24 w-24 opacity-20",
     className = "",
     colorTabClassName = "",
 }: CardProps) {
     return (
-        <div className={`flex flex-row rounded-xl ${className}`}>
+        <div className={`relative isolate flex flex-row overflow-hidden rounded-xl ${className}`}>
+            {/* Background icon always behind */}
+            {icon && (
+                <div
+                    aria-hidden
+                    className={`pointer-events-none absolute right-3 top-1/2 -z-10 -translate-y-1/2 [&>svg]:h-full [&>svg]:w-full ${iconClassName}`}
+                >
+                    {icon}
+                </div>
+            )}
+
             {/* Left color tab */}
             <div className={`border-l min-w-2 rounded-[inherit] rounded-r-none ${colorTabClassName}`} />
-            <div
-            className={`grid grid-cols-2 items-center gap-4 p-5`} // ${className} rounded-xl border
-            >
-                {/* Col 1: Text */}
-                <div>
-                    <p className="text-sm text-slate-060 text-nowrap">{header}</p>
-                    <p className="text-3xl font-semibold text-slate-900">{main}</p>
-                    <a href={href}
-                        className={`text-xs underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${footerClassName}`}>
-                        {footer}
-                    </a>
-                </div>
 
-                {/* Col 2: Icon */}
-                <div className="flex justify-end">
-                    {icon?.src && (
-                        <img src={icon.src} alt={icon.alt ?? ""} className="h-8 w-8" />
-                    )}
-                </div>
+            {/* Texts */}
+            <div className="p-5">
+                <p className="text-sm text-slate-600 text-nowrap">{header}</p>
+                <p className="text-3xl font-semibold text-slate-900">{main}</p>
+                <a
+                    href={href}
+                    className={`text-xs underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${footerClassName}`}
+                >
+                    {footer}
+                </a>
             </div>
         </div>
     );

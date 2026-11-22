@@ -1,52 +1,71 @@
-"use client"
-import Link from "next/link"
+"use client";
+import Link from "next/link";
 import { ViewTable } from "@/lib/services/philpen-table";
+import BannerCard from "@/components/layout/banner-card";
+import { Baby } from "lucide-react";
 
-//from philpen, must change
 export default function Dashboard() {
-    const total = Number;
-    return (
-        <div className="fixed inset-x-0 bottom-0 top-[48px] overflow-hidden w-full p-8 bg-pink-200">
-            <header className="flex items-start justify-between">
-                <div>
-                    <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#a24b27]">MATERNAL CARE</p>
-                    <h1 className="pb-4 mt-2 text-4xl font-medium tracking-tight text-[#1c2038]">Target Client List</h1>
-                </div>
-                <div>
-                    <br />
-                    <Link href="/maternal-care/addpatient">
-                        <button className="rounded-lg bg-pink-500 px-3 py-1 text-sm font-medium text-white hover:bg-pink-600">
-                            + Add Patient
-                        </button>
-                    </Link>
-                </div>
-            </header>
+  return (
+    <div className="fixed bg-gradient-to-t from-pink-300 to-white inset-x-0 bottom-0 top-[48px] overflow-hidden w-full p-6">
+      <BannerCard
+        img={{ src: "/static/maderan-card.png", alt: "Admin banner" }}
+        icon={<Baby className="h-24 w-24 stroke-1" />}
+        overlayColorClassName="bg-gradient-to-r from-pink-500 via-pink-300 via-55% to-pink-500/35"
+        header="Maternal Care"
+        headerClassName="text-lg"
+        main="Target Client List"
+        mainClassName="text-3xl font-semibold"
+        footer="rack prenatal checkups, maternal health services, and pregnancy outcomes"
+        footerClassName="text-lg"
+      />
 
-            <div className="rounded-lg border-color-pink-500">
-                <main className="bg-pink-500 rounded-lg">
-                    <div className="pb-2 flex items-center justify-center gap-4 mx-2  py-2 pt-2 bg-pink-500">
-                        <input type="text" placeholder="Search by assessment id, name, date..." className="w-full border border-slate-500 rounded-md py-1 px-2" />
-                        
-                        <input type="date" name="" id="" className="border border-slate-950 rounded-md px-2 " />
-                    </div>
-                    <div className="border border-t-slate-500 py-2 px-2  bg-white text-center">
-                        < ViewTable />
-                    </div>
-                </main>
-            </div>
+      <div className="rounded-lg border-color-blue-500 mt-4">
+        <main className="bg-pink-400 rounded-lg">
+          <div className="pb-2 flex items-center justify-center gap-4 mx-2  py-2 pt-2 bg-pink-400">
+            <input
+              type="text"
+              placeholder="Search by assessment id, name, date..."
+              className="w-full border border-slate-500 rounded-md py-1 px-2"
+            />
 
-            <footer className="flex items-center justify-between border-t border-[#e2ded2] px-6 py-4 ">
-                <p>Showing {1} - {}entries</p>
-                <div className="flex space-x-2 right-0 justify-end">
-                    <button type="button" className="bg-pink-600 text-white px-2 rounded-sm">
-                        {'<'}
-                    </button>
-                    <input type="text" name="" id="" className="w-[30px]" />
-                    <button type="button" className="bg-pink-600 text-white px-2 rounded-sm">
-                        {'>'}
-                    </button>
-                </div>
-            </footer>
+            <input
+              type="date"
+              name=""
+              id=""
+              className="border border-slate-950 rounded-md px-2 "
+            />
+            <Link href="/philpen/addpatient">
+              <button className="w-full text-nowrap rounded-lg text-white bg-pink-500 px-3 py-1 text-sm font-medium hover:bg-pink-600">
+                + Add Patient
+              </button>
+            </Link>
+          </div>
+          <div className="border border-t-slate-500 py-2 px-2  bg-white text-center">
+            <ViewTable />
+          </div>
+        </main>
+      </div>
+
+      <footer className="flex items-center justify-between border-t border-[#e2ded2] px-6 py-4 ">
+        <p>
+          Showing {1} - {}entries
+        </p>
+        <div className="flex space-x-2 right-0 justify-end">
+          <button
+            type="button"
+            className="bg-blue-600 text-white px-2 rounded-sm"
+          >
+            {"<"}
+          </button>
+          <input type="text" name="" id="" className="w-[30px]" />
+          <button
+            type="button"
+            className="bg-blue-600 text-white px-2 rounded-sm"
+          >
+            {">"}
+          </button>
         </div>
-    );
+      </footer>
+    </div>
+  );
 }
