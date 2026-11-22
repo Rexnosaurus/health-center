@@ -6,7 +6,8 @@ import SupabaseDB from "@/lib/utils/db/SupabaseDB";
 import AuthenticationInterface from "@/lib/utils/auth/AuthenticationInterface";
 import SupabaseAuth from "@/lib/utils/auth/SupabaseAuth";
 import { Field, SelectField, RadioField } from "@/components/forms/form-fields";
-import {FileUser, FileExclamationPoint} from "lucide-react";
+import BannerCard from "@/components/layout/banner-card";
+import {FileUser, FileExclamationPoint, HeartPulse} from "lucide-react";
 
 const supabase = createClient();
 const db: DatabaseInterface = new SupabaseDB(supabase);
@@ -284,23 +285,28 @@ export default function AddPatientPhilPEN() {
     const isComplete = missing.length === 0;
 
     return (
-        <div className="fixed inset-x-0 bottom-0 top-[28px] grid grid-cols-1 md:grid-cols-[300px_minmax(0,1fr)] grid-rows-[auto_1fr] overflow-hidden bg-[#CEE2FF]">
-            <header className="px-4 md:px-6 pb-4 pt-6 md:col-span-2">
-                <p className="text-xs font-medium uppercase text-[#a24b27]">
-                    Add patient · New entry
-                </p>
-                <h1 className="mt-2 text-4xl font-medium">
-                    PhilPEN Risk Assessment
-                </h1>
-            </header>
+        <div className="fixed inset-x-0 bottom-0 top-[48px] grid w-full grid-cols-1 grid-rows-[auto_1fr] gap-6 overflow-hidden bg-gradient-to-t from-blue-300 to-white p-6 md:grid-cols-[260px_1fr]">
+                <div className="col-span-full">
+                  <BannerCard
+                    img={{ src: "/static/philpen.png", alt: "Philpen Banner" }}
+                    icon={<HeartPulse className="h-24 w-24 stroke-1" />}
+                    overlayColorClassName="bg-gradient-to-r from-blue-500 via-indigo-300 via-55% to-blue-500/35"
+                    header="PhilPEN"
+                    headerClassName="text-lg"
+                    main="Risk Assessment"
+                    mainClassName="text-3xl font-semibold"
+                    footer="Assess and evaluate patient cardiovascular disease risk factors"
+                    footerClassName="text-lg"
+                  />
+                </div>
 
-            <aside className="hidden md:block min-h-0 overflow-y-auto pl-6 pb-6 md:row-start-2">
+                <aside className="hidden min-h-0 overflow-y-auto md:row-start-2 md:block">
                 <nav className="rounded-2xl border border-black bg-white p-4">
                     <div className="flex items-center justify-between text-xs font-medium uppercase">
-                        <span>Form parts</span>
-                        <span>
-                            {pad(active)} / {pad(total)}
-                        </span>
+                    <span>Form parts</span>
+                    <span>
+                        {pad(active)} / {pad(total)}
+                    </span>
                     </div>
 
                     <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
@@ -407,6 +413,7 @@ export default function AddPatientPhilPEN() {
 
                                                     <Field
                                                         label="Suffix"
+                                                        placeholder = "Jr., Sr., III, etc."
                                                         className="col-span-1 sm:col-span-1 lg:col-span-2"
                                                         name="suffix"
                                                         value={form.suffix}
@@ -451,6 +458,7 @@ export default function AddPatientPhilPEN() {
 
                                                     <Field
                                                         label="Contact Number"
+                                                        placeholder = "xxx-xxx-xxxx"
                                                         className="col-span-1 sm:col-span-2 lg:col-span-3"
                                                         name="contact_number"
                                                         value={form.contact_number}

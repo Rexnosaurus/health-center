@@ -8,7 +8,7 @@ export default function Dashboard() {
   return (
     <div className="fixed bg-gradient-to-t from-pink-300 to-white inset-x-0 bottom-0 top-[48px] overflow-hidden w-full p-6">
       <BannerCard
-        img={{ src: "/static/maderan-card.png", alt: "Admin banner" }}
+        img={{ src: "/static/Maternalcare.png", alt: "Maternal care banner" }}
         icon={<Baby className="h-24 w-24 stroke-1" />}
         overlayColorClassName="bg-gradient-to-r from-pink-500 via-pink-300 via-55% to-pink-500/35"
         header="Maternal Care"
@@ -34,7 +34,7 @@ export default function Dashboard() {
               id=""
               className="border border-slate-950 rounded-md px-2 "
             />
-            <Link href="/philpen/addpatient">
+            <Link href="/maternal-care/addpatient">
               <button className="w-full text-nowrap rounded-lg text-white bg-pink-500 px-3 py-1 text-sm font-medium hover:bg-pink-600">
                 + Add Patient
               </button>
@@ -53,14 +53,14 @@ export default function Dashboard() {
         <div className="flex space-x-2 right-0 justify-end">
           <button
             type="button"
-            className="bg-blue-600 text-white px-2 rounded-sm"
+            className="bg-pink-600 text-white px-2 rounded-sm"
           >
             {"<"}
           </button>
           <input type="text" name="" id="" className="w-[30px]" />
           <button
             type="button"
-            className="bg-blue-600 text-white px-2 rounded-sm"
+            className="bg-pink-600 text-white px-2 rounded-sm"
           >
             {">"}
           </button>
