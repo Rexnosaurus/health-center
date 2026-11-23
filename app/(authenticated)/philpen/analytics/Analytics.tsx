@@ -13,20 +13,15 @@ export default function Analytics() {
     useEffect(() => {
         async function getData() {
             const supabase = await createClient();
-            const db: DatabaseInterface = new SupabaseDB(supabase);
 
             // Risk Distribution
             // - Heart Attack
-            const { data: rdData, error: rdError } = await db.select(
-                "risk_assessments",
-                "*",
-                [{
-                    target: "",
-                    operator: "eq",
-                    value: ""
-                }],
-                
-            );
+            const { data: hData, error: hError } = await supabase
+            .from("risk_assessments")
+            .select()
+            .or("personal_hx_heart_attack_stroke.eq.yes,family_hx_heart_attack_stroke.eq.yes");
+
+            console.log(hData);
         }
 
         getData();

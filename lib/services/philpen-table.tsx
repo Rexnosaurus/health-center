@@ -48,6 +48,12 @@ export function ViewTable(
             );
             if (error) console.log(error);
             
+            // Make null risk factors show "None"
+            data?.forEach((content, index) => {
+                if((data[index] as {[key: string]: unknown}).cardiovascular_risk_factors === null) {
+                    (data[index] as {[key: string]: unknown}).cardiovascular_risk_factors = "None";
+                }
+            })
             setRows((data as Row[]) ?? []);
             onLoad(count);
             setLoading(false);

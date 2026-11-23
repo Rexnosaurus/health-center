@@ -6,10 +6,11 @@ import { HeartPulse } from "lucide-react";
 import { useState } from "react";
 
 export default function Dashboard() {
-  const total = Number;
   const [page, setPage] = useState(1);
+  const [tempPage, setTempPage] = useState(0);
 
   const [rowCount, setRowCount] = useState(0);
+
 
   function pgDown() {
     if(page <= 1) return;
@@ -27,9 +28,9 @@ export default function Dashboard() {
         img={{ src: "/static/philpen.png", alt: "Philpen Banner" }}
         icon={<HeartPulse className="h-24 w-24 stroke-1" />}
         overlayColorClassName="bg-gradient-to-r from-blue-500 via-indigo-300 via-55% to-blue-500/35"
-        header="PhilPEN"
+        header="Target Client List"
         headerClassName="text-lg"
-        main="Risk Assessment"
+        main="PhilPEN Risk Assessment"
         mainClassName="text-3xl font-semibold"
         footer="Assess and evaluate patient cardiovascular disease risk factors"
         footerClassName="text-lg"
@@ -68,7 +69,7 @@ export default function Dashboard() {
 
       <footer className="flex items-center justify-between border-t border-[#e2ded2] px-6 py-4 ">
         <p>
-          Showing entries {1} - {rowCount}
+          Showing entries {Math.max((page*10-9), 0)} - {rowCount}
         </p>
         <div className="flex space-x-2 right-0 justify-end">
           <button
@@ -78,9 +79,16 @@ export default function Dashboard() {
           >
             {"<"}
           </button>
-          <input type="number" inputMode="numeric" name="page" value={page} id="" className="w-[30px] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none text-center"
+          <input type="number" inputMode="numeric" min="0" name="page" value={page} id="" className="w-[30px] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none text-center"
           onChange={(e) => {
             setPage(e.target.value as unknown as number);
+            setTempPage(page);
+          }}
+          onKeyDown={(e) => {
+            if(e.key === `-`) e.preventDefault();
+          }}
+          onBlur={(e) => {
+            if(e.target.value === "") setPage(tempPage)
           }} />
           <button
             type="button"
