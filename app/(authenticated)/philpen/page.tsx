@@ -24,7 +24,7 @@ export default function Dashboard() {
   return (
     <div className="fixed bg-gradient-to-t from-blue-300 to-white inset-x-0 bottom-0 top-[48px] overflow-hidden w-full p-6">
       <BannerCard
-        img={{ src: "/static/maderan-card.png", alt: "Admin banner" }}
+        img={{ src: "/static/philpen.png", alt: "Philpen Banner" }}
         icon={<HeartPulse className="h-24 w-24 stroke-1" />}
         overlayColorClassName="bg-gradient-to-r from-blue-500 via-indigo-300 via-55% to-blue-500/35"
         header="PhilPEN"

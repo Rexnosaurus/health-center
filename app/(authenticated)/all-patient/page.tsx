@@ -8,7 +8,7 @@ export default function Dashboard() {
   return (
     <div className="fixed bg-gradient-to-t from-green-300 to-white inset-x-0 bottom-0 top-[48px] overflow-hidden w-full p-6">
       <BannerCard
-        img={{ src: "/static/maderan-card.png", alt: "Admin banner" }}
+        img={{ src: "/static/all-patient.png", alt: "All Patient banner" }}
         icon={<Users className="h-24 w-24 stroke-1" />}
         overlayColorClassName="bg-gradient-to-r from-green-600 via-green-300 via-55% to-green-500/35"
         header="All Patient"
