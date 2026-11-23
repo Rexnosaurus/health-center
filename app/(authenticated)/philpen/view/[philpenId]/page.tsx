@@ -5,6 +5,7 @@ import SupabaseDB from "@/lib/utils/db/SupabaseDB";
 import { error } from "console";
 import BackButton from "@/components/layout/Back";
 import LineSeparator from "@/components/layout/LineSeparator"
+import ViewOptions, { Options } from "./ViewOptions";
 
 export const instant = false // no clue what this does but next.js docs said so.
 

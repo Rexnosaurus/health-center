@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { RowActions } from "@/components/table/row-actions";
 import SupabaseDB from "../utils/db/SupabaseDB";
 import DatabaseInterface from "../utils/db/DatabaseInterface";
-import { useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";    
 
 interface Row {
     id: number;
@@ -14,7 +14,17 @@ interface Row {
     assessment_date: string;
 }
 
-export function ViewTable() {
+export function ViewTable(
+    {
+        limit,
+        offset,
+        onLoad
+    } : {
+        limit: number,
+        offset: number,
+        onLoad: any;
+    }
+) {
     const supabase = createClient();
     const db: DatabaseInterface = new SupabaseDB(supabase);
 
@@ -26,13 +36,24 @@ export function ViewTable() {
 
     useEffect(() => {
         async function load() {
-            const { data, error } = await (db as SupabaseDB).rpc("get_risk_assessments");
+            const { data, count, error } = await (db as SupabaseDB).rpc(
+                "get_risk_assessments",
+                {
+                    p_limit: limit,
+                    p_offset: offset
+                },
+                {
+                    count: "exact"
+                }
+            );
             if (error) console.log(error);
-            else setRows((data as Row[]) ?? []);
+            
+            setRows((data as Row[]) ?? []);
+            onLoad(count);
             setLoading(false);
         }
         load();
-    });
+    }, [limit, offset]);
     if (loading) return <p>Loading…</p>;
     if (error) return <p>Error: {error}</p>;
     if (rows.length === 0) return <p className="text-center">No assessments found.</p>;

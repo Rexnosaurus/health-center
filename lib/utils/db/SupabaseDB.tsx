@@ -198,7 +198,7 @@ export default class SupabaseDB implements DatabaseInterface {
         args?: { [key: string]: unknown },
         options?: QueryOptions
     ) {
-        const { status, statusText, data, error, count } = await this.client.rpc(fn, args);
+        const { status, statusText, data, error, count } = await this.client.rpc(fn, args, options);
 
         const returnable: SupabaseData = {
             status: status,

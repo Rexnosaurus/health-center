@@ -3,9 +3,24 @@ import Link from "next/link";
 import { ViewTable } from "@/lib/services/philpen-table";
 import BannerCard from "@/components/layout/banner-card";
 import { HeartPulse } from "lucide-react";
+import { useState } from "react";
 
 export default function Dashboard() {
   const total = Number;
+  const [page, setPage] = useState(1);
+
+  const [rowCount, setRowCount] = useState(0);
+
+  function pgDown() {
+    if(page <= 1) return;
+    setPage(page => page - 1);
+  }
+
+  function pgUp() {
+    // if(page <= 1) return;
+    setPage(page => page + 1);
+  }
+
   return (
     <div className="fixed bg-gradient-to-t from-blue-300 to-white inset-x-0 bottom-0 top-[48px] overflow-hidden w-full p-6">
       <BannerCard
@@ -42,26 +57,35 @@ export default function Dashboard() {
             </Link>
           </div>
           <div className="border border-t-slate-500 py-2 px-2  bg-white text-center">
-            <ViewTable />
+            <ViewTable 
+              limit={10}
+              offset={page*10-10}
+              onLoad={setRowCount}
+            />
           </div>
         </main>
       </div>
 
       <footer className="flex items-center justify-between border-t border-[#e2ded2] px-6 py-4 ">
         <p>
-          Showing {1} - {}entries
+          Showing entries {1} - {rowCount}
         </p>
         <div className="flex space-x-2 right-0 justify-end">
           <button
             type="button"
             className="bg-blue-600 text-white px-2 rounded-sm"
+            onClick={pgDown}
           >
             {"<"}
           </button>
-          <input type="text" name="" id="" className="w-[30px]" />
+          <input type="number" inputMode="numeric" name="page" value={page} id="" className="w-[30px] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none text-center"
+          onChange={(e) => {
+            setPage(e.target.value as unknown as number);
+          }} />
           <button
             type="button"
             className="bg-blue-600 text-white px-2 rounded-sm"
+            onClick={pgUp}
           >
             {">"}
           </button>
