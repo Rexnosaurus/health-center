@@ -78,7 +78,7 @@ function Field({
 }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label className={`flex flex-col gap-1 ${className}`}>
-      <span className="text-xs font-medium uppercase text-black/70">
+      <span className="text-sm font-medium uppercase text-black/70">
         {label}
       </span>
       <input
@@ -100,7 +100,7 @@ function Select_Field({
 } & React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <label className={`flex flex-col gap-1 ${className}`}>
-      <span className="text-xs font-medium uppercase">{label}</span>
+      <span className="text-sm font-medium uppercase">{label}</span>
       <select
         {...props}
         className="h-10 rounded-lg border border-slate-400 bg-white "
@@ -133,7 +133,7 @@ function Radio_Field({
       role="radiogroup"
       className={`relative flex flex-col gap-1 ${className}`}
     >
-      <span className="text-xs font-medium uppercase">{label}</span>
+      <span className="text-sm font-medium uppercase">{label}</span>
       <div className="flex flex-wrap items-center gap-2">
         {options.map((opt) => (
           <label key={opt.value} className=" relative cursor-pointer">
@@ -147,7 +147,7 @@ function Radio_Field({
             <span
               className="
                                flex h-10 items-center justify-center px-6
-                                rounded-md border-2 border-gray-400 bg-white text-sm
+                                rounded-md border-2 border-gray-400 bg-white text-base
                                 transition-all duration-200
                                 peer-checked:border-pink-600 peer-checked:bg-pink-600 peer-checked:text-white
                                 peer-focus-visible:ring-2 peer-focus-visible:ring-pink-300
@@ -186,7 +186,6 @@ const EMPTY_FIELDS = {
   diastolic8: "",
   prenatal_weight: "",
   prenatal_bmi: "",
-  nutritional_status: "",
   prenatal_remarks: "",
   ifa_tabs1: "",
   ifa_tabs2: "",
@@ -446,31 +445,56 @@ export default function AddPatientMaternalCare() {
     return Number.isNaN(date.getTime()) ? null : date;
   };
   const calculatedAge = (() => {
-    const dob = parseLocalDate(form.birth_date);
-    if (!dob) return "";
-    const now = new Date();
-    let age = now.getFullYear() - dob.getFullYear();
-    if (
-      now.getMonth() < dob.getMonth() ||
-      (now.getMonth() === dob.getMonth() && now.getDate() < dob.getDate())
-    )
-      age--;
-    return age >= 0 ? String(age) : "";
-  })();
-  const calculatedAgeGroup = (() => {
-    const age = Number(calculatedAge);
-    if (!calculatedAge) return "";
-    if (age >= 10 && age <= 14) return "A";
-    if (age >= 15 && age <= 19) return "B";
-    if (age >= 20 && age <= 49) return "C";
-    return "";
-  })();
+  const dob = parseLocalDate(form.birth_date);
+  if (!dob) return "";
+
+  const now = new Date();
+  let age = now.getFullYear() - dob.getFullYear();
+  const hasHadBirthdayThisYear =
+    now.getMonth() > dob.getMonth() ||
+    (now.getMonth() === dob.getMonth() && now.getDate() >= dob.getDate());
+
+  if (!hasHadBirthdayThisYear) {
+    age--;
+  }
+
+  return age >= 0 ? String(age) : "";
+})();
+
+const calculatedAgeGroup = (() => {
+  if (!calculatedAge) return "";
+  const age = Number(calculatedAge);
+  if (Number.isNaN(age)) return "";
+  if (age >= 10 && age <= 14) return "A: 10 - 14";
+  if (age >= 15 && age <= 19) return "B: 15 - 19";
+  if (age >= 20 && age <= 49) return "C: 20 - 49";
+  return "";
+})();
   const calculatedBmi = (() => {
     const height = Number(form.height_cm);
     const weight = Number(form.weight_kg);
     if (!height || !weight || height <= 0 || weight <= 0) return "";
     return (weight / (height / 100) ** 2).toFixed(1);
   })();
+  const nutritional_status = (() => {
+  const height = Number(form.height_cm);
+  const weight = Number(form.weight_kg);
+  if (!height || !weight || height <= 0 || weight <= 0) return "";
+
+  const bmi = weight / (height / 100) ** 2;
+  if (bmi < 18.5) return "Low";
+  if (bmi >= 23) return "High";
+  return "Normal";
+})();
+  const calculatedWeightClass = (() => {
+  const raw = String(form.birthweight ?? "").trim();
+  if (!raw) return "C - Unknown";
+
+  const birthweight = Number(raw);
+  if (birthweight >= 2500) return "A - Normal";
+  if (birthweight < 2500) return "B - Low";
+  return "";
+})();
 
   function validateForm() {
     const errors: string[] = [];
@@ -772,6 +796,7 @@ export default function AddPatientMaternalCare() {
           errors.push("Date of delivery cannot be before the assessment date.");
       }
     }
+    
 
     setValidationErrors(errors);
     setValidationMessage(
@@ -1354,20 +1379,7 @@ export default function AddPatientMaternalCare() {
                             value={form.assessment_date}
                             onChange={handleChange}
                           />
-                          <Field
-                            label="No."
-                            className="col-span-6 sm:col-span-3 lg:col-span-2"
-                            name="patient_no"
-                            value={form.patient_no}
-                            onChange={handleChange}
-                          />
-                          <Field
-                            label="Family serial no."
-                            className="col-span-6 sm:col-span-3 lg:col-span-2"
-                            name="family_serial_no"
-                            value={form.family_serial_no}
-                            onChange={handleChange}
-                          />
+                          
                           <div className="hidden lg:block lg:col-span-6" />
                           <Field
                             label="Last name"
@@ -1394,31 +1406,11 @@ export default function AddPatientMaternalCare() {
                           />
                           <Field
                             label="Complete address"
-                            className="col-span-12 sm:col-span-8 lg:col-span-10"
+                            className="col-span-12"
                             name="address"
                             value={form.address}
                             onChange={handleChange}
                             required
-                          />
-                          <Field
-                            label="Gravida"
-                            className="col-span-6 sm:col-span-2 lg:col-span-1"
-                            name="gravida"
-                            value={form.gravida}
-                            onChange={handleChange}
-                            type="number"
-                            min="0"
-                            step="1"
-                          />
-                          <Field
-                            label="Parity"
-                            className="col-span-6 sm:col-span-2 lg:col-span-1"
-                            name="parity"
-                            value={form.parity}
-                            onChange={handleChange}
-                            type="number"
-                            min="0"
-                            step="1"
                           />
                           <Field
                             label="LMP (Last Menstrual Period)"
@@ -1452,17 +1444,7 @@ export default function AddPatientMaternalCare() {
                             value={calculatedAge}
                             readOnly
                           />
-                          <Select_Field
-                            label="Sex"
-                            className="col-span-6 sm:col-span-2 lg:col-span-1"
-                            name="sex"
-                            value={form.sex}
-                            onChange={handleChange}
-                            options={[
-                              { value: "Male", label: "Male" },
-                              { value: "Female", label: "Female" },
-                            ]}
-                          />
+                          
                           <Field
                             label="Height (cm)"
                             className="col-span-4 sm:col-span-2 lg:col-span-1"
@@ -1490,17 +1472,32 @@ export default function AddPatientMaternalCare() {
                             value={calculatedBmi}
                             readOnly
                           />
-                          <Select_Field
-                            label="Age group: A. 10-14, B. 15-19, C. 20-49 "
-                            className="col-span-12 sm:col-span-6 lg:col-span-3"
+                          <Field
+                            label="Gravida"
+                            className="col-span-6 sm:col-span-2 lg:col-span-1"
+                            name="gravida"
+                            value={form.gravida}
+                            onChange={handleChange}
+                            type="number"
+                            min="0"
+                            step="1"
+                          />
+                          <Field
+                            label="Parity"
+                            className="col-span-6 sm:col-span-2 lg:col-span-1"
+                            name="parity"
+                            value={form.parity}
+                            onChange={handleChange}
+                            type="number"
+                            min="0"
+                            step="1"
+                          />
+                          <Field
+                            label="Age group "
+                            className="col-span-6 sm:col-span-6 lg:col-span-1"
                             name="agegroup"
                             value={calculatedAgeGroup}
                             disabled
-                            options={[
-                              { value: "A", label: "A" },
-                              { value: "B", label: "B" },
-                              { value: "C", label: "C" },
-                            ]}
                           />
                         </div>
                       )}
@@ -1852,7 +1849,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="Date referred"
                                 type="date"
-                                className="col-span-8 lg:col-span-3"
+                                className="col-span-8 lg:col-span-3 text-base"
                                 name="HBPdate"
                                 value={form.HBPdate}
                                 onChange={handleChange}
@@ -1877,10 +1874,10 @@ export default function AddPatientMaternalCare() {
                                   { value: "no", label: "No" },
                                 ]}
                               />
-                              <Radio_Field
+                              <Select_Field
                                 label="IF YES, IDENTIFY ATLEAST 1"
                                 name="Dangersigns1"
-                                className={`col-span-6 transition-opacity ${
+                                className={`col-span-3 transition-opacity text-base ${
                                   form.Dangersigns !== "yes"
                                     ? "opacity-50 pointer-events-none select-none"
                                     : ""
@@ -1937,30 +1934,31 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="Date"
                                 type="date"
-                                className="col-span-8 lg:col-span-3"
+                                className="col-span-8 lg:col-span-3 text-base"
                                 name="Residencydate"
                                 value={form.Residencydate}
                                 onChange={handleChange}
                               />
                               <Field
                                 label="Weight (kg)"
-                                className="col-span-1"
+                                className="col-span-1 text-base"
                                 name="prenatal_weight"
                                 value={form.weight_kg}
                                 onChange={handleChange}
                               />
                               <Field
                                 label="BMI"
-                                className="col-span-1"
+                                className="col-span-1 text-base"
                                 name="prenatal_bmi"
                                 value={calculatedBmi}
-                                readOnly
+                                disabled
                               />
                               <Field
                                 label="Nutrational Status"
-                                className="col-span-2"
+                                className="col-span-2 text-base"
                                 name="nutritional_status"
-                                value={form.nutritional_status}
+                                disabled
+                                value={nutritional_status}
                                 onChange={handleChange}
                               />
                             </div>
@@ -1978,7 +1976,7 @@ export default function AddPatientMaternalCare() {
                                 <Field
                                   label="TD 1"
                                   type="date"
-                                  className="col-span-6 lg:col-span-2"
+                                  className="col-span-6 lg:col-span-2 text-base"
                                   name="td1"
                                   value={form.td1}
                                   onChange={handleChange}
@@ -1986,7 +1984,7 @@ export default function AddPatientMaternalCare() {
                                 <Field
                                   label="TD 2"
                                   type="date"
-                                  className="col-span-6 lg:col-span-2"
+                                  className="col-span-6 lg:col-span-2 text-base"
                                   name="td2"
                                   value={form.td2}
                                   onChange={handleChange}
@@ -1994,7 +1992,7 @@ export default function AddPatientMaternalCare() {
                                 <Field
                                   label="TD 3"
                                   type="date"
-                                  className="col-span-6 lg:col-span-2"
+                                  className="col-span-6 lg:col-span-2 text-base"
                                   name="td3"
                                   value={form.td3}
                                   onChange={handleChange}
@@ -2002,7 +2000,7 @@ export default function AddPatientMaternalCare() {
                                 <Field
                                   label="TD 4"
                                   type="date"
-                                  className="col-span-6 lg:col-span-2"
+                                  className="col-span-6 lg:col-span-2 text-base"
                                   name="td4"
                                   value={form.td4}
                                   onChange={handleChange}
@@ -2010,7 +2008,7 @@ export default function AddPatientMaternalCare() {
                                 <Field
                                   label="TD 5"
                                   type="date"
-                                  className="col-span-6 lg:col-span-2"
+                                  className="col-span-6 lg:col-span-2 text-base"
                                   name="td5"
                                   value={form.td5}
                                   onChange={handleChange}
@@ -2035,7 +2033,7 @@ export default function AddPatientMaternalCare() {
                                 label="deworming tablet during 2nd trimester?"
                                 name="deworm"
                                 value={form.deworm}
-                                className="col-span-6 lg:col-span-3"
+                                className="col-span-6 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({ ...form, deworm: e.target.value })
                                 }
@@ -2047,7 +2045,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="Date Given"
                                 type="date"
-                                className="col-span-2 :col-span-3"
+                                className="col-span-2 :col-span-3 text-base"
                                 name="dategiven"
                                 value={form.dategiven}
                                 onChange={handleChange}
@@ -2096,7 +2094,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="tabs"
                                     placeholder="No."
-                                    className="col-span-4 lg:col-span-1"
+                                    className="col-span-4 lg:col-span-1 text-base"
                                     name="ifa_tabs1"
                                     value={form.ifa_tabs1}
                                     onChange={handleChange}
@@ -2107,7 +2105,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="Visit 1 (1st tri)"
                                     type="date"
-                                    className="col-span-8 lg:col-span-3"
+                                    className="col-span-8 lg:col-span-3 text-base" 
                                     name="ifa1"
                                     value={form.ifa1}
                                     onChange={handleChange}
@@ -2115,7 +2113,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="tabs"
                                     placeholder="No."
-                                    className="col-span-4 lg:col-span-1"
+                                    className="col-span-4 lg:col-span-1 text-base"
                                     name="ifa_tabs2"
                                     value={form.ifa_tabs2}
                                     onChange={handleChange}
@@ -2126,7 +2124,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="Visit 2 (2nd tri)"
                                     type="date"
-                                    className="col-span-8 lg:col-span-3"
+                                    className="col-span-8 lg:col-span-3 text-base"
                                     name="ifa2"
                                     value={form.ifa2}
                                     onChange={handleChange}
@@ -2134,7 +2132,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="tabs"
                                     placeholder="No."
-                                    className="col-span-4 lg:col-span-1"
+                                    className="col-span-4 lg:col-span-1 text-base"
                                     name="ifa_tabs3"
                                     value={form.ifa_tabs3}
                                     onChange={handleChange}
@@ -2145,7 +2143,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="Visit 3 (2rd tri)"
                                     type="date"
-                                    className="col-span-8 lg:col-span-3"
+                                    className="col-span-8 lg:col-span-3 text-base"
                                     name="ifa3"
                                     value={form.ifa3}
                                     onChange={handleChange}
@@ -2153,7 +2151,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="tabs"
                                     placeholder="No."
-                                    className="col-span-4 lg:col-span-1"
+                                    className="col-span-4 lg:col-span-1 text-base"
                                     name="ifa_tabs4"
                                     value={form.ifa_tabs4}
                                     onChange={handleChange}
@@ -2164,7 +2162,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="Visit 4 (3rd tri)"
                                     type="date"
-                                    className="col-span-8 lg:col-span-3"
+                                    className="col-span-8 lg:col-span-3 text-base" 
                                     name="ifa4"
                                     value={form.ifa4}
                                     onChange={handleChange}
@@ -2172,7 +2170,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="tabs"
                                     placeholder="No."
-                                    className="col-span-4 lg:col-span-1"
+                                    className="col-span-4 lg:col-span-1 text-base" 
                                     name="ifa_tabs5"
                                     value={form.ifa_tabs5}
                                     onChange={handleChange}
@@ -2183,7 +2181,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="Visit 5 (3rd tri)"
                                     type="date"
-                                    className="col-span-8 lg:col-span-3"
+                                    className="col-span-8 lg:col-span-3 text-base"
                                     name="ifa5"
                                     value={form.ifa5}
                                     onChange={handleChange}
@@ -2191,7 +2189,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="tabs"
                                     placeholder="No."
-                                    className="col-span-4 lg:col-span-1"
+                                    className="col-span-4 lg:col-span-1 text-base"
                                     name="ifa_tabs6"
                                     value={form.ifa_tabs6}
                                     onChange={handleChange}
@@ -2202,7 +2200,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="Visit 6 (3rd tri)"
                                     type="date"
-                                    className="col-span-8 lg:col-span-3"
+                                    className="col-span-8 lg:col-span-3 text-base"
                                     name="ifa6"
                                     value={form.ifa6}
                                     onChange={handleChange}
@@ -2231,7 +2229,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="If yes, Date completed"
                                     type="date"
-                                    className="col-span-8 lg:col-span-3"
+                                    className="col-span-8 lg:col-span-3 text-base"
                                     name="datecompleted"
                                     value={form.datecompleted}
                                     disabled={form.ifacomplete !== "yes"}
@@ -2255,7 +2253,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="tabs"
                                     placeholder="No."
-                                    className="col-span-4 lg:col-span-1"
+                                    className="col-span-4 lg:col-span-1 text-base" 
                                     name="mm_tabs1"
                                     value={form.mm_tabs1}
                                     onChange={handleChange}
@@ -2266,7 +2264,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="Visit 1 (1st tri)"
                                     type="date"
-                                    className="col-span-8 lg:col-span-3"
+                                    className="col-span-8 lg:col-span-3 text-base"
                                     name="micronut1"
                                     value={form.micronut1}
                                     onChange={handleChange}
@@ -2275,7 +2273,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="tabs"
                                     placeholder="No."
-                                    className="col-span-4 lg:col-span-1"
+                                    className="col-span-4 lg:col-span-1 text-base"
                                     name="mm_tabs2"
                                     value={form.mm_tabs2}
                                     onChange={handleChange}
@@ -2286,7 +2284,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="Visit 2 (2nd tri)"
                                     type="date"
-                                    className="col-span-8 lg:col-span-3"
+                                    className="col-span-8 lg:col-span-3 text-base"
                                     name="micronut2"
                                     value={form.micronut2}
                                     onChange={handleChange}
@@ -2295,7 +2293,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="tabs"
                                     placeholder="No."
-                                    className="col-span-4 lg:col-span-1"
+                                    className="col-span-4 lg:col-span-1 text-base"
                                     name="mm_tabs3"
                                     value={form.mm_tabs3}
                                     onChange={handleChange}
@@ -2306,7 +2304,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="Visit 3 (2nd tri)"
                                     type="date"
-                                    className="col-span-8 lg:col-span-3"
+                                    className="col-span-8 lg:col-span-3 text-base"
                                     name="micronut3"
                                     value={form.micronut3}
                                     onChange={handleChange}
@@ -2315,7 +2313,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="tabs"
                                     placeholder="No."
-                                    className="col-span-4 lg:col-span-1"
+                                    className="col-span-4 lg:col-span-1 text-base"
                                     name="mm_tabs4"
                                     value={form.mm_tabs4}
                                     onChange={handleChange}
@@ -2326,7 +2324,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="Visit 4 (3rd tri)"
                                     type="date"
-                                    className="col-span-8 lg:col-span-3"
+                                    className="col-span-8 lg:col-span-3 text-base"
                                     name="micronut4"
                                     value={form.micronut4}
                                     onChange={handleChange}
@@ -2335,7 +2333,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="tabs"
                                     placeholder="No."
-                                    className="col-span-4 lg:col-span-1"
+                                    className="col-span-4 lg:col-span-1 text-base"
                                     name="mm_tabs5"
                                     value={form.mm_tabs5}
                                     onChange={handleChange}
@@ -2346,7 +2344,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="Visit 5 (3rd tri)"
                                     type="date"
-                                    className="col-span-8 lg:col-span-3"
+                                    className="col-span-8 lg:col-span-3 text-base"
                                     name="micronut5"
                                     value={form.micronut5}
                                     onChange={handleChange}
@@ -2355,7 +2353,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="tabs"
                                     placeholder="No."
-                                    className="col-span-4 lg:col-span-1"
+                                    className="col-span-4 lg:col-span-1 text-base"
                                     name="mm_tabs6"
                                     value={form.mm_tabs6}
                                     onChange={handleChange}
@@ -2366,7 +2364,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="Visit 6 (3rd tri)"
                                     type="date"
-                                    className="col-span-8 lg:col-span-3"
+                                    className="col-span-8 lg:col-span-3 text-base"
                                     name="micronut6"
                                     value={form.micronut6}
                                     onChange={handleChange}
@@ -2396,7 +2394,7 @@ export default function AddPatientMaternalCare() {
                                   <Field
                                     label="If yes, Date completed"
                                     type="date"
-                                    className="col-span-8 lg:col-span-3"
+                                    className="col-span-8 lg:col-span-3 text-base"
                                     name="datecompleted1"
                                     value={form.datecompleted1}
                                     disabled={form.Micronutcomplete !== "yes"}
@@ -2420,7 +2418,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="tabs"
                                 placeholder="No."
-                                className="col-span-4 lg:col-span-1"
+                                className="col-span-4 lg:col-span-1 text-base"
                                 name="calcium_tabs1"
                                 value={form.calcium_tabs1}
                                 onChange={handleChange}
@@ -2431,7 +2429,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="Visit 2 (2nd tri)"
                                 type="date"
-                                className="col-span-8 lg:col-span-3"
+                                className="col-span-8 lg:col-span-3 text-base"
                                 name="calcium1"
                                 value={form.calcium1}
                                 onChange={handleChange}
@@ -2440,7 +2438,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="tabs"
                                 placeholder="No."
-                                className="col-span-4 lg:col-span-1"
+                                className="col-span-4 lg:col-span-1 text-base" 
                                 name="calcium_tabs2"
                                 value={form.calcium_tabs2}
                                 onChange={handleChange}
@@ -2451,7 +2449,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="Visit 3 (2nd tri)"
                                 type="date"
-                                className="col-span-8 lg:col-span-3"
+                                className="col-span-8 lg:col-span-3 text-base"
                                 name="calcium2"
                                 value={form.calcium2}
                                 onChange={handleChange}
@@ -2460,7 +2458,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="tabs"
                                 placeholder="No."
-                                className="col-span-4 lg:col-span-1"
+                                className="col-span-4 lg:col-span-1 text-base"
                                 name="calcium_tabs3"
                                 value={form.calcium_tabs3}
                                 onChange={handleChange}
@@ -2471,7 +2469,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="Visit 4 (3rd tri)"
                                 type="date"
-                                className="col-span-8 lg:col-span-3"
+                                className="col-span-8 lg:col-span-3 text-base"
                                 name="calcium3"
                                 value={form.calcium3}
                                 onChange={handleChange}
@@ -2499,7 +2497,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="If yes, Date completed"
                                 type="date"
-                                className="col-span-8 lg:col-span-3"
+                                className="col-span-8 lg:col-span-3 text-base"
                                 name="datecompleted2"
                                 value={form.datecompleted2}
                                 disabled={form.Calciumcomplete !== "yes"}
@@ -2529,7 +2527,7 @@ export default function AddPatientMaternalCare() {
                                 <Field
                                   label="Date screened"
                                   type="date"
-                                  className="col-span-3"
+                                  className="col-span-3 text-base"
                                   name="cbcdate"
                                   value={form.cbcdate}
                                   onChange={handleChange}
@@ -2566,7 +2564,7 @@ export default function AddPatientMaternalCare() {
                                 <Field
                                   label="Date screened"
                                   type="date"
-                                  className="col-span-3"
+                                  className="col-span-3 text-base"
                                   name="gestationaldate"
                                   value={form.gestationaldate}
                                   onChange={handleChange}
@@ -2597,7 +2595,7 @@ export default function AddPatientMaternalCare() {
                                 <Field
                                   label="Date screened"
                                   type="date"
-                                  className="col-span-3"
+                                  className="col-span-3 text-base"
                                   name="hepatitisdate"
                                   value={form.hepatitisdate}
                                   onChange={handleChange}
@@ -2629,7 +2627,7 @@ export default function AddPatientMaternalCare() {
                                 <Field
                                   label="Date screened"
                                   type="date"
-                                  className="col-span-3"
+                                  className="col-span-3 text-base"
                                   name="hivdate"
                                   value={form.hivdate}
                                   onChange={handleChange}
@@ -2664,7 +2662,7 @@ export default function AddPatientMaternalCare() {
                                 <Field
                                   label="Date screened"
                                   type="date"
-                                  className="col-span-2"
+                                  className="col-span-6 lg:col-span-3 text-base"
                                   name="syphilisdate"
                                   value={form.syphilisdate}
                                   onChange={handleChange}
@@ -2674,7 +2672,7 @@ export default function AddPatientMaternalCare() {
                                   label="Result"
                                   name="syphilischoice"
                                   value={form.syphilischoice}
-                                  className="col-span-3"
+                                  className="col-span-8"
                                   onChange={(e) =>
                                     setForm({
                                       ...form,
@@ -2696,7 +2694,7 @@ export default function AddPatientMaternalCare() {
                                 <Field
                                   label="Date of Confirmatory"
                                   type="date"
-                                  className="col-span-3"
+                                  className="col-span-1 sm:col-span-3 lg:col-span-3 text-base"
                                   name="confirmatory_date"
                                   value={form.confirmatory_date}
                                   onChange={handleChange}
@@ -2749,6 +2747,15 @@ export default function AddPatientMaternalCare() {
                         <div className="space-y-4">
                           <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
                             <div className="grid grid-cols-12 md:grid-cols-12 gap- divide-x divide-gray-300">
+                               <div className="col-span-12 flex flex-col gap-2">
+                              <div className="flex items-center gap-2 pb-1.5 border-b border-slate-300">
+                                <HeartHandshake className="h-6 w-6 shrink-0 text-pink-600" />
+                                <h1 className="normal-case text-base font-bold tracking-wide text-slate-800">
+                                  Delivery and Newborn Details
+                                </h1>
+                                <br></br>
+                              </div>
+                            </div>
                               <Radio_Field
                                 label="Delivery Outcome"
                                 name="delOutcome"
@@ -2803,7 +2810,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="Date Of Delivery"
                                 type="date"
-                                className="col-span-12 sm:col-span-6 lg:col-span-3"
+                                className="col-span-12 sm:col-span-6 lg:col-span-3 text-base"
                                 name="dateofdel"
                                 value={form.dateofdel}
                                 onChange={handleChange}
@@ -2832,6 +2839,7 @@ export default function AddPatientMaternalCare() {
 
                               <Field
                                 label="Weight (grams)"
+                                type="number"
                                 className="col-span-4 sm:col-span-5 lg:col-span-2"
                                 name="birthweight"
                                 value={form.birthweight}
@@ -2840,10 +2848,12 @@ export default function AddPatientMaternalCare() {
 
                               <Field
                                 label="Weight Class"
+                                placeholder="A / B / C"
                                 className="col-span-4 sm:col-span-5 lg:col-span-2"
                                 name="weight_class"
-                                value={form.weight_class}
-                                onChange={handleChange}
+                                disabled
+                                value={calculatedWeightClass}
+                                readOnly
                               />
 
                               <Select_Field
@@ -2974,7 +2984,7 @@ export default function AddPatientMaternalCare() {
                             <Field
                               label="Visit 1 (within 24hrs)"
                               type="date"
-                              className="col-span-6 lg:col-span-3"
+                              className="col-span-6 lg:col-span-3 text-base"
                               name="postvisit_date1"
                               value={form.postvisit_date1}
                               onChange={handleChange}
@@ -3010,7 +3020,7 @@ export default function AddPatientMaternalCare() {
                             <Field
                               label="Visit 2 (on day 3)"
                               type="date"
-                              className="col-span-6 lg:col-span-3"
+                              className="col-span-6 lg:col-span-3 text-base"
                               name="postvisit_date2"
                               value={form.postvisit_date2}
                               onChange={handleChange}
@@ -3047,7 +3057,7 @@ export default function AddPatientMaternalCare() {
                             <Field
                               label="Visit 3 (between 7-14 days)"
                               type="date"
-                              className="col-span-3"
+                              className="col-span-3 text-base"
                               name="postvisit_date3"
                               value={form.postvisit_date3}
                               onChange={handleChange}
@@ -3083,7 +3093,7 @@ export default function AddPatientMaternalCare() {
                             <Field
                               label="Visit 4 (6 weeks after birth)"
                               type="date"
-                              className="col-span-3"
+                              className="col-span-3 text-base"
                               name="postvisit_date4"
                               value={form.postvisit_date4}
                               onChange={handleChange}
@@ -3166,7 +3176,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="Date referred"
                                 type="date"
-                                className="col-span-8 lg:col-span-3"
+                                className="col-span-8 lg:col-span-3 text-base"
                                 name="postHBPdate"
                                 value={form.postHBPdate}
                                 onChange={handleChange}
@@ -3191,11 +3201,11 @@ export default function AddPatientMaternalCare() {
                                   { value: "no", label: "No" },
                                 ]}
                               />
-                              <Radio_Field
+                              <Select_Field
                                 label="IF YES, IDENTIFY ATLEAST 1"
                                 name="postDangersigns1"
                                 value={form.postDangersigns1}
-                                className={`col-span-6 transition-opacity ${
+                                className={`col-span-3 transition-opacity text-base ${
                                   form.postDangersigns !== "yes"
                                     ? "opacity-50 pointer-events-none select-none"
                                     : ""
@@ -3251,7 +3261,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="Date"
                                 type="date"
-                                className="col-span-8 lg:col-span-3"
+                                className="col-span-8 lg:col-span-3 text-base"
                                 name="postResidencydate"
                                 value={form.postResidencydate}
                                 onChange={handleChange}
@@ -3272,7 +3282,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="tabs"
                                 placeholder="No."
-                                className="col-span-1 "
+                                className="col-span-1 text-base "
                                 name="post_ifa_tabs1"
                                 value={form.post_ifa_tabs1}
                                 onChange={handleChange}
@@ -3283,7 +3293,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="Visit 1"
                                 type="date"
-                                className="col-span-3"
+                                className="col-span-3 text-base"
                                 name="postifa1"
                                 value={form.postifa1}
                                 onChange={handleChange}
@@ -3291,7 +3301,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="tabs"
                                 placeholder="No."
-                                className="col-span-1 "
+                                className="col-span-1 text-base"
                                 name="post_ifa_tabs2"
                                 value={form.post_ifa_tabs2}
                                 onChange={handleChange}
@@ -3302,7 +3312,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="Visit 2"
                                 type="date"
-                                className="col-span-3"
+                                className="col-span-3 text-base"
                                 name="postifa2"
                                 value={form.postifa2}
                                 onChange={handleChange}
@@ -3310,7 +3320,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="tabs"
                                 placeholder="No."
-                                className="col-span-1 "
+                                className="col-span-1 text-base"
                                 name="post_ifa_tabs3"
                                 value={form.post_ifa_tabs3}
                                 onChange={handleChange}
@@ -3321,7 +3331,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="Visit 3"
                                 type="date"
-                                className="col-span-3"
+                                className="col-span-3 text-base"
                                 name="postifa3"
                                 value={form.postifa3}
                                 onChange={handleChange}
@@ -3350,7 +3360,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="If yes, Date completed"
                                 type="date"
-                                className="col-span-8 lg:col-span-3"
+                                className="col-span-8 lg:col-span-3 text-base"
                                 name="postdatecompleted"
                                 value={form.postdatecompleted}
                                 disabled={form.postifacomplete !== "yes"}
@@ -3380,7 +3390,7 @@ export default function AddPatientMaternalCare() {
                               <Field
                                 label="If yes, Date completed"
                                 type="date"
-                                className="col-span-8 lg:col-span-3"
+                                className="col-span-8 lg:col-span-3 text-base"
                                 name="vitAdatecompleted"
                                 value={form.vitAdatecompleted}
                                 disabled={form.vitAcomplete !== "yes"}
