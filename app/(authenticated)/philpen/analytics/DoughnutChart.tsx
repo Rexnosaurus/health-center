@@ -1,4 +1,4 @@
-import { Pie } from "react-chartjs-2";
+import { Doughnut, Pie } from "react-chartjs-2";
 import { Chart as ChartJS, Tooltip, Legend, ArcElement } from "chart.js"
 
 ChartJS.register(
@@ -7,7 +7,7 @@ ChartJS.register(
     ArcElement
 )
 
-export default function PieChart(
+export default function DoughnutChart(
     {
         options,
         data
@@ -23,5 +23,5 @@ export default function PieChart(
         }
     }
 ) {
-    return <Pie options={options} data={data}></Pie>
+    return <Doughnut options={options} data={data}></Doughnut>
 }
