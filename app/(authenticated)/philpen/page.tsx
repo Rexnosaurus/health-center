@@ -10,9 +10,9 @@ export default function PhilPEN() {
   const s = useRecordSearch("philpen", 10);
 
   return (
-    <div className=" bg-gradient-to-t from-blue-300 to-white inset-x-0 bottom-0 top-[48px]w-full p-6">
+    <div className=" bg-gradient-to-t from-blue-200 to-white inset-x-0 bottom-0 top-[48px]w-full p-6">
       <BannerCard
-        img={{ src: "/static/maderan-card.png", alt: "Admin banner" }}
+        img={{ src: "/static/philpen.png", alt: "PhilPEN banner" }}
         icon={<HeartPulse className="h-24 w-24 stroke-1" />}
         overlayColorClassName="bg-gradient-to-r from-blue-500 via-indigo-300 via-55% to-blue-500/35"
         header="Target Client List"

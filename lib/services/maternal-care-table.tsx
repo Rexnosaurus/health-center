@@ -1,101 +1,100 @@
-"use client";
+import type { MaternalRow } from "@/lib/services/record-search";
+import { Edit, EllipsisVertical } from "lucide-react";
 
-import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
-import { RowActions } from "@/components/table/row-actions";
-import SupabaseDB from "../utils/db/SupabaseDB";
-import DatabaseInterface from "../utils/db/DatabaseInterface";
-import { useRouter } from "next/navigation";    
+const dateFormat = new Intl.DateTimeFormat("en-PH", {
+  dateStyle: "medium",
+  timeZone: "Asia/Manila",
+});
 
-interface Row {
-    id: number;
-    patient_name: string;
-    edd: string;
-    assessment_date: string;
+function formatDate(iso: string | null) {
+  return iso ? dateFormat.format(new Date(`${iso}T00:00:00+08:00`)) : "—";
 }
 
-export function ViewTable(
-    {
-        limit,
-        offset,
-        onLoad
-    } : {
-        limit: number,
-        offset: number,
-        onLoad: any;
-    }
-) {
-    const supabase = createClient();
-    const db: DatabaseInterface = new SupabaseDB(supabase);
+const STATUS_STYLE: Record<string, string> = {
+  active: "bg-blue-100 text-blue-800",
+  delivered: "bg-green-100 text-green-800",
+  closed: "bg-gray-200 text-gray-700",
+};
 
-    const router = useRouter();
+export default function MaternalTable({
+  rows,
+  loading,
+  startNo,
+}: {
+  rows: MaternalRow[];
+  loading: boolean;
+  startNo: number;
+}) {
+  if (!loading && rows.length === 0) {
+    return <p className="py-6 text-sm text-gray-500">No records found.</p>;
+  }
 
-    const [rows, setRows] = useState<Row[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error] = useState<string>();
-
-    useEffect(() => {
-        async function load() {
-            const { data, count, error } = await (db as SupabaseDB).rpc(
-                "get_risk_assessments",
-                {
-                    p_limit: limit,
-                    p_offset: offset
-                },
-                {
-                    count: "exact"
-                }
-            );
-            if (error) console.log(error);
-            
-            setRows((data as Row[]) ?? []);
-            onLoad(count);
-            setLoading(false);
-        }
-        load();
-    }, [limit, offset]);
-    if (loading) return <p>Loading…</p>;
-    if (error) return <p>Error: {error}</p>;
-    if (rows.length === 0) return <p className="text-center">No assessments found.</p>;
-
-    return (
-        <table className="w-full border-collapse divide-y divide-black/20   ">
-            <thead className=" bg-[#ffaeae]">
-                <tr className="divide-x divide-blue-900">
-                    <th>Assessment Id</th>
-                    <th>Patient Name</th>
-                    <th>Expected Delivery Date</th>
-                    <th>Assessment Date</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody className="divide-y divide-black/20">
-                {rows.map((r, i) => (
-                    <tr key={`${r.id}-${i}`} className="divide-x divide-black/20 transition-colors hover:bg-gray-50"
-                    onClick={() => {
-                        router.push(`/maternal-care/view/${r.id}`)
-                    }}>
-                        <td className="text-center">{r.id}</td>
-                        <td className="text-center">{r.patient_name}</td>
-                        <td className="text-center">{r.cardiovascular_risk_factors}</td>
-                        <td className="text-center">{new Date(r.assessment_date).toLocaleDateString()}</td>
-                        <td><RowActions 
-                        viewCallback={(e) => {
-                            e.stopPropagation();
-                            router.push(`/maternal-care/view/${r.id}`);
-                        }}
-                        editCallback={(e) => {
-                            e.stopPropagation();
-                            router.push(`/maternal-care/edit/${r.id}`);
-                        }}
-                        deleteCallback={(e) => {
-                            e.stopPropagation();
-                            console.log("detele");
-                        }}
-                        /></td>
-                    </tr>
-                ))}
-            </tbody>
-        </table>
-    );
+  return (
+    <div className={`overflow-x-auto ${loading ? "opacity-60" : ""}`}>
+      <table className="w-full text-left text-sm">
+        <thead className="text-xs uppercase text-gray-500">
+          <tr>
+            <th className="px-2 py-2 font-medium">No.</th>
+            <th className="px-2 py-2 font-medium">Registered</th>
+            <th className="px-2 py-2 font-medium">Name</th>
+            <th className="px-2 py-2 font-medium">Age</th>
+            <th className="px-2 py-2 font-medium">LMP</th>
+            <th className="px-2 py-2 font-medium">G-P</th>
+            <th className="px-2 py-2 font-medium">EDD</th>
+            <th className="px-2 py-2 font-medium">Prenatal</th>
+            <th className="px-2 py-2 font-medium">Postpartum</th>
+            <th className="px-2 py-2 font-medium">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={r.id} className="border-t align-top">
+              <td className="px-2 py-2">{startNo + i}</td>
+              <td className="whitespace-nowrap px-2 py-2">
+                {formatDate(r.dateRegistered)}
+              </td>
+              <td className="px-2 py-2">
+                <div className="font-medium">{r.name}</div>
+                <div className="text-xs text-gray-500">{r.address}</div>
+              </td>
+              <td className="whitespace-nowrap px-2 py-2">
+                {r.age}
+                {r.ageGroup ? ` (${r.ageGroup})` : ""}
+              </td>
+              <td className="whitespace-nowrap px-2 py-2">
+                {formatDate(r.lmp)}
+              </td>
+              <td className="whitespace-nowrap px-2 py-2">
+                {r.gravida ?? "—"}-{r.parity ?? "—"}
+              </td>
+              <td className="whitespace-nowrap px-2 py-2">
+                {formatDate(r.edd)}
+              </td>
+              <td className="whitespace-nowrap px-2 py-2">
+                {r.ancVisits} / 8
+                {r.ancHighBp && (
+                  <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs font-semibold text-red-700">
+                    High BP
+                  </span>
+                )}
+              </td>
+              <td className="whitespace-nowrap px-2 py-2">{r.pncVisits} / 4</td>
+              <td className="px-2 py-2">
+                <span
+                  className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[r.status] ?? "bg-gray-100"}`}
+                >
+                  {r.status}
+                </span>
+              </td>
+              <td>
+                <button>
+                  <EllipsisVertical />
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }

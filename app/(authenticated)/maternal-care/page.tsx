@@ -3,14 +3,14 @@ import Link from "next/link";
 import BannerCard from "@/components/layout/banner-card";
 import { Baby } from "lucide-react";
 import SearchBar from "@/components/layout/search-bar";
-import MaternalCareTable from "@/lib/services/materncal-care-table"
+import MaternalCareTable from "@/lib/services/maternal-care-table"
 import { useRecordSearch } from "@/lib/services/use-record-search";
 
 export default function MaternalCare() {
   const s = useRecordSearch("maternal", 10);
 
   return (
-    <div className="bg-gradient-to-t from-pink-300 to-white inset-x-0 bottom-0 top-[48px] w-full p-6">
+    <div className="bg-gradient-to-t from-pink-200 to-white inset-x-0 bottom-0 top-[48px] w-full p-6">
       <BannerCard
         img={{ src: "/static/Maternalcare.png", alt: "Maternal care banner" }}
         icon={<Baby className="h-24 w-24 stroke-1" />}
