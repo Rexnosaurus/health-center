@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { requireAdmin } from "@/lib/utils/ProfileCache";
 import { Users, Logs, ShieldCheck, Settings } from "lucide-react";
 import ToolsCard from "@/components/layout/tools-card";
@@ -7,6 +8,7 @@ import BannerCard from "@/components/layout/banner-card"; // Adjust path to matc
 const ADMIN_TOOLS = [
   {
     id: "accountmanagement",
+    href: "/system-tools/account-management",
     className: "w-full bg-blue-100 border-blue-300 border",
     header: "Account Management",
     main: "Create accounts or edit user permissions",
@@ -17,6 +19,7 @@ const ADMIN_TOOLS = [
   },
   {
     id: "auditlogs",
+    href: "/system-tools/logs",
     className: "w-full bg-green-100 border-green-300 border",
     header: "Audit Logs",
     main: "View or export system change logs",
@@ -45,17 +48,23 @@ async function AdminContent() {
 
       <div className="grid min-h-0 grid-cols-1 md:grid-cols-2 lg:grid-cols-4 content-start md:grid-rows-1 gap-4 mb-4 rounded-[16px]">
         {ADMIN_TOOLS.map((tool) => (
-          <ToolsCard
+          <Link
             key={tool.id}
-            header={tool.header}
-            className={tool.className}
-            main={tool.main}
-            buttonText={tool.buttonText}
-            buttonClassName={tool.buttonClassName}
-            icon={tool.icon}
-            iconClassName="h-24 w-24 opacity-30"
-            colorTabClassName={tool.colorTabClassName}
-          />
+            href={tool.href}
+            className="block"
+          >
+            <ToolsCard
+              key={tool.id}
+              header={tool.header}
+              className={tool.className}
+              main={tool.main}
+              buttonText={tool.buttonText}
+              buttonClassName={tool.buttonClassName}
+              icon={tool.icon}
+              iconClassName="h-24 w-24 opacity-30"
+              colorTabClassName={tool.colorTabClassName}
+            />
+          </Link>
         ))}
       </div>
     </div>
