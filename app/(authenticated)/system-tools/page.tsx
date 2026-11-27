@@ -20,7 +20,7 @@ const ADMIN_TOOLS = [
   {
     id: "auditlogs",
     href: "/system-tools/logs",
-    className: "w-full bg-green-100 border-green-300 border",
+    className: "m-h-10 h-full w-full bg-green-100 border-green-300 border",
     header: "Audit Logs",
     main: "View or export system change logs",
     buttonText: "View Logs",

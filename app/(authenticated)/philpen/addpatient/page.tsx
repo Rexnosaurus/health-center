@@ -759,14 +759,14 @@ export default function AddPatientPhilPEN() {
 
                 <footer className="flex items-center justify-between border-t border-[#e2ded2] px-6 py-4">
                     <button
-                        className="w-full rounded-lg border border-[#a24b27]/40 px-4 py-2 text-sm font-medium text-[#a24b27] hover:bg-slate-300 sm:w-auto"
+                        className="w-full rounded-lg border px-4 py-2 text-sm font-medium text-white bg-blue-500 hover:bg-blue-700 sm:w-auto"
                         onClick={() => { setForm(EMPTY_FIELDS) }}
                     >
                         Clear form
                     </button>
                     <div className="flex gap-3">
                         <button
-                            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-700"
+                            className="rounded-lg bg-blue-500 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-700"
                             onClick={async () => {7
                                 if (!isComplete) return;
                                 const ok = await submitFieldData();

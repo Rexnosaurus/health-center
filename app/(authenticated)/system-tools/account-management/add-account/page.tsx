@@ -170,6 +170,14 @@ export default function AddAccountPage() {
                   {p.id === 1 && (
                     <div className="grid grid-cols-12 gap-4">
                       <Field
+                        label="Last name"
+                        className="col-span-12 md:col-span-6 lg:col-span-4"
+                        name="last_name"
+                        value={form.last_name}
+                        onChange={handleChange}
+                        required
+                      />
+                      <Field
                         label="First name"
                         className="col-span-12 md:col-span-6 lg:col-span-4"
                         name="first_name"
@@ -183,14 +191,6 @@ export default function AddAccountPage() {
                         name="middle_name"
                         value={form.middle_name}
                         onChange={handleChange}
-                      />
-                      <Field
-                        label="Last name"
-                        className="col-span-12 md:col-span-6 lg:col-span-4"
-                        name="last_name"
-                        value={form.last_name}
-                        onChange={handleChange}
-                        required
                       />
                       <Select_Field
                         label="Suffix"
@@ -232,7 +232,7 @@ export default function AddAccountPage() {
                     <div className="grid grid-cols-12 gap-4">
                       <Field
                         label="Address"
-                        className="col-span-12 md:col-span-6 lg:col-span-4"
+                        className="col-span-12 md:col-span-6 lg:col-span-12"
                         name="address"
                         value={form.address}
                         onChange={handleChange}

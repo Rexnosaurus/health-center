@@ -3425,7 +3425,7 @@ const calculatedAgeGroup = (() => {
 
         <footer className="flex items-center justify-between border-t border-[#e2ded2] px-6 py-4">
           <button
-            className="rounded-lg border border-[#a24b27]/40 px-4 py-2 text-sm font-medium text-[#a24b27] hover:bg-slate-300"
+            className="rounded-lg border px-4 py-2 text-sm font-medium bg-pink-500 text-white hover:bg-pink-700"
             onClick={() => {
               setForm({ ...EMPTY_FIELDS });
               setValidationErrors([]);
@@ -3439,7 +3439,7 @@ const calculatedAgeGroup = (() => {
               type="button"
               onClick={handleSaveEntry}
               disabled={isSaving}
-              className="rounded-lg bg-pink-600 px-4 py-2 text-sm font-medium text-white hover:bg-pink-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-lg bg-pink-500 px-4 py-2 text-sm font-medium text-white hover:bg-pink-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSaving ? "Saving..." : "Save entry"}
             </button>
