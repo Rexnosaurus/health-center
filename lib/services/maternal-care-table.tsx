@@ -88,7 +88,7 @@ export default function MaternalTable({
               </td>
               <td>
                 <button>
-                  <EllipsisVertical />
+                  <EllipsisVertical className="stroke-1 text-gray-100" />
                 </button>
               </td>
             </tr>

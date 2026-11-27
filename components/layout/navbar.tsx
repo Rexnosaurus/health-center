@@ -38,7 +38,7 @@ export default function Navbar({ isAdmin, userSlot }: NavbarProps) {
   }, [pathname]);
 
   return (
-    <header className="sticky top-0 z-50 grid h-12 grid-cols-[1fr_auto_1fr] bg-[#fffbfb] px-6 shadow-md">
+    <header className="sticky top-0 z-50 grid min-h-12 h-12 grid-cols-[1fr_auto_1fr] bg-[#fffbfb] px-6 shadow-md">
       <Link href={"/dashboard"} className="flex items-center">
         <div className="flex items-center gap-3">
           <Image

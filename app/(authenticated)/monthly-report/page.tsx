@@ -4,7 +4,7 @@ import { FileBarChart } from "lucide-react";
 
 export default function Dashboard() {
   return (
-    <div className="bg-gradient-to-t from-blue-200 to-white inset-x-0 bottom-0 top-[48px] overflow-hidden w-full h-screen p-6">
+    <div className="bg-gradient-to-t from-blue-200 to-white inset-x-0 bottom-0 top-[48px] overflow-hidden w-full h-full p-6">
       <BannerCard
         img={{ src: "/static/monthly-report.png", alt: "Monthly Report banner" }}
         icon={<FileBarChart className="h-24 w-24 stroke-1" />}
