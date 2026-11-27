@@ -13,12 +13,12 @@ async function NavbarWithRole() {
 
 export default function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen w-full flex-col bg-gray-100">
+    <div className="flex w-screen h-screen flex-col bg-gray-100">
       <SessionRefresh />
-      <Suspense fallback={<div className="sticky top-0 z-50 h-12 bg-[#fffbfb] shadow-md" />}>
+      <Suspense fallback={<div className="sticky top-0 z-50 min-h-12 h-12 shrink-0 bg-[#fffbfb] shadow-md" />}>
         <NavbarWithRole />
       </Suspense>
-      <main className="flex-1">{children}</main>
+      <main className="flex-1 w-screen h-screen">{children}</main>
     </div>
   );
 }

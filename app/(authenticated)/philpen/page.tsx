@@ -10,7 +10,7 @@ export default function PhilPEN() {
   const s = useRecordSearch("philpen", 10);
 
   return (
-    <div className=" bg-gradient-to-t from-blue-200 to-white inset-x-0 bottom-0 top-[48px]w-full p-6">
+    <div className=" bg-gradient-to-t from-blue-200 to-white inset-x-0 bottom-0 top-[48px] w-full h-full p-6">
       <BannerCard
         img={{ src: "/static/philpen.png", alt: "PhilPEN banner" }}
         icon={<HeartPulse className="h-24 w-24 stroke-1" />}
@@ -21,6 +21,7 @@ export default function PhilPEN() {
         mainClassName="text-3xl font-semibold"
         footer="Assess and evaluate patient cardiovascular disease risk factors"
         footerClassName="text-lg"
+        imgClassName="top-[-6rem] w-[50%]"
       />
 
       <div className="rounded-lg border-color-blue-500 mt-4">
