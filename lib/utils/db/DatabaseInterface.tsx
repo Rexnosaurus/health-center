@@ -13,7 +13,7 @@
 // Copilot
 export interface Filters {
     target: string;
-    operator: 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte';
+    operator: 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'or';
     value: unknown;
 }
 

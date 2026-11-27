@@ -101,7 +101,7 @@ export default function Dashboard() {
                             main="#"
                             footer="View Reports →"
                             footerClassName="text-yellow-800 text-nowrap"
-                            href=""
+                            href="/analytics"
                             icon={<FileBarChart className=" stroke-1 stroke-yellow-500" />}
                             colorTabClassName="bg-yellow-400 border-yellow-300"
                         />

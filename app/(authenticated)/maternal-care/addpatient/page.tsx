@@ -133,7 +133,7 @@ function Radio_Field({
       role="radiogroup"
       className={`relative flex flex-col gap-1 ${className}`}
     >
-      <span className="text-sm font-medium uppercase">{label}</span>
+      <span className="text-sm font-medium uppercase ">{label}</span>
       <div className="flex flex-wrap items-center gap-2">
         {options.map((opt) => (
           <label key={opt.value} className=" relative cursor-pointer">
@@ -146,8 +146,8 @@ function Radio_Field({
             />
             <span
               className="
-                               flex h-10 items-center justify-center px-6
-                                rounded-md border-2 border-gray-400 bg-white text-base
+                               flex min-h-10 h-fits items-center justify-center px-4 py-1
+                                rounded-md border border-slate-400 bg-white text-base
                                 transition-all duration-200
                                 peer-checked:border-pink-600 peer-checked:bg-pink-600 peer-checked:text-white
                                 peer-focus-visible:ring-2 peer-focus-visible:ring-pink-300
@@ -486,7 +486,7 @@ const calculatedAgeGroup = (() => {
   if (bmi >= 23) return "High";
   return "Normal";
 })();
-  const calculatedWeightClass = (() => {
+  const calculatedBirthWeight = (() => {
   const raw = String(form.birthweight ?? "").trim();
   if (!raw) return "C - Unknown";
 
@@ -1256,7 +1256,7 @@ const calculatedAgeGroup = (() => {
   }
 
   return (
-    <div className="fixed inset-x-0 bottom-0 top-[48px] grid w-full grid-cols-1 grid-rows-[auto_1fr] gap-6 overflow-hidden bg-gradient-to-t from-pink-300 to-white p-6 md:grid-cols-[260px_1fr]">
+    <div className="fixed inset-x-0 bottom-0 top-[48px] grid w-full grid-cols-1 grid-rows-[auto_1fr] gap-6 overflow-hidden bg-gradient-to-t from-pink-200 to-white p-6 md:grid-cols-[260px_1fr]">
       <div className="col-span-full">
         <BannerCard
           img={{ src: "/static/Maternalcare.png", alt: "Maternal care banner" }}
@@ -1340,17 +1340,15 @@ const calculatedAgeGroup = (() => {
               <article
                 key={p.id}
                 onFocusCapture={() => setActive(p.id)}
-                className={`overflow-hidden rounded-xl border bg-white ${
-                  open ? "border-slate-600" : "border-slate-400"
-                }`}
+                className={`overflow-hidden rounded-xl border bg-white ${open ? "border-slate-600" : "border-slate-400"
+                  }`}
               >
                 <button
                   type="button"
                   onClick={() => goTo(p.id)}
                   aria-expanded={open}
-                  className={`flex w-full items-center gap-2 px-4 py-2 text-left ${
-                    open ? "bg-pink-500 text-white" : "bg-slate-200"
-                  }`}
+                  className={`flex w-full items-center gap-2 px-4 py-2 text-left ${open ? "bg-pink-500 text-white" : "bg-slate-200"
+                    }`}
                 >
                   <span
                     className={`flex h-7 w-7 items-center justify-center rounded-md px-2 text-xs font-semibold ${
@@ -1366,9 +1364,8 @@ const calculatedAgeGroup = (() => {
                 </button>
 
                 <div
-                  className={`grid transition-all ease-in-out ${
-                    open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-                  }`}
+                  className={`grid transition-all ease-in-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+                    }`}
                 >
                   <div className="min-h-0 overflow-hidden">
                     <div className="p-5">
@@ -1402,7 +1399,7 @@ const calculatedAgeGroup = (() => {
                           />
                           <Field
                             label="M.I."
-                            className="col-span-4 sm:col-span-2"
+                            className="col-span-6 sm:col-span-2"
                             name="middle_initial"
                             value={form.middle_initial}
                             onChange={handleChange}
@@ -1415,6 +1412,16 @@ const calculatedAgeGroup = (() => {
                             onChange={handleChange}
                             required
                           />
+                          <Field
+                            label="Date of birth"
+                            type="date"
+                            className="col-span-12 sm:col-span-4 lg:col-span-2"
+                            name="birth_date"
+                            value={form.birth_date}
+                            onChange={handleChange}
+                            required
+                          />
+
                           <Field
                             label="LMP (Last Menstrual Period)"
                             type="date"
@@ -1431,26 +1438,19 @@ const calculatedAgeGroup = (() => {
                             value={form.edd}
                             readOnly
                           />
-                          <Field
-                            label="Date of birth"
-                            type="date"
-                            className="col-span-12 sm:col-span-4 lg:col-span-2"
-                            name="birth_date"
-                            value={form.birth_date}
-                            onChange={handleChange}
-                            required
-                          />
+                          
                           <Field
                             label="Age"
-                            className="col-span-6 sm:col-span-2 lg:col-span-1"
+                            className="col-span-4 sm:col-span-2 lg:col-span-1"
                             name="age"
                             value={calculatedAge}
                             readOnly
                           />
                           
                           <Field
-                            label="Height (cm)"
+                            label="Height"
                             className="col-span-4 sm:col-span-2 lg:col-span-1"
+                            placeholder="cm"
                             name="height_cm"
                             value={form.height_cm}
                             onChange={handleChange}
@@ -1459,8 +1459,9 @@ const calculatedAgeGroup = (() => {
                             step="0.1"
                           />
                           <Field
-                            label="Weight (kg)"
+                            label="Weight"
                             className="col-span-4 sm:col-span-2 lg:col-span-1"
+                            placeholder="kg"
                             name="weight_kg"
                             value={form.weight_kg}
                             onChange={handleChange}
@@ -1477,7 +1478,7 @@ const calculatedAgeGroup = (() => {
                           />
                           <Field
                             label="Gravida"
-                            className="col-span-6 sm:col-span-2 lg:col-span-1"
+                            className="col-span-4 sm:col-span-2 lg:col-span-1"
                             name="gravida"
                             value={form.gravida}
                             onChange={handleChange}
@@ -1487,20 +1488,13 @@ const calculatedAgeGroup = (() => {
                           />
                           <Field
                             label="Parity"
-                            className="col-span-6 sm:col-span-2 lg:col-span-1"
+                            className="col-span-4 sm:col-span-2 lg:col-span-1"
                             name="parity"
                             value={form.parity}
                             onChange={handleChange}
                             type="number"
                             min="0"
                             step="1"
-                          />
-                          <Field
-                            label="Age group "
-                            className="col-span-6 sm:col-span-6 lg:col-span-1"
-                            name="agegroup"
-                            value={calculatedAgeGroup}
-                            disabled
                           />
                         </div>
                       )}
@@ -1554,7 +1548,7 @@ const calculatedAgeGroup = (() => {
                             <Field
                               label="Visit 2 (2nd tri)"
                               type="date"
-                              className="col-span-3"
+                              className="col-span-6 lg:col-span-3"
                               name="visit_date2"
                               value={form.visit_date2}
                               onChange={handleChange}
@@ -1591,7 +1585,7 @@ const calculatedAgeGroup = (() => {
                             <Field
                               label="Visit 3 (2nd tri)"
                               type="date"
-                              className="col-span-3"
+                              className="col-span-6 lg:col-span-3"
                               name="visit_date3"
                               value={form.visit_date3}
                               onChange={handleChange}
@@ -1627,7 +1621,7 @@ const calculatedAgeGroup = (() => {
                             <Field
                               label="Visit 4 (3rd tri)"
                               type="date"
-                              className="col-span-3"
+                              className="col-span-6 lg:col-span-3"
                               name="visit_date4"
                               value={form.visit_date4}
                               onChange={handleChange}
@@ -1663,7 +1657,7 @@ const calculatedAgeGroup = (() => {
                             <Field
                               label="Visit 5 (3rd tri)"
                               type="date"
-                              className="col-span-3"
+                              className="col-span-6 lg:col-span-3"
                               name="visit_date5"
                               value={form.visit_date5}
                               onChange={handleChange}
@@ -1699,7 +1693,7 @@ const calculatedAgeGroup = (() => {
                             <Field
                               label="Visit 6 (3rd tri)"
                               type="date"
-                              className="col-span-3"
+                              className="col-span-6 lg:col-span-3"
                               name="visit_date6"
                               value={form.visit_date6}
                               onChange={handleChange}
@@ -1735,7 +1729,7 @@ const calculatedAgeGroup = (() => {
                             <Field
                               label="Visit 7 (3rd tri)"
                               type="date"
-                              className="col-span-3"
+                              className="col-span-6 lg:col-span-3"
                               name="visit_date7"
                               value={form.visit_date7}
                               onChange={handleChange}
@@ -1771,7 +1765,7 @@ const calculatedAgeGroup = (() => {
                             <Field
                               label="Visit 8 (3rd tri)"
                               type="date"
-                              className="col-span-3"
+                              className="col-span-6 lg:col-span-3"
                               name="visit_date8"
                               value={form.visit_date8}
                               onChange={handleChange}
@@ -1810,7 +1804,7 @@ const calculatedAgeGroup = (() => {
                                 label="COMPLETED 8ANC?"
                                 name="ANC"
                                 value={form.ANC}
-                                className="col-span-5"
+                                className="col-span-6 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({ ...form, ANC: e.target.value })
                                 }
@@ -1820,10 +1814,10 @@ const calculatedAgeGroup = (() => {
                                 ]}
                               />
                               <Radio_Field
-                                label="with high / elevated BP?"
+                                label="with elevated BP?"
                                 name="elevatedbp"
                                 value={form.elevatedbp}
-                                className="col-span-5"
+                                className="col-span-6 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
@@ -1837,10 +1831,10 @@ const calculatedAgeGroup = (() => {
                               />
 
                               <Radio_Field
-                                label="IDENTIFIED WITH HIGH BP DANGER SIGNS & REFERRED?"
+                                label="High BP & Referred?"
                                 name="HBPsigns"
                                 value={form.HBPsigns}
-                                className="col-span-5"
+                                className="col-span-6 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({ ...form, HBPsigns: e.target.value })
                                 }
@@ -1852,7 +1846,7 @@ const calculatedAgeGroup = (() => {
                               <Field
                                 label="Date referred"
                                 type="date"
-                                className="col-span-8 lg:col-span-3 text-base"
+                                className="grid grid-rows-[1fr_auto] grid-cols-1 col-span-6 lg:col-span-3 text-base"
                                 name="HBPdate"
                                 value={form.HBPdate}
                                 onChange={handleChange}
@@ -1861,7 +1855,7 @@ const calculatedAgeGroup = (() => {
                                 label="WITH DANGER SIGNS?"
                                 name="Dangersigns"
                                 value={form.Dangersigns}
-                                className="col-span-5"
+                                className="col-span-6 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
@@ -1878,9 +1872,9 @@ const calculatedAgeGroup = (() => {
                                 ]}
                               />
                               <Select_Field
-                                label="IF YES, IDENTIFY ATLEAST 1"
+                                label="Specify danger sign"
                                 name="Dangersigns1"
-                                className={`col-span-3 transition-opacity text-base ${
+                                className={`col-span-6 lg:col-span-3 transition-opacity text-base ${
                                   form.Dangersigns !== "yes"
                                     ? "opacity-50 pointer-events-none select-none"
                                     : ""
@@ -1909,10 +1903,10 @@ const calculatedAgeGroup = (() => {
                                 ]}
                               />
                               <Radio_Field
-                                label="A. RESIDENT / B. TRANS-IN / C. TRANS-OUT BEFORE RECEIVING 8ANC"
+                                label="Residency Status"
                                 name="Residency"
                                 value={form.Residency}
-                                className="col-span-5"
+                                className="col-span-12 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
@@ -1921,44 +1915,46 @@ const calculatedAgeGroup = (() => {
                                 }
                                 options={[
                                   {
-                                    value: "A. Resident",
-                                    label: "A. Resident",
+                                    value: "Resident",
+                                    label: "Resident",
                                   },
                                   {
-                                    value: "B. Trans-In",
-                                    label: "B. Trans-In",
+                                    value: "Trans-In",
+                                    label: "Trans-In",
                                   },
                                   {
-                                    value: "C. Trans-Out",
-                                    label: "C. Trans-Out",
+                                    value: "Trans-Out",
+                                    label: "Trans-Out",
                                   },
                                 ]}
                               />
                               <Field
                                 label="Date"
                                 type="date"
-                                className="col-span-8 lg:col-span-3 text-base"
+                                className="col-span-12 lg:col-span-3 text-base"
                                 name="Residencydate"
                                 value={form.Residencydate}
                                 onChange={handleChange}
                               />
                               <Field
-                                label="Weight (kg)"
-                                className="col-span-1 text-base"
+                                label="Weight"
+                                placeholder="kg"
+                                className="col-span-6 lg:col-span-1 text-base"
                                 name="prenatal_weight"
+                                disabled
                                 value={form.weight_kg}
                                 onChange={handleChange}
                               />
                               <Field
                                 label="BMI"
-                                className="col-span-1 text-base"
+                                className="col-span-6 lg:col-span-1 text-base"
                                 name="prenatal_bmi"
                                 value={calculatedBmi}
                                 disabled
                               />
                               <Field
-                                label="Nutrational Status"
-                                className="col-span-2 text-base"
+                                label="Nutritional Status"
+                                className="col-span-12 lg:col-span-2 text-base"
                                 name="nutritional_status"
                                 disabled
                                 value={nutritional_status}
@@ -2036,7 +2032,7 @@ const calculatedAgeGroup = (() => {
                                 label="deworming tablet during 2nd trimester?"
                                 name="deworm"
                                 value={form.deworm}
-                                className="col-span-6 lg:col-span-5"
+                                className="col-span-12 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({ ...form, deworm: e.target.value })
                                 }
@@ -2048,7 +2044,7 @@ const calculatedAgeGroup = (() => {
                               <Field
                                 label="Date Given"
                                 type="date"
-                                className="col-span-2 :col-span-3 text-base"
+                                className="col-span-12 lg:col-span-3 text-base"
                                 name="dategiven"
                                 value={form.dategiven}
                                 onChange={handleChange}
@@ -2059,7 +2055,7 @@ const calculatedAgeGroup = (() => {
                                 label="Iron supplementation regimen (select one)"
                                 name="iron_regimen"
                                 value={form.iron_regimen}
-                                className="col-span-12"
+                                className="col-span-12 "
                                 onChange={(e) =>
                                   handleIronRegimenChange(
                                     e.target.value as "ifa" | "mm",
@@ -2232,7 +2228,7 @@ const calculatedAgeGroup = (() => {
                                   <Field
                                     label="If yes, Date completed"
                                     type="date"
-                                    className="col-span-8 lg:col-span-3 text-base"
+                                    className="col-span-12 lg:col-span-3 text-base"
                                     name="datecompleted"
                                     value={form.datecompleted}
                                     disabled={form.ifacomplete !== "yes"}
@@ -2397,7 +2393,7 @@ const calculatedAgeGroup = (() => {
                                   <Field
                                     label="If yes, Date completed"
                                     type="date"
-                                    className="col-span-8 lg:col-span-3 text-base"
+                                    className="col-span-12 lg:col-span-3 text-base"
                                     name="datecompleted1"
                                     value={form.datecompleted1}
                                     disabled={form.Micronutcomplete !== "yes"}
@@ -2482,7 +2478,7 @@ const calculatedAgeGroup = (() => {
                                 label="CC Completed?"
                                 name="Calciumcomplete"
                                 value={form.Calciumcomplete}
-                                className="col-span-5"
+                                className="col-span-6 lg:col-span-5"
                                 onChange={(e) => {
                                   const val = e.target.value;
                                   setForm({
@@ -2500,7 +2496,7 @@ const calculatedAgeGroup = (() => {
                               <Field
                                 label="If yes, Date completed"
                                 type="date"
-                                className="col-span-8 lg:col-span-3 text-base"
+                                className="col-span-12 lg:col-span-3 text-base"
                                 name="datecompleted2"
                                 value={form.datecompleted2}
                                 disabled={form.Calciumcomplete !== "yes"}
@@ -2521,16 +2517,16 @@ const calculatedAgeGroup = (() => {
 
                           <div className="space-y-4">
                             <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
-                              <div className="grid grid-cols-12 items-end gap-2 bg-[#f2f3fa] rounded-md py-2 px-2 text-nowrap uppercase">
+                              <div className="grid grid-cols-12 items-end gap-2 bg-[#f2f3fa] rounded-md py-2 px-1 text-nowrap uppercase">
                                 <div className="col-span-12">
-                                  <h2 className="text-xs font-medium">
+                                  <h2 className="text-base font-medium">
                                     cbc / hgb & hct
                                   </h2>
                                 </div>
                                 <Field
                                   label="Date screened"
                                   type="date"
-                                  className="col-span-3 text-base"
+                                  className="col-span-12 lg:col-span-3 text-base"
                                   name="cbcdate"
                                   value={form.cbcdate}
                                   onChange={handleChange}
@@ -2539,7 +2535,7 @@ const calculatedAgeGroup = (() => {
                                   label="Result"
                                   name="cbcchoice"
                                   value={form.cbcchoice}
-                                  className="col-span-5 "
+                                  className="col-span-12 lg:col-span-5 "
                                   onChange={(e) =>
                                     setForm({
                                       ...form,
@@ -2549,25 +2545,25 @@ const calculatedAgeGroup = (() => {
                                   options={[
                                     {
                                       value: "with anemia",
-                                      label: "with anemia",
+                                      label: "w/ anemia",
                                     },
                                     {
                                       value: "without anemia",
-                                      label: "without anemia",
+                                      label: "w/o anemia",
                                     },
                                   ]}
                                 />
                               </div>
-                              <div className="grid grid-cols-12 items-end gap-2 bg-[#f2f3fa] rounded-md py-2 px-2 text-nowrap uppercase">
+                              <div className="grid grid-cols-12 items-end gap-2 bg-[#f2f3fa] rounded-md py-2 px-1 text-nowrap uppercase">
                                 <div className="col-span-12">
-                                  <h1 className="text-xs font-medium">
+                                  <h1 className="text-base font-medium">
                                     GESTATIONAL DIABETES
                                   </h1>
                                 </div>
                                 <Field
                                   label="Date screened"
                                   type="date"
-                                  className="col-span-3 text-base"
+                                  className="col-span-12 lg:col-span-3 text-base"
                                   name="gestationaldate"
                                   value={form.gestationaldate}
                                   onChange={handleChange}
@@ -2576,7 +2572,7 @@ const calculatedAgeGroup = (() => {
                                   label="Result"
                                   name="gestationalchoice"
                                   value={form.gestationalchoice}
-                                  className="col-span-5"
+                                  className="col-span-12 lg:col-span-5"
                                   onChange={(e) =>
                                     setForm({
                                       ...form,
@@ -2589,16 +2585,16 @@ const calculatedAgeGroup = (() => {
                                   ]}
                                 />
                               </div>
-                              <div className="grid grid-cols-12 items-end gap-2 bg-[#f2f3fa] rounded-md py-2 px-2 text-nowrap uppercase">
+                              <div className="grid grid-cols-12 items-end gap-2 bg-[#f2f3fa] rounded-md py-2 px-1 text-nowrap uppercase">
                                 <div className="col-span-12">
-                                  <h1 className="text-xs font-medium">
+                                  <h1 className="text-base font-medium">
                                     hepatitis b
                                   </h1>
                                 </div>
                                 <Field
                                   label="Date screened"
                                   type="date"
-                                  className="col-span-3 text-base"
+                                  className="col-span-12 lg:col-span-3 text-base"
                                   name="hepatitisdate"
                                   value={form.hepatitisdate}
                                   onChange={handleChange}
@@ -2607,7 +2603,7 @@ const calculatedAgeGroup = (() => {
                                   label="Result"
                                   name="hepatitischoice"
                                   value={form.hepatitischoice}
-                                  className="col-span-5"
+                                  className="col-span-12 lg:col-span-5"
                                   onChange={(e) =>
                                     setForm({
                                       ...form,
@@ -2623,14 +2619,14 @@ const calculatedAgeGroup = (() => {
                                   ]}
                                 />
                               </div>
-                              <div className="grid grid-cols-12 items-end gap-2 bg-[#f2f3fa] rounded-md py-2 px-2 text-nowrap uppercase">
+                              <div className="grid grid-cols-12 items-end gap-2 bg-[#f2f3fa] rounded-md py-2 px-1 text-nowrap uppercase">
                                 <div className="col-span-12">
-                                  <h1 className="text-xs font-medium">hiv</h1>
+                                  <h1 className="text-base font-medium">hiv</h1>
                                 </div>
                                 <Field
                                   label="Date screened"
                                   type="date"
-                                  className="col-span-3 text-base"
+                                  className="col-span-12 lg:col-span-3 text-base"
                                   name="hivdate"
                                   value={form.hivdate}
                                   onChange={handleChange}
@@ -2639,7 +2635,7 @@ const calculatedAgeGroup = (() => {
                                   label="Result"
                                   name="hivchoice"
                                   value={form.hivchoice}
-                                  className="col-span-5"
+                                  className="col-span-12 lg:col-span-5"
                                   onChange={(e) =>
                                     setForm({
                                       ...form,
@@ -2655,9 +2651,9 @@ const calculatedAgeGroup = (() => {
                                   ]}
                                 />
                               </div>
-                              <div className="grid grid-cols-12 items-end gap-2 bg-[#f2f3fa] rounded-md py-2 px-2 text-nowrap uppercase">
+                              <div className="grid grid-cols-12 items-end gap-2 bg-[#f2f3fa] rounded-md py-2 px-1 text-nowrap uppercase">
                                 <div className="col-span-12">
-                                  <h1 className="text-xs font-medium">
+                                  <h1 className="text-base font-medium">
                                     syphilis
                                   </h1>
                                 </div>
@@ -2665,7 +2661,7 @@ const calculatedAgeGroup = (() => {
                                 <Field
                                   label="Date screened"
                                   type="date"
-                                  className="col-span-6 lg:col-span-3 text-base"
+                                  className="col-span-12 lg:col-span-3 text-base"
                                   name="syphilisdate"
                                   value={form.syphilisdate}
                                   onChange={handleChange}
@@ -2675,7 +2671,7 @@ const calculatedAgeGroup = (() => {
                                   label="Result"
                                   name="syphilischoice"
                                   value={form.syphilischoice}
-                                  className="col-span-8"
+                                  className="col-span-12 lg:col-span-8"
                                   onChange={(e) =>
                                     setForm({
                                       ...form,
@@ -2697,7 +2693,7 @@ const calculatedAgeGroup = (() => {
                                 <Field
                                   label="Date of Confirmatory"
                                   type="date"
-                                  className="col-span-1 sm:col-span-3 lg:col-span-3 text-base"
+                                  className="col-span-12 lg:col-span-3 text-base py-2"
                                   name="confirmatory_date"
                                   value={form.confirmatory_date}
                                   onChange={handleChange}
@@ -2707,7 +2703,7 @@ const calculatedAgeGroup = (() => {
                                   label="Result"
                                   name="confirmatorychoice"
                                   value={form.confirmatorychoice}
-                                  className="col-span-3"
+                                  className="col-span-12 lg:col-span-8 lg:py-2"
                                   onChange={(e) =>
                                     setForm({
                                       ...form,
@@ -2725,11 +2721,12 @@ const calculatedAgeGroup = (() => {
                                     },
                                   ]}
                                 />
+                                
                                 <Radio_Field
-                                  label="Given at least 1 dose of benzathine penicillin 2.4 mU at least 30 days prior to delivery?"
+                                  label="Given at least 1 dose of benzathine penicillin 2.4 mU at least 30 days prior to delivery"
                                   name="treatment"
                                   value={form.treatment}
-                                  className="col-span-5"
+                                  className="col-span-12 lg:col-span-12 text-wrap"
                                   onChange={(e) =>
                                     setForm({
                                       ...form,
@@ -2741,6 +2738,14 @@ const calculatedAgeGroup = (() => {
                                     { value: "no", label: "no" },
                                   ]}
                                 />
+                                <Field
+                                  label="REMARKS/ACTION TAKEN"
+                                  className="col-span-12 py-2"
+                                  name="delivery_remarks"
+                                  value={form.delivery_remarks}
+                                  onChange={handleChange}
+                                />
+                                <div className= "col-span-6 "/>
                               </div>
                             </div>
                           </div>
@@ -2753,7 +2758,7 @@ const calculatedAgeGroup = (() => {
                                <div className="col-span-12 flex flex-col gap-2">
                               <div className="flex items-center gap-2 pb-1.5 border-b border-slate-300">
                                 <HeartHandshake className="h-6 w-6 shrink-0 text-pink-600" />
-                                <h1 className="normal-case text-base font-bold tracking-wide text-slate-800">
+                                <h1 className="normal-case text-base  font-bold tracking-wide text-slate-800">
                                   Delivery and Newborn Details
                                 </h1>
                                 <br></br>
@@ -2763,7 +2768,7 @@ const calculatedAgeGroup = (() => {
                                 label="Delivery Outcome"
                                 name="delOutcome"
                                 value={form.delOutcome}
-                                className="col-span-12 lg:col-span-4"
+                                className="col-span-12 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
@@ -2830,32 +2835,32 @@ const calculatedAgeGroup = (() => {
 
                               <Select_Field
                                 label="Sex"
-                                className="col-span-4 sm:col-span-2 lg:col-span-1"
+                                className="col-span-6 sm:col-span-2 lg:col-span-1"
                                 name="gender"
                                 value={form.gender}
                                 onChange={handleChange}
                                 options={[
-                                  { value: "Male", label: "Male" },
+                                  { value: "Male", label: "Male " },
                                   { value: "Female", label: "Female" },
                                 ]}
                               />
 
                               <Field
-                                label="Weight (grams)"
+                                label="Weight"
+                                placeholder="g"
                                 type="number"
-                                className="col-span-4 sm:col-span-5 lg:col-span-2"
+                                className="col-span-6 sm:col-span-5 lg:col-span-2"
                                 name="birthweight"
                                 value={form.birthweight}
                                 onChange={handleChange}
                               />
 
                               <Field
-                                label="Weight Class"
-                                placeholder="A / B / C"
-                                className="col-span-4 sm:col-span-5 lg:col-span-2"
+                                label="Birth Weight"
+                                className="col-span-12 sm:col-span-5 lg:col-span-2"
                                 name="weight_class"
                                 disabled
-                                value={calculatedWeightClass}
+                                value={calculatedBirthWeight}
                                 readOnly
                               />
 
@@ -3058,9 +3063,9 @@ const calculatedAgeGroup = (() => {
                             </div>
 
                             <Field
-                              label="Visit 3 (between 7-14 days)"
+                              label="Visit 3 (b/w 7-14 days)"
                               type="date"
-                              className="col-span-3 text-base"
+                              className="col-span-6 lg:col-span-3 text-base"
                               name="postvisit_date3"
                               value={form.postvisit_date3}
                               onChange={handleChange}
@@ -3096,7 +3101,7 @@ const calculatedAgeGroup = (() => {
                             <Field
                               label="Visit 4 (6 weeks after birth)"
                               type="date"
-                              className="col-span-3 text-base"
+                              className="col-span-6 lg:col-span-3 text-base"
                               name="postvisit_date4"
                               value={form.postvisit_date4}
                               onChange={handleChange}
@@ -3135,7 +3140,7 @@ const calculatedAgeGroup = (() => {
                                 label="COMPLETED 8ANC?"
                                 name="postANC"
                                 value={form.postANC}
-                                className="col-span-5"
+                                className="col-span-6 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({ ...form, postANC: e.target.value })
                                 }
@@ -3145,10 +3150,10 @@ const calculatedAgeGroup = (() => {
                                 ]}
                               />
                               <Radio_Field
-                                label="with high / elevated BP?"
+                                label="with elevated BP?"
                                 name="postelevatedbp"
                                 value={form.postelevatedbp}
-                                className="col-span-5"
+                                className="col-span-6 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
@@ -3161,10 +3166,10 @@ const calculatedAgeGroup = (() => {
                                 ]}
                               />
                               <Radio_Field
-                                label="IDENTIFIED WITH HIGH BP DANGER SIGNS & REFERRED?"
+                                label="HIGH BP & REFERRED?"
                                 name="postHBPsigns"
                                 value={form.postHBPsigns}
-                                className="col-span-5"
+                                className="col-span-6 lg:col-span-5"
                                 onChange={(e) => {
                                   setForm({
                                     ...form,
@@ -3179,7 +3184,7 @@ const calculatedAgeGroup = (() => {
                               <Field
                                 label="Date referred"
                                 type="date"
-                                className="col-span-8 lg:col-span-3 text-base"
+                                className="grid grid-rows-[1fr_auto] grid-cols-1 col-span-6 lg:col-span-3 text-base"
                                 name="postHBPdate"
                                 value={form.postHBPdate}
                                 onChange={handleChange}
@@ -3188,7 +3193,7 @@ const calculatedAgeGroup = (() => {
                                 label="WITH DANGER SIGNS?"
                                 name="postDangersigns"
                                 value={form.postDangersigns}
-                                className="col-span-5"
+                                className="col-span-6 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
@@ -3205,10 +3210,10 @@ const calculatedAgeGroup = (() => {
                                 ]}
                               />
                               <Select_Field
-                                label="IF YES, IDENTIFY ATLEAST 1"
+                                label="Specify Danger Signs"
                                 name="postDangersigns1"
                                 value={form.postDangersigns1}
-                                className={`col-span-3 transition-opacity text-base ${
+                                className={`col-span-6 lg:col-span-3 transition-opacity text-base ${
                                   form.postDangersigns !== "yes"
                                     ? "opacity-50 pointer-events-none select-none"
                                     : ""
@@ -3236,10 +3241,10 @@ const calculatedAgeGroup = (() => {
                                 ]}
                               />
                               <Radio_Field
-                                label="A. RESIDENT / B. TRANS-IN / C. TRANS-OUT BEFORE RECEIVING 8ANC"
+                                label="Residency Status"
                                 name="postResidency"
                                 value={form.postResidency}
-                                className="col-span-5"
+                                className="col-span-12 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
@@ -3248,23 +3253,23 @@ const calculatedAgeGroup = (() => {
                                 }
                                 options={[
                                   {
-                                    value: "A. Resident",
-                                    label: "A. Resident",
+                                    value: "Resident",
+                                    label: "Resident",
                                   },
                                   {
-                                    value: "B. Trans-In",
-                                    label: "B. Trans-In",
+                                    value: "Trans-In",
+                                    label: "Trans-In",
                                   },
                                   {
-                                    value: "C. Trans-Out",
-                                    label: "C. Trans-Out",
+                                    value: "Trans-Out",
+                                    label: "Trans-Out",
                                   },
                                 ]}
                               />
                               <Field
                                 label="Date"
                                 type="date"
-                                className="col-span-8 lg:col-span-3 text-base"
+                                className="col-span-12 lg:col-span-3 text-base"
                                 name="postResidencydate"
                                 value={form.postResidencydate}
                                 onChange={handleChange}
@@ -3285,7 +3290,7 @@ const calculatedAgeGroup = (() => {
                               <Field
                                 label="tabs"
                                 placeholder="No."
-                                className="col-span-1 text-base "
+                                className="col-span-3 lg:col-span-1 text-base "
                                 name="post_ifa_tabs1"
                                 value={form.post_ifa_tabs1}
                                 onChange={handleChange}
@@ -3296,7 +3301,7 @@ const calculatedAgeGroup = (() => {
                               <Field
                                 label="Visit 1"
                                 type="date"
-                                className="col-span-3 text-base"
+                                className="col-span-8 lg:col-span-3 text-base"
                                 name="postifa1"
                                 value={form.postifa1}
                                 onChange={handleChange}
@@ -3304,7 +3309,7 @@ const calculatedAgeGroup = (() => {
                               <Field
                                 label="tabs"
                                 placeholder="No."
-                                className="col-span-1 text-base"
+                                className="col-span-3 lg:col-span-1 text-base"
                                 name="post_ifa_tabs2"
                                 value={form.post_ifa_tabs2}
                                 onChange={handleChange}
@@ -3315,7 +3320,7 @@ const calculatedAgeGroup = (() => {
                               <Field
                                 label="Visit 2"
                                 type="date"
-                                className="col-span-3 text-base"
+                                className="col-span-8 lg:col-span-3 text-base"
                                 name="postifa2"
                                 value={form.postifa2}
                                 onChange={handleChange}
@@ -3323,7 +3328,7 @@ const calculatedAgeGroup = (() => {
                               <Field
                                 label="tabs"
                                 placeholder="No."
-                                className="col-span-1 text-base"
+                                className="col-span-3 lg:col-span-1 text-base"
                                 name="post_ifa_tabs3"
                                 value={form.post_ifa_tabs3}
                                 onChange={handleChange}
@@ -3334,7 +3339,7 @@ const calculatedAgeGroup = (() => {
                               <Field
                                 label="Visit 3"
                                 type="date"
-                                className="col-span-3 text-base"
+                                className="col-span-8 lg:col-span-3 text-base"
                                 name="postifa3"
                                 value={form.postifa3}
                                 onChange={handleChange}
@@ -3363,7 +3368,7 @@ const calculatedAgeGroup = (() => {
                               <Field
                                 label="If yes, Date completed"
                                 type="date"
-                                className="col-span-8 lg:col-span-3 text-base"
+                                className="col-span-12 lg:col-span-3 text-base"
                                 name="postdatecompleted"
                                 value={form.postdatecompleted}
                                 disabled={form.postifacomplete !== "yes"}
@@ -3393,7 +3398,7 @@ const calculatedAgeGroup = (() => {
                               <Field
                                 label="If yes, Date completed"
                                 type="date"
-                                className="col-span-8 lg:col-span-3 text-base"
+                                className="col-span-12 lg:col-span-3 text-base"
                                 name="vitAdatecompleted"
                                 value={form.vitAdatecompleted}
                                 disabled={form.vitAcomplete !== "yes"}
@@ -3420,7 +3425,7 @@ const calculatedAgeGroup = (() => {
 
         <footer className="flex items-center justify-between border-t border-[#e2ded2] px-6 py-4">
           <button
-            className="rounded-lg border border-[#a24b27]/40 px-4 py-2 text-sm font-medium text-[#a24b27] hover:bg-slate-300"
+            className="rounded-lg border px-4 py-2 text-sm font-medium bg-pink-500 text-white hover:bg-pink-700"
             onClick={() => {
               setForm({ ...EMPTY_FIELDS });
               setValidationErrors([]);
@@ -3432,17 +3437,9 @@ const calculatedAgeGroup = (() => {
           <div className="flex gap-3">
             <button
               type="button"
-              disabled
-              title="Draft persistence is not connected in this component"
-              className="cursor-not-allowed rounded-lg border border-slate-300 bg-slate-100 px-4 py-2 text-sm font-medium text-slate-400"
-            >
-              Save draft (not connected)
-            </button>
-            <button
-              type="button"
               onClick={handleSaveEntry}
               disabled={isSaving}
-              className="rounded-lg bg-pink-600 px-4 py-2 text-sm font-medium text-white hover:bg-pink-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-lg bg-pink-500 px-4 py-2 text-sm font-medium text-white hover:bg-pink-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSaving ? "Saving..." : "Save entry"}
             </button>

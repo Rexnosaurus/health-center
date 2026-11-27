@@ -9,11 +9,10 @@ export default function AllPatients() {
   const s = useRecordSearch("patients", 10);
 
   return (
-    <div className="bg-gradient-to-t from-green-300 to-white inset-x-0 bottom-0 top-[48px] overflow-hidden w-full p-6">
+    <div className="bg-gradient-to-t from-blue-200 to-white inset-x-0 bottom-0 top-[48px] overflow-hidden w-full h-full p-6">
       <BannerCard
         img={{ src: "/static/all-patient.png", alt: "All Patient banner" }}
         icon={<Users className="h-24 w-24 stroke-1" />}
-        overlayColorClassName="bg-gradient-to-r from-green-600 via-green-300 via-55% to-green-500/35"
         header="All Patient"
         headerClassName="text-lg"
         main="Patient Directory"
@@ -23,8 +22,8 @@ export default function AllPatients() {
       />
 
       <div className="rounded-lg border-color-gray-500 mt-4">
-        <main className="bg-green-400 rounded-lg">
-          <div className="bg-green-400">
+        <main className="bg-blue-400 rounded-lg">
+          <div className="bg-blue-400">
             <SearchBar
               search={s.search}
               onSearch={s.setSearch}

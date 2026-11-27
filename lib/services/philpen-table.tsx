@@ -1,4 +1,4 @@
-import { Edit } from "lucide-react";
+import { Edit, EllipsisVertical } from "lucide-react";
 import type { PhilpenRow } from "./record-search";
 
 const dateFormat = new Intl.DateTimeFormat("en-PH", {
@@ -52,7 +52,7 @@ export default function PhilpenTable({
               <td className="whitespace-nowrap px-2 py-2">{r.bmi ?? "—"}</td>
               <td>
                 <button>
-                  <Edit />
+                  <EllipsisVertical className="stroke-1 text-gray-100" />
                 </button>
               </td>
             </tr>

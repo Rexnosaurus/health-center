@@ -285,7 +285,7 @@ export default function AddPatientPhilPEN() {
     const isComplete = missing.length === 0;
 
     return (
-        <div className="fixed inset-x-0 bottom-0 top-[48px] grid w-full grid-cols-1 grid-rows-[auto_1fr] gap-6 overflow-hidden bg-gradient-to-t from-blue-300 to-white p-6 md:grid-cols-[260px_1fr]">
+        <div className="fixed inset-x-0 bottom-0 top-[48px] grid w-full grid-cols-1 grid-rows-[auto_1fr] gap-6 overflow-hidden bg-gradient-to-t from-blue-200 to-white p-6 md:grid-cols-[260px_1fr]">
                 <div className="col-span-full">
                   <BannerCard
                     img={{ src: "/static/philpen.png", alt: "Philpen Banner" }}
@@ -759,20 +759,14 @@ export default function AddPatientPhilPEN() {
 
                 <footer className="flex items-center justify-between border-t border-[#e2ded2] px-6 py-4">
                     <button
-                        className="w-full rounded-lg border border-[#a24b27]/40 px-4 py-2 text-sm font-medium text-[#a24b27] hover:bg-slate-300 sm:w-auto"
+                        className="w-full rounded-lg border px-4 py-2 text-sm font-medium text-white bg-blue-500 hover:bg-blue-700 sm:w-auto"
                         onClick={() => { setForm(EMPTY_FIELDS) }}
                     >
                         Clear form
                     </button>
                     <div className="flex gap-3">
                         <button
-                            className="rounded-lg border border-slate-400 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-200"
-                            onClick={() => { patientList(50); console.log(missing) }}
-                        >
-                            Save draft
-                        </button>
-                        <button
-                            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-700"
+                            className="rounded-lg bg-blue-500 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-700"
                             onClick={async () => {7
                                 if (!isComplete) return;
                                 const ok = await submitFieldData();

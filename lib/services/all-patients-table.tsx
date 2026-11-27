@@ -1,5 +1,5 @@
 import type { PatientRow } from "./record-search";
-import { Edit } from "lucide-react";
+import { EllipsisVertical } from "lucide-react";
 const dateFormat = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
   timeZone: "Asia/Manila",
@@ -53,7 +53,7 @@ export default function PatientTable({
               </td>
               <td>
                 <button>
-                    <Edit/>
+                    <EllipsisVertical className="stroke-1 text-gray-100" />
                 </button>
               </td>
             </tr>

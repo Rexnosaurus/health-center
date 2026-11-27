@@ -1,5 +1,5 @@
 import type { MaternalRow } from "@/lib/services/record-search";
-import { Edit } from "lucide-react";
+import { Edit, EllipsisVertical } from "lucide-react";
 
 const dateFormat = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
@@ -88,7 +88,7 @@ export default function MaternalTable({
               </td>
               <td>
                 <button>
-                  <Edit />
+                  <EllipsisVertical className="stroke-1 text-gray-100" />
                 </button>
               </td>
             </tr>

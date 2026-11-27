@@ -1,24 +1,26 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { requireAdmin } from "@/lib/utils/ProfileCache";
 import { Users, Logs, ShieldCheck, Settings, Megaphone } from "lucide-react";
 import ToolsCard from "@/components/layout/tools-card";
-import BannerCard from "@/components/layout/banner-card"; // Adjust path to match your project
+import BannerCard from "@/components/layout/banner-card";
 
 const ADMIN_TOOLS = [
   {
     id: "accountmanagement",
+    className: "w-full bg-blue-100 border-blue-300 border",
     header: "Account Management",
     main: "Create accounts or edit user permissions",
     buttonText: "Manage Accounts",
     buttonHref: "/accountmanagement",
     buttonClassName: "bg-blue-300 text-blue-800",
-    className: "w-full bg-blue-100 border-blue-300 border",
     icon: <Users className="stroke-1 stroke-blue-600" />,
     colorTabClassName: "",
   },
   {
     id: "auditlogs",
-    className: "w-full bg-green-100 border-green-300 border",
+    href: "/system-tools/logs",
+    className: "m-h-10 h-full w-full bg-green-100 border-green-300 border",
     header: "Audit Logs",
     main: "View or export system change logs",
     buttonText: "View Logs",
@@ -44,7 +46,7 @@ async function AdminContent() {
   await requireAdmin();
 
   return (
-    <div className="flex flex-col gap-4 p-6 px-6">
+    <div className="flex flex-col gap-4 p-6 px-6 w-full h-full">
       <BannerCard
         img={{ src: "/static/maderan-card.png", alt: "Admin banner" }}
         icon={<Settings className="h-24 w-24 stroke-1" />}
@@ -64,11 +66,11 @@ async function AdminContent() {
             className={tool.className}
             main={tool.main}
             buttonText={tool.buttonText}
-            buttonHref={tool.buttonHref}
             buttonClassName={tool.buttonClassName}
             icon={tool.icon}
             iconClassName="h-24 w-24 opacity-30"
-            colorTabClassName={tool.colorTabClassName}
+            colorTabClassName={tool.colorTabClassName} 
+            buttonHref={tool.buttonHref}
           />
         ))}
       </div>

@@ -12,7 +12,19 @@ import { useState } from "react";
     - Yuuna
 */
 
-export default function ViewSettings() {
+export interface Options {
+    [key: string]: {
+        label: string,
+        value: unknown,
+    }
+}
+
+export default function ViewOptions(
+    {
+        options
+    } : {
+        options: Options
+    }) {
     const [viewState, setViewState] = useState(false);
 
     return (
@@ -27,8 +39,9 @@ export default function ViewSettings() {
                 setViewState(!viewState);
             }}>
                 {/* Options container */}
-                <div className="flex flex-col w-[60%] h-[80%] px-8 py-5 rounded-3xl bg-white border-2 border-black/50">
-                    <section className="flex flex-col w-full h-fit">
+                <div className="flex flex-col w-[60%] h-[80%] px-8 py-5 rounded-3xl bg-white border-2 border-black/50"
+                onClick={(e) => e.stopPropagation()}>
+                    <section className="flex flex-col w-full h-fit" onClick={(e) => e.stopPropagation()}>
                         <header>
                             <h1 className="text-2xl font-medium text-slate-800 tracking-tight leading-relaxed select-none">
                                 View Settings
@@ -38,7 +51,10 @@ export default function ViewSettings() {
                         <LineSeparator />
 
                         <div className="flex flex-col w-full h-fit">
-                            
+                            <button onClick={() => {(options["test"].value as number) += 1;
+                                console.log(options["test"].value)}}>
+                                test button
+                            </button>
                         </div>
                     </section>
                 </div>

@@ -210,7 +210,22 @@ export default function EditPatientPhilPEN(
         const orNull = (v: string) => (v === "" ? null : v);
 
         const assId = (await params).philpenId;
-        let patientid;
+        const patientid = form.patient_no;
+
+        const { error: patientErr } = await (db as SupabaseDB).rpc(
+            "update_patient",
+            {
+                p_patient_id: patientid,
+                p_first_name: form.first_name,
+                p_last_name: form.last_name,
+                p_middle_name: form.middle_name,
+                p_suffix: form.suffix,
+                p_birth_date: form.birth_date,
+                p_sex: form.sex,
+                p_contact_number: form.contact_number,
+                p_address: form.address
+            }
+        )
 
         const { error: riskErr } = await (db as SupabaseDB).update(
             "risk_assessments",
