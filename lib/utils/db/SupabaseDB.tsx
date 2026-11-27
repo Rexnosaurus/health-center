@@ -9,208 +9,256 @@ import DatabaseInterface, { Filters, Data } from "./DatabaseInterface";
 // Usage Guide:
 // Instatiate the class and provide either a client-side or server-side
 // Supabase Client (SupabaseClient).
-// Done. 
+// Done.
 //
 // Informal Modules and Sub-modules Documentation:
 // - INTERFACE SupabaseData: An implementation of Data from DatabaseInterface.
 // - INTERFACE QueryOptions: Optional options for queries.
 
 interface SupabaseData extends Data {
-    status: number;
-    statusText: string;
-    data?: unknown[] | null;
-    error?: unknown | null;
-    count?: number | null;
+  status: number;
+  statusText: string;
+  data?: unknown[] | null;
+  error?: unknown | null;
+  count?: number | null;
 }
 
 // Type for optional options in queries
 interface QueryOptions {
-    count?: 'exact' | 'planned' | 'estimated';  // Usable for all queries
-    defaultToNull?: boolean;                    // Only used for insert()
-    head?: boolean;                             // Only used for select()
-    get?: boolean;                              // Used for RPC
-    orderBy?: { column: string; ascending?: boolean }
-    limit?: number;
+  count?: "exact" | "planned" | "estimated"; // Usable for all queries
+  defaultToNull?: boolean; // Only used for insert()
+  head?: boolean; // Only used for select()
+  get?: boolean; // Used for RPC
+  orderBy?: { column: string; ascending?: boolean };
+  limit?: number;
 }
 
 export default class SupabaseDB implements DatabaseInterface {
-    private client: SupabaseClient;
+  private client: SupabaseClient;
 
-    constructor(client: SupabaseClient) {
-        this.client = client;
+  constructor(client: SupabaseClient) {
+    this.client = client;
+  }
+
+  // CREATE
+  async insert(
+    into: string,
+    values: { [key: string]: unknown } | { [key: string]: unknown }[],
+    returnRows?: boolean,
+    options?: QueryOptions,
+  ) {
+    // TypeScript why do I have to condition these
+    // this high up. I hate this TS(2589).
+    // - Yuuna
+    if (returnRows) {
+      const query = this.client.from(into).insert(values, options).select();
+
+      const { status, statusText, data, error, count } = await query;
+      const returnable: SupabaseData = {
+        status: status,
+        statusText: statusText,
+        data: data,
+        error: error,
+        count: count,
+      };
+
+      return returnable;
+    } else {
+      const query = this.client.from(into).insert(values, options);
+
+      const { status, statusText, data, error, count } = await query;
+      const returnable: SupabaseData = {
+        status: status,
+        statusText: statusText,
+        data: data,
+        error: error,
+        count: count,
+      };
+
+      return returnable;
+    }
+  }
+
+  // READ
+  async select(
+    from: string,
+    select: string,
+    filters?: Filters[],
+    options?: QueryOptions,
+  ) {
+    let query = this.client.from(from).select(select, options);
+
+    if (filters && filters.length > 0) {
+      for (const filter of filters) {
+        switch (filter.operator) {
+          case "eq":
+            query = query.eq(filter.target, filter.value);
+            break;
+          case "neq":
+            query = query.neq(filter.target, filter.value);
+            break;
+          case "gt":
+            query = query.gt(filter.target, filter.value);
+            break;
+          case "gte":
+            query = query.gte(filter.target, filter.value);
+            break;
+          case "lt":
+            query = query.lt(filter.target, filter.value);
+            break;
+          case "lte":
+            query = query.lte(filter.target, filter.value);
+            break;
+        }
+      }
     }
 
-    // CREATE
-    async insert(
-        into: string,
-        values: { [key: string]: unknown } | { [key: string]: unknown }[],
-        returnRows?: boolean,
-        options?: QueryOptions,
-    ) {
-        // TypeScript why do I have to condition these
-        // this high up. I hate this TS(2589).
-        // - Yuuna
-        if (returnRows) {
-            const query = this.client
-                .from(into)
-                .insert(values, options)
-                .select();
-
-            const { status, statusText, data, error, count } = await query;
-            const returnable: SupabaseData = {
-                status: status,
-                statusText: statusText,
-                data: data,
-                error: error,
-                count: count
-            };
-
-            return returnable;
-        }
-        else {
-            const query = this.client
-                .from(into)
-                .insert(values, options);
-
-            const { status, statusText, data, error, count } = await query;
-            const returnable: SupabaseData = {
-                status: status,
-                statusText: statusText,
-                data: data,
-                error: error,
-                count: count
-            };
-
-            return returnable;
-        }
+    if (options?.orderBy) {
+      query = query.order(options.orderBy.column, {
+        ascending: options.orderBy.ascending ?? true,
+      });
+    }
+    if (options?.limit) {
+      query = query.limit(options.limit);
     }
 
-    // READ
-    async select(
-        from: string,
-        select: string,
-        filters?: Filters[],
-        options?: QueryOptions,
-    ) {
-        let query = this.client
-            .from(from)
-            .select(select, options)
+    const { status, statusText, data, error, count } = await query;
+    const returnable: SupabaseData = {
+      status: status,
+      statusText: statusText,
+      data: options?.count ? (options?.head ? undefined : data) : data,
+      error: error,
+      count: count,
+    };
 
-        if (filters && filters.length > 0) {
-            for (const filter of filters) {
-                switch (filter.operator) {
-                    case 'eq': query = query.eq(filter.target, filter.value); break;
-                    case 'neq': query = query.neq(filter.target, filter.value); break;
-                    case 'gt': query = query.gt(filter.target, filter.value); break;
-                    case 'gte': query = query.gte(filter.target, filter.value); break;
-                    case 'lt': query = query.lt(filter.target, filter.value); break;
-                    case 'lte': query = query.lte(filter.target, filter.value); break;
-                }
-            }
+    return returnable;
+  }
+
+  // UPDATE
+  async update(
+    from: string,
+    value: { [key: string]: unknown },
+    returnRows?: boolean,
+    filters?: Filters[],
+    options?: QueryOptions,
+  ) {
+    let query = this.client.from(from).update(value);
+
+    if (filters && filters.length > 0) {
+      for (const filter of filters) {
+        switch (filter.operator) {
+          case "eq":
+            query = query.eq(filter.target, filter.value);
+            break;
+          case "neq":
+            query = query.neq(filter.target, filter.value);
+            break;
+          case "gt":
+            query = query.gt(filter.target, filter.value);
+            break;
+          case "gte":
+            query = query.gte(filter.target, filter.value);
+            break;
+          case "lt":
+            query = query.lt(filter.target, filter.value);
+            break;
+          case "lte":
+            query = query.lte(filter.target, filter.value);
+            break;
         }
-
-        const { status, statusText, data, error, count } = await query;
-        const returnable: SupabaseData = {
-            status: status,
-            statusText: statusText,
-            data: options?.count ? (options?.head ? undefined : data) : data,
-            error: error,
-            count: count
-        };
-
-        return returnable;
+      }
     }
 
-    // UPDATE
-    async update(
-        from: string,
-        value: { [key: string]: unknown },
-        returnRows?: boolean,
-        filters?: Filters[],
-        options?: QueryOptions
-    ) {
-        let query = this.client
-            .from(from)
-            .update(value)
+    if (returnRows) {
+      const selected = query.select();
+      const { status, statusText, data, error, count } = await selected;
+      const returnable: SupabaseData = {
+        status: status,
+        statusText: statusText,
+        data: options?.count ? (options?.head ? undefined : data) : data,
+        error: error,
+        count: count,
+      };
 
-        if (filters && filters.length > 0) {
-            for (const filter of filters) {
-                switch (filter.operator) {
-                    case 'eq': query = query.eq(filter.target, filter.value); break;
-                    case 'neq': query = query.neq(filter.target, filter.value); break;
-                    case 'gt': query = query.gt(filter.target, filter.value); break;
-                    case 'gte': query = query.gte(filter.target, filter.value); break;
-                    case 'lt': query = query.lt(filter.target, filter.value); break;
-                    case 'lte': query = query.lte(filter.target, filter.value); break;
-                }
-            }
-        }
+      return returnable;
+    } else {
+      const { status, statusText, data, error, count } = await query;
+      const returnable: SupabaseData = {
+        status: status,
+        statusText: statusText,
+        data: options?.count ? (options?.head ? undefined : data) : data,
+        error: error,
+        count: count,
+      };
 
-        if (returnRows) {
-            const selected = query.select();
-            const { status, statusText, data, error, count } = await selected;
-            const returnable: SupabaseData = {
-                status: status,
-                statusText: statusText,
-                data: options?.count ? (options?.head ? undefined : data) : data,
-                error: error,
-                count: count
-            };
+      return returnable;
+    }
+  }
 
-            return returnable;
-        }
-        else {
-            const { status, statusText, data, error, count } = await query;
-            const returnable: SupabaseData = {
-                status: status,
-                statusText: statusText,
-                data: options?.count ? (options?.head ? undefined : data) : data,
-                error: error,
-                count: count
-            };
-
-            return returnable;
-        }
+  async delete(
+  from: string,
+  column: string,
+  values: unknown | unknown[],
+  mode: "archive" | "delete",
+  options?: QueryOptions,
+) {
+  switch (mode) {
+    case "archive": {
+      const notImplemented: SupabaseData = {
+        status: 501,
+        statusText: "Not Implemented",
+        data: null,
+        error: { message: "archive mode is not implemented" },
+        count: null,
+      };
+      return notImplemented;
     }
 
-    async delete(
-        from: string,
-        column: string,
-        values: unknown | unknown[],
-        mode: 'archive' | 'delete',
-        options?: QueryOptions
-    ) {
-        // To be implemented
-        switch (mode) {
-            case "archive":
-                // Move entry to an archive table.
-                break;
+    case "delete": {
+      const list = Array.isArray(values) ? values : [values];
 
-            case "delete":
-                // True entry deletion.
-                break;
-        }
+      const { status, statusText, error, count } = await this.client
+        .from(from)
+        .delete({ count: options?.count })
+        .in(column, list);
+
+      const returnable: SupabaseData = {
+        status: status,
+        statusText: statusText,
+        data: null,
+        error: error,
+        count: count,
+      };
+      return returnable;
     }
+  }
+}
+  // RPC
+  async rpc(
+    fn: string,
+    args?: { [key: string]: unknown },
+    options?: QueryOptions,
+  ) {
+    const { status, statusText, data, error, count } = await this.client.rpc(
+      fn,
+      args,
+      { get: options?.get, count: options?.count },
+    );
 
-    // RPC
-    async rpc(
-        fn: string,
-        args?: { [key: string]: unknown },
-        options?: QueryOptions
-    ) {
-        const { status, statusText, data, error, count } = await this.client.rpc(fn, args);
+    const returnable: SupabaseData = {
+      status: status,
+      statusText: statusText,
+      // table-returning functions give array; scalar functions give a single value
+      data:
+        data === null || data === undefined
+          ? null
+          : Array.isArray(data)
+            ? data
+            : [data],
+      error: error,
+      count: count,
+    };
 
-        const returnable: SupabaseData = {
-            status: status,
-            statusText: statusText,
-            // table-returning functions give array; scalar functions give a single value
-            data: data === null || data === undefined
-                ? null
-                : Array.isArray(data) ? data : [data],
-            error: error,
-            count: count,
-        };
-
-        return returnable;
-    }
+    return returnable;
+  }
 }

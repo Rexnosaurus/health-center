@@ -1,4 +1,4 @@
-export type UserRole = "admin" | "midwife"; // use your enum's real values
+export type UserRole = "admin" | "midwife";
 
 export interface Profile {
     id: string;

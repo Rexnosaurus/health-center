@@ -40,7 +40,7 @@ export default interface DatabaseInterface {
     // Update
     update(
         from: string,
-        value: {column: string, newValue: unknown},
+        value: { [key: string]: unknown },
         returnRows?: boolean,
         filters?: Filters[],
         ...rest: unknown[]
@@ -53,7 +53,7 @@ export default interface DatabaseInterface {
         values: unknown | unknown[],
         mode: 'archive' | 'delete',
         ...rest: unknown[]
-    ): Promise<Data> | Promise<void>;
+    ): Promise<Data>;
 
     // Call a server-side func
     rpc(

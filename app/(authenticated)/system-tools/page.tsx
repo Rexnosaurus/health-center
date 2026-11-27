@@ -1,17 +1,18 @@
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/utils/ProfileCache";
-import { Users, Logs, ShieldCheck, Settings } from "lucide-react";
+import { Users, Logs, ShieldCheck, Settings, Megaphone } from "lucide-react";
 import ToolsCard from "@/components/layout/tools-card";
 import BannerCard from "@/components/layout/banner-card"; // Adjust path to match your project
 
 const ADMIN_TOOLS = [
   {
     id: "accountmanagement",
-    className: "w-full bg-blue-100 border-blue-300 border",
     header: "Account Management",
     main: "Create accounts or edit user permissions",
     buttonText: "Manage Accounts",
+    buttonHref: "/accountmanagement",
     buttonClassName: "bg-blue-300 text-blue-800",
+    className: "w-full bg-blue-100 border-blue-300 border",
     icon: <Users className="stroke-1 stroke-blue-600" />,
     colorTabClassName: "",
   },
@@ -21,8 +22,20 @@ const ADMIN_TOOLS = [
     header: "Audit Logs",
     main: "View or export system change logs",
     buttonText: "View Logs",
+    buttonHref: "/accountmanagement",
     buttonClassName: "bg-green-300 text-green-800",
     icon: <Logs className="stroke-1 stroke-green-800" />,
+    colorTabClassName: "",
+  },
+  {
+    id: "announement",
+    className: "w-full bg-red-100 border-red-300 border",
+    header: "Announcement",
+    main: "Create and post announcement",
+    buttonText: "Create Announcement",
+    buttonHref: "/system-tools/announcement",
+    buttonClassName: "bg-red-300 text-red-800",
+    icon: <Megaphone className="stroke-1 stroke-red-800" />,
     colorTabClassName: "",
   },
 ];
@@ -51,6 +64,7 @@ async function AdminContent() {
             className={tool.className}
             main={tool.main}
             buttonText={tool.buttonText}
+            buttonHref={tool.buttonHref}
             buttonClassName={tool.buttonClassName}
             icon={tool.icon}
             iconClassName="h-24 w-24 opacity-30"
