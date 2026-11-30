@@ -1,5 +1,8 @@
 import { Edit, EllipsisVertical } from "lucide-react";
 import type { PhilpenRow } from "./record-search";
+import { RowActions } from "@/components/table/row-actions";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 const dateFormat = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
@@ -37,23 +40,37 @@ export default function PhilpenTable({
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={r.id} className="border-t align-top">
-              <td className="px-2 py-2">{startNo + i}</td>
-              <td className="whitespace-nowrap px-2 py-2">
+            <tr key={r.id} className="border-t align-top"
+            >
+              <td className="px-2 py-2"
+              onClick={(e) => e.stopPropagation()}>{startNo + i}</td>
+              <td className="whitespace-nowrap px-2 py-2 w-fit"
+              onClick={(e) => e.stopPropagation()}>
                 {formatDate(r.assessmentDate)}
               </td>
-              <td className="px-2 py-2">
+              <td className="px-2 py-2"
+              onClick={(e) => e.stopPropagation()} >
                 <div className="font-medium">{r.name}</div>
                 <div className="text-xs text-gray-500">{r.address}</div>
               </td>
-              <td className="px-2 py-2 max-w-[280px] truncate">
+              <td className="px-2 py-2 w-fit max-w-[280px] truncate"
+              onClick={(e) => e.stopPropagation()}>
                 {r.riskFactors || "—"}
               </td>
-              <td className="whitespace-nowrap px-2 py-2">{r.bmi ?? "—"}</td>
-              <td>
-                <button>
-                  <EllipsisVertical className="stroke-1 text-gray-100" />
-                </button>
+              <td className="whitespace-nowrap px-2 py-2"
+              onClick={(e) => e.stopPropagation()}>{r.bmi ?? "—"}</td>
+              <td className={`invisble lg:visible`}>
+                <RowActions
+                  viewCallback={() => {
+                    window.location.href = `/philpen/view/${r.id}`;
+                  }}
+                  editCallback={() => {
+                    window.location.href = `/philpen/edit/${r.id}`;
+                  }}
+                  deleteCallback={() => {
+                    
+                  }}
+                />
               </td>
             </tr>
           ))}

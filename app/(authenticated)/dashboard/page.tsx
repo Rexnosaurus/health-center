@@ -27,7 +27,7 @@ export default function Dashboard() {
     return (
         <div className="w-full bg-gradient-to-t from-blue-200 to-white min-h-[calc(100vh-34px)] flex flex-col p-6 gap-4 overflow-hidden">
 
-            <header className="relative w-full h-28 rounded-[16px] p-4 shrink-0 overflow-hidden flex items-center bg-gradient-to-r from-indigo-500 via-blue-500 to-pink-500">
+            <header className="relative w-full h-24 md:h-28 rounded-[16px] px-3 py-1 md:p-4 shrink-0 overflow-hidden flex items-center bg-gradient-to-r from-indigo-500 via-blue-500 to-pink-500">
                 <img
                     src="/static/maderan-card.png"
                     alt=""
@@ -62,7 +62,7 @@ export default function Dashboard() {
                                 }
                             footer="View All →"
                             footerClassName="text-blue-800"
-                            href=""
+                            href="/philpen"
                             icon={<HeartPulse className="stroke-1 stroke-blue-400" />}
                             iconClassName="h-24 w-24 opacity-30"
                             colorTabClassName="bg-blue-400 border-blue-300"
@@ -77,7 +77,7 @@ export default function Dashboard() {
                             }
                             footer="View All →"
                             footerClassName="text-pink-800 "
-                            href=""
+                            href="/maternal-care"
                             icon={<Baby className="stroke-1 stroke-pink-400" />}
                             iconClassName="h-24 w-24 opacity-30 "
                             colorTabClassName="bg-pink-400 border-pink-300"
@@ -91,7 +91,7 @@ export default function Dashboard() {
                                 </Suspense>}
                             footer="View All →"
                             footerClassName="text-green-800"
-                            href=""
+                            href="/all-patient"
                             icon={<Users className="stroke-1 stroke-green-500" />}
                             colorTabClassName="bg-green-400 border-green-300"
                         />
@@ -107,7 +107,7 @@ export default function Dashboard() {
                         />
                     </div>
                     <div className="grid min-h-0 gap-4 rounded-[16px] p-4 bg-white border-2 border-gray-300">
-                        <div className="flex gap-2 text-nowrap overflow-hidden">
+                        <div className="flex gap-2 w-full col-span-4">
                             <ListClock /> <span className="font-bold">Recent Activities</span>
                         </div>
                         <div className="col-span-4">
