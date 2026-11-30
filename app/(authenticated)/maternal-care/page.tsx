@@ -2,7 +2,7 @@
 import Link from "next/link";
 import BannerCard from "@/components/layout/banner-card";
 import { Baby } from "lucide-react";
-import SearchBar from "@/components/layout/search-bar";
+import SearchBar from "@/components/shared/search-bar";
 import MaternalCareTable from "@/lib/services/maternal-care-table"
 import { useRecordSearch } from "@/lib/services/use-record-search";
 

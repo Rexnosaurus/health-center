@@ -2,7 +2,7 @@
 import Link from "next/link";
 import BannerCard from "@/components/layout/banner-card";
 import { HeartPulse } from "lucide-react";
-import SearchBar from "@/components/layout/search-bar";
+import SearchBar from "@/components/shared/search-bar";
 import PhilpenTable from "@/lib/services/philpen-table";
 import { useRecordSearch } from "@/lib/services/use-record-search";
 

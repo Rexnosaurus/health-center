@@ -1,6 +1,6 @@
 import { getProfile } from "@/lib/utils/ProfileCache";
 import { createClient } from "@/lib/supabase/server";
-import NavbarLogout from "./NavbarLogout";
+import NavbarLogout from "../layout/NavbarLogout";
 
 export default async function UserCard() {
     const profile = await getProfile();
