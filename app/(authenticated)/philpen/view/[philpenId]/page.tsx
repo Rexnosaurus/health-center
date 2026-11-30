@@ -1,4 +1,4 @@
-import DataFieldView from "@/components/layout/DataFIeldView";
+import DataFieldView from "@/components/shared/DataFIeldView";
 import { createClient } from "@/lib/supabase/server";
 import DatabaseInterface from "@/lib/utils/db/DatabaseInterface";
 import SupabaseDB from "@/lib/utils/db/SupabaseDB";

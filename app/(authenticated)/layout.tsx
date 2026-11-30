@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Navbar from "@/components/layout/navbar";
-import UserCard from "@/components/layout/user-card-new";
+import UserCard from "@/components/shared/user-card-new";
 import { getProfile } from "@/lib/utils/ProfileCache";
 import SessionRefresh from "@/lib/utils/auth/SessionRefresh";
 

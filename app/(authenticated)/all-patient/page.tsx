@@ -1,7 +1,7 @@
 "use client";
 import BannerCard from "@/components/layout/banner-card";
 import { Users } from "lucide-react";
-import SearchBar from "@/components/layout/search-bar";
+import SearchBar from "@/components/shared/search-bar";
 import PatientTable from "@/lib/services/all-patients-table";
 import { useRecordSearch } from "@/lib/services/use-record-search";
 

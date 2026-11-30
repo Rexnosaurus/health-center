@@ -1,12 +1,17 @@
-"use client";
 import BannerCard from "@/components/layout/banner-card";
+import { requireAdmin } from "@/lib/utils/ProfileCache";
 import { FileBarChart } from "lucide-react";
+import { Suspense } from "react";
 
-export default function Dashboard() {
+async function AdminContent() {
+  await requireAdmin();
   return (
     <div className="bg-gradient-to-t from-blue-200 to-white inset-x-0 bottom-0 top-[48px] overflow-hidden w-full h-full p-6">
       <BannerCard
-        img={{ src: "/static/monthly-report.png", alt: "Monthly Report banner" }}
+        img={{
+          src: "/static/monthly-report.png",
+          alt: "Monthly Report banner",
+        }}
         icon={<FileBarChart className="h-24 w-24 stroke-1" />}
         header="Monthly Report"
         headerClassName="text-lg"
@@ -19,36 +24,70 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
         <div className="bg-white border border-gray-300 rounded-xl p-5 shadow-sm">
           <h3 className="font-semibold text-gray-700">
-            Target Client List Report
+            Philpen - Risk Assessment
           </h3>
-          <p className="text-gray-500 mt-1">6 pages Landscape</p>
-
           <div className="flex items-center gap-3 mt-4">
-            <button className="px-5 py-2 text-sm font-medium text-gray-600 border border-gray-300 rounded-full hover:bg-gray-300 transition">
-              Preview
-            </button>
-            <button className="px-5 py-2 text-sm font-medium text-white bg-blue-600 rounded-full hover:bg-blue-700 transition">
-              Download
-            </button>
+            <form
+              action="/monthly-report/philpen/export"
+              method="get"
+              className="flex items-end gap-2"
+            >
+              <label className="flex flex-col text-xs text-gray-500">
+                Month
+                <input
+                  type="month"
+                  name="month"
+                  required
+                  className="rounded border p-2 text-sm"
+                />
+              </label>
+              <button
+                type="submit"
+                className="rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white"
+              >
+                Generate Report
+              </button>
+            </form>
           </div>
         </div>
 
         <div className="bg-white border border-gray-300 rounded-xl p-5 shadow-sm">
           <h3 className="font-semibold text-gray-700">
-            Monthly Patient Report
+            Maternal Care
           </h3>
-          <p className="text-gray-500 mt-1">2 pages Landscape</p>
-
           <div className="flex items-center gap-3 mt-4">
-            <button className="px-5 py-2 text-sm font-medium text-gray-600 border border-gray-300 rounded-full hover:bg-gray-300 transition">
-              Preview
-            </button>
-            <button className="px-5 py-2 text-sm font-medium text-white bg-blue-600 rounded-full hover:bg-blue-700 transition">
-              Download
-            </button>
+            <form
+              action="/monthly-report/philpen/export"
+              method="get"
+              className="flex items-end gap-2"
+            >
+              <label className="flex flex-col text-xs text-gray-500">
+                Month
+                <input
+                  type="month"
+                  name="month"
+                  required
+                  className="rounded border p-2 text-sm"
+                />
+              </label>
+              <button
+                type="submit"
+                className="rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white"
+              >
+                Generate Report
+              </button>
+            </form>
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+export default function Reports() {
+  return (
+    <Suspense>  
+      <AdminContent />
+    </Suspense>
   );
 }
