@@ -7,7 +7,7 @@ import AuthenticationInterface from "@/lib/utils/auth/AuthenticationInterface";
 import SupabaseAuth from "@/lib/utils/auth/SupabaseAuth";
 import { Field, SelectField, RadioField } from "@/components/forms/form-fields";
 import BannerCard from "@/components/layout/banner-card";
-import {FileUser, FileExclamationPoint, HeartPulse} from "lucide-react";
+import {FileUser, FileExclamationPoint, HeartPulse, ClipboardPenLine} from "lucide-react";
 
 const supabase = createClient();
 const db: DatabaseInterface = new SupabaseDB(supabase);
@@ -67,6 +67,29 @@ const EMPTY_FIELDS = {
     freqex: "",
     balanced_diet: "",
     sleeps_6_hours: "",
+
+    //Screening
+    htn_status: "",
+    htn_systolic1: "",
+    htn_systolic2: "",
+    htn_diastolic1: "",
+    htn_diastolic2: "",
+    completed_screening_date: "",
+    Result: "",
+    Medication: "",
+    initialMedNeeds: "",
+    changedPrescription: "",
+    Antihypmed: "",
+    PBF: "",
+    OOP: "",
+    both: "",
+    diab_result: "",
+    antidiabmed: "",
+    diabpbf: "",
+    diaboop: "",
+    diabboth: "",
+
+
 }
 
 export default function AddPatientPhilPEN() {
@@ -741,13 +764,296 @@ export default function AddPatientPhilPEN() {
                                                         </div>
                                                     </>
 
-                                                    <div className="bg-[#e1f0fb]/70 rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
-                                                        <h1 className="col-span-12 text-sm">Laboratory Results</h1>
-                                                        <hr className="border-black/30 py-1" />
-                                                        <div className="grid grid-cols-12 md:grid-cols-12 gap-4 divide-x divide-gray-300">
+                                                    <div className="col-span-12 grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-3 px-4 uppercase">
+                                                        <div className="col-span-12 flex items-center gap-2 pb-1.5 border-b border-slate-300">
+                                                            <ClipboardPenLine className="h-6 w-6 shrink-0 text-blue-600" />
+                                                            <h1 className="normal-case text-base font-bold tracking-wide text-slate-800">
+                                                            Screening and Medicine Provision
+                                                            </h1>
                                                         </div>
+
+                                                        <SelectField
+                                                            label="Hypertension Status"
+                                                            name="htn_status"
+                                                            value={form.htn_status}
+                                                            className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                            onChange={(e) => {
+                                                            const val = e.target.value;
+                                                            setForm({
+                                                                ...form,
+                                                                htn_status: val,
+                                                                htn_systolic2: val === "Newly Diagnosed" ? form.htn_systolic2 : "",
+                                                                htn_diastolic2: val === "Newly Diagnosed" ? form.htn_diastolic2 : "",
+                                                            });
+                                                            }}
+                                                            options={[
+                                                            { value: "Known Hypertensive", label: "Known Hypertensive" },
+                                                            { value: "Newly Diagnosed", label: "Newly Diagnosed" },
+                                                            ]}
+                                                        />
+
+                                                        <div className="col-span-6 sm:col-span-3 lg:col-span-4 flex items-end gap-1">
+                                                            <Field
+                                                            label="1st Reading (Sys)"
+                                                            placeholder="BP"
+                                                            className="w-full min-w-0 "
+                                                            name="htn_systolic1"
+                                                            value={form.htn_systolic1}
+                                                            onChange={handleChange}
+                                                            type="number"
+                                                            min="1"
+                                                            step="1"
+                                                            />
+                                                            <span className="h-10 flex items-center text-lg font-semibold text-slate-600 select-none">
+                                                            /
+                                                            </span>
+                                                            <Field
+                                                            label="1st Reading (Dia)"
+                                                            placeholder="BP"
+                                                            className="w-full min-w-0"
+                                                            name="htn_diastolic1"
+                                                            value={form.htn_diastolic1}
+                                                            onChange={handleChange}
+                                                            type="number"
+                                                            min="1"
+                                                            step="1"
+                                                            />
+                                                        </div>
+
+                                                        <div
+                                                            className={`col-span-6 sm:col-span-3 lg:col-span-4 flex items-end gap-1 transition-opacity ${
+                                                            form.htn_status !== "Newly Diagnosed"
+                                                                ? "pointer-events-none select-none opacity-65"
+                                                                : ""
+                                                            }`}
+                                                        >
+                                                            <Field
+                                                            label="2nd Reading (Sys)"
+                                                            placeholder="BP"
+                                                            className="w-full min-w-0"
+                                                            name="htn_systolic2"
+                                                            value={form.htn_systolic2}
+                                                            disabled={form.htn_status !== "Newly Diagnosed"}
+                                                            onChange={handleChange}
+                                                            type="number"
+                                                            min="1"
+                                                            step="1"
+                                                            />
+                                                            <span className="h-10 flex items-center text-lg font-semibold text-slate-600 select-none">
+                                                            /
+                                                            </span>
+                                                            <Field
+                                                            label="2nd Reading (Dia)"
+                                                            placeholder="BP"
+                                                            className="w-full min-w-0"
+                                                            name="htn_diastolic2"
+                                                            value={form.htn_diastolic2}
+                                                            disabled={form.htn_status !== "Newly Diagnosed"}
+                                                            onChange={handleChange}
+                                                            type="number"
+                                                            min="1"
+                                                            step="1"
+                                                            />
+                                                        </div>
+                                                        <SelectField
+                                                            label="Result"
+                                                            className="col-span-6 sm:col-span-2 lg:col-span-4"
+                                                            name="Result"
+                                                            value={form.Result}
+                                                            onChange={handleChange}
+                                                            options={[
+                                                            { value: "1", label: "1 - > 140/90 mmHg " },
+                                                            { value: "0", label: "0 - < 140/90 mmHg" },
+                                                            ]}
+                                                        />
+                                                        <Field
+                                                            label="Completed Screening Date"
+                                                            type="date"
+                                                            className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                            name="completed_screening_date"
+                                                            value={form.completed_screening_date}
+                                                            onChange={handleChange}
+                                                        />
+                                                        <div className= "col-span-12"/>
+                                                        <SelectField
+                                                            label="Medication Needed per Month"
+                                                            className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                            name="Medication"
+                                                            value={form.Medication}
+                                                            onChange={(e) => {
+                                                                const val = e.target.value;
+                                                                setForm({
+                                                                ...form,
+                                                                Medication: val,
+                                                                initialMedNeeds: val === "1" ? form.initialMedNeeds : "",
+                                                                changedPrescription: val === "0" ? form.changedPrescription : "",
+                                                                });
+                                                            }}
+                                                            options={[
+                                                                { value: "1", label: "1 - Initial Needs" },
+                                                                { value: "0", label: "0 - Changed Prescription" },
+                                                            ]}
+                                                            />
+
+                                                        <Field
+                                                            label={
+                                                                form.Medication === "0"
+                                                                ? "Changed Prescription"
+                                                                : "Initial Needs of Medication"
+                                                            }
+                                                            type="text"
+                                                            className={`col-span-12 sm:col-span-6 lg:col-span-4 transition-opacity ${
+                                                                form.Medication !== "1" && form.Medication !== "0"
+                                                                ? "pointer-events-none select-none opacity-65"
+                                                                : ""
+                                                            }`}
+                                                            name={form.Medication === "0" ? "changedPrescription" : "initialMedNeeds"}
+                                                            value={
+                                                                form.Medication === "0"
+                                                                ? form.changedPrescription
+                                                                : form.initialMedNeeds
+                                                            }
+                                                            disabled={form.Medication !== "1" && form.Medication !== "0"}
+                                                            onChange={handleChange}
+                                                            placeholder={
+                                                                form.Medication === "0"
+                                                                ? "Enter changed prescription..."
+                                                                : "Enter initial medication needs..."
+                                                            }
+                                                            />
+                                                     <div className="col-span-12 grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-3 px-4 uppercase">
+                                                        <div className="col-span-12 flex items-center gap-2 pb-1.5 border-b border-slate-300">
+                                                            <ClipboardPenLine className="h-6 w-6 shrink-0 text-blue-600" />
+                                                            <h1 className="normal-case text-base font-bold tracking-wide text-slate-800">
+                                                                Hypertension
+                                                            </h1>
+                                                        </div>
+                                                         <SelectField
+                                                            label="AntiHypertensive Medication"
+                                                            className="col-span-6 sm:col-span-2 lg:col-span-3"
+                                                            name="Antihypmed"
+                                                            value={form.Antihypmed}
+                                                            onChange={handleChange}
+                                                            options={[
+                                                            { value: "Jan", label: "January " },
+                                                            { value: "Feb", label: "February" },
+                                                            { value: "March", label: "March" },
+                                                            { value: "Apr", label: "April" },
+                                                            { value: "May", label: "May" },
+                                                            { value: "June", label: "June" },
+                                                            { value: "July", label: "July" },
+                                                            { value: "Aug", label: "August" },
+                                                            { value: "Sep", label: "September" },
+                                                            { value: "Oct", label: "October" },
+                                                            { value: "Nov", label: "Novermber" },
+                                                            { value: "Dec", label: "December" },
+                                                            ]}
+                                                        />    
+                                                        <Field
+                                                            label="Provided by Facility (PBF)"
+                                                            placeholder="No."
+                                                            className="col-span-12 sm:col-span-6 lg:col-span-3"
+                                                            name="PBF"
+                                                            value={form.PBF}
+                                                            onChange={handleChange}
+                                                        />
+                                                        <Field
+                                                            label="Out of Pocket"
+                                                            placeholder="No."
+                                                            className="col-span-12 sm:col-span-6 lg:col-span-3"
+                                                            name="OOP"
+                                                            value={form.OOP}
+                                                            onChange={handleChange}
+                                                        />
+                                                        <RadioField
+                                                            label="If PBF is 60% above"
+                                                            name="both"
+                                                            className="col-span-3 lg:col-span-2"
+                                                            value={form.both}
+                                                            onChange={handleChange}
+                                                            options={[
+                                                                { value: "Both", label: "Both" },
+                                                            ]}
+                                                        />
+                                                        <div className="col-span-12 grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-3 px-4 uppercase">
+                                                        <div className="col-span-12 flex items-center gap-2 pb-1.5 border-b border-slate-300">
+                                                            <ClipboardPenLine className="h-6 w-6 shrink-0 text-blue-600" />
+                                                            <h1 className="normal-case text-base font-bold tracking-wide text-slate-800">
+                                                                Type 2 Diabetes Millitus
+                                                            </h1>
+                                                        </div>
+                                                        <SelectField
+                                                            label="Result"
+                                                            name="diabresult"
+                                                            value={form.diab_result}
+                                                            className="col-span-12 sm:col-span-6 lg:col-span-3"
+                                                            onChange={handleChange}
+                                                            options={[
+                                                            {
+                                                                value: "1",
+                                                                label: "1 - Positive",
+                                                            },
+                                                            {
+                                                                value: "0",
+                                                                label: "0 - Negative",
+                                                            },
+                                                            ]}
+                                                        />
+                                                        <div className="col-span-12"/>
+                                                        <SelectField
+                                                            label="Antidiabetic Medication"
+                                                            className="col-span-6 sm:col-span-2 lg:col-span-3"
+                                                            name="antidiabmed"
+                                                            value={form.antidiabmed}
+                                                            onChange={handleChange}
+                                                            options={[
+                                                            { value: "Jan", label: "January " },
+                                                            { value: "Feb", label: "February" },
+                                                            { value: "March", label: "March" },
+                                                            { value: "Apr", label: "April" },
+                                                            { value: "May", label: "May" },
+                                                            { value: "June", label: "June" },
+                                                            { value: "July", label: "July" },
+                                                            { value: "Aug", label: "August" },
+                                                            { value: "Sep", label: "September" },
+                                                            { value: "Oct", label: "October" },
+                                                            { value: "Nov", label: "Novermber" },
+                                                            { value: "Dec", label: "December" },
+                                                            ]}
+                                                        />    
+                                                        <Field
+                                                            label="Provided by Facility (PBF)"
+                                                            placeholder="No."
+                                                            className="col-span-12 sm:col-span-6 lg:col-span-3"
+                                                            name="diabpbf"
+                                                            value={form.diabpbf}
+                                                            onChange={handleChange}
+                                                        />
+                                                        <Field
+                                                            label="Out of Pocket"
+                                                            placeholder="No."
+                                                            className="col-span-12 sm:col-span-6 lg:col-span-3"
+                                                            name="diaboop"
+                                                            value={form.diaboop}
+                                                            onChange={handleChange}
+                                                        />
+                                                        <RadioField
+                                                            label="If PBF is 60% above"
+                                                            name="diabboth"
+                                                            className="col-span-3 lg:col-span-2"
+                                                            value={form.diabboth}
+                                                            onChange={handleChange}
+                                                            options={[
+                                                                { value: "Both", label: "Both" },
+                                                            ]}
+                                                        />
+                                                        
+
+
+                                                       </div> 
                                                     </div>
                                                 </div>
+                                            </div>
                                             )}
                                         </div>
                                     </div>
