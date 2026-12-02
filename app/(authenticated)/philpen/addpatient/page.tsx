@@ -1,13 +1,14 @@
 "use client";
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import DatabaseInterface, { Data } from "@/lib/utils/db/DatabaseInterface";
 import SupabaseDB from "@/lib/utils/db/SupabaseDB";
 import AuthenticationInterface from "@/lib/utils/auth/AuthenticationInterface";
 import SupabaseAuth from "@/lib/utils/auth/SupabaseAuth";
-import { Field, SelectField, RadioField } from "@/components/forms/form-fields";
+import { Field, SelectField, RadioField, FieldGroup, DependentGroup } from "@/components/forms/form-fields";
 import BannerCard from "@/components/layout/banner-card";
-import {FileUser, FileExclamationPoint, HeartPulse, ClipboardPenLine} from "lucide-react";
+import { FileUser, FileExclamationPoint, HeartPulse, ClipboardPenLine } from "lucide-react";
+import { startTransition } from "react";
 
 const supabase = createClient();
 const db: DatabaseInterface = new SupabaseDB(supabase);
@@ -29,6 +30,33 @@ const PARTS = [
     },
 ];
 
+
+const YES_NO = [
+    { value: "yes", label: "Yes" },
+    { value: "no", label: "No" },
+];
+
+// Reserves two lines for a radio label (from sm up, where fields share a row) and sits the
+// text on the bottom, so pills start at the same height whether the label wraps or not.
+const TWO_LINE_LABEL = "sm:flex sm:min-h-[2.5rem] sm:items-end";
+
+const YES_NO_UNSURE = [...YES_NO, { value: "dont_know", label: "I don't know" }];
+
+// Values are what gets stored, so they are unchanged; only the labels were tidied.
+const MONTH_OPTIONS = [
+    { value: "Jan", label: "January" },
+    { value: "Feb", label: "February" },
+    { value: "March", label: "March" },
+    { value: "Apr", label: "April" },
+    { value: "May", label: "May" },
+    { value: "June", label: "June" },
+    { value: "July", label: "July" },
+    { value: "Aug", label: "August" },
+    { value: "Sep", label: "September" },
+    { value: "Oct", label: "October" },
+    { value: "Nov", label: "November" },
+    { value: "Dec", label: "December" },
+];
 
 const EMPTY_FIELDS = {
     // Client information
@@ -62,6 +90,7 @@ const EMPTY_FIELDS = {
     currentsmoker: "",
     durationsmoking: "",
     formersmoker: "",
+    nicotine_type: "",
     heavy_alcohol: "",
     exercise: "",
     freqex: "",
@@ -75,26 +104,341 @@ const EMPTY_FIELDS = {
     htn_diastolic1: "",
     htn_diastolic2: "",
     completed_screening_date: "",
-    Result: "",
-    Medication: "",
     initialMedNeeds: "",
     changedPrescription: "",
-    Antihypmed: "",
-    PBF: "",
-    OOP: "",
-    both: "",
-    diab_result: "",
-    antidiabmed: "",
-    diabpbf: "",
-    diaboop: "",
-    diabboth: "",
+    bs1_type: "",
+    bs1_value: "",
+    bs2_type: "",
+    bs2_value: "",
 
 
+}
+
+/* ------------------------------------------------------------------ */
+/* Input validation helpers                                            */
+/* ------------------------------------------------------------------ */
+
+type Sanitized = { value: string; notice?: string };
+type Check = { message: string; soft?: boolean } | null;
+
+// Runs on every keystroke: strips characters that are never allowed.
+const sanitizeName = (raw: string): Sanitized => {
+    const value = raw.replace(/\d/g, "");
+    return value !== raw
+        ? { value, notice: "Numbers are not allowed in names." }
+        : { value };
+};
+
+const sanitizeContact = (raw: string): Sanitized => {
+    const digits = raw.replace(/\D/g, "");
+    const value = digits.slice(0, 11);
+    if (digits !== raw) return { value, notice: "Digits only (0-9)." };
+    if (digits.length > 11) return { value, notice: "Contact number is exactly 11 digits." };
+    return { value };
+};
+
+const sanitizeHeight = (raw: string): Sanitized => {
+    const digits = raw.replace(/\D/g, "");
+    const value = digits.replace(/^0+/, "").slice(0, 3);
+    if (digits !== raw) return { value, notice: "Numbers only (no negative values or symbols)." };
+    return { value };
+};
+
+const sanitizeWeight = (raw: string): Sanitized => {
+    const cleaned = raw.replace(/[^\d.]/g, "");
+    const [intPart, ...rest] = cleaned.split(".");
+    const int = intPart.replace(/^0+(?=\d)/, "").slice(0, 3);
+    const value = rest.length ? `${int}.${rest.join("").slice(0, 1)}` : int;
+    if (cleaned !== raw) return { value, notice: "Numbers only (no negative values or letters)." };
+    return { value };
+};
+
+const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
+    last_name: sanitizeName,
+    first_name: sanitizeName,
+    middle_name: sanitizeName,
+    suffix: sanitizeName,
+    contact_number: sanitizeContact,
+    height_cm: sanitizeHeight,
+    weight_kg: sanitizeWeight,
+};
+
+// Rule checks on the current value. `soft` errors only show once the user
+// leaves the field, because the value may still be on its way to being valid
+// (e.g. typing "1" on the way to "150").
+function checkField(name: string, v: string): Check {
+    if (!v) return null;
+    switch (name) {
+        case "contact_number":
+            if (!"09".startsWith(v.slice(0, 2))) return { message: "Contact number must start with 09." };
+            if (v.length < 11) return { message: "Contact number must be exactly 11 digits.", soft: true };
+            return null;
+        case "height_cm": {
+            const n = Number(v);
+            if (n > 270) return { message: "Height must be between 81 and 270 cm." };
+            if (n < 81) return { message: "Height must be between 81 and 270 cm.", soft: true };
+            return null;
+        }
+        case "weight_kg": {
+            const n = Number(v);
+            if (Number.isNaN(n)) return { message: "Enter a valid number.", soft: true };
+            if (n <= 30) return { message: "Weight must be above 30 kg.", soft: true };
+            return null;
+        }
+    }
+    return null;
+}
+
+const CHECKED_FIELDS = ["contact_number", "height_cm", "weight_kg"] as const;
+
+/* ------------------------------------------------------------------ */
+/* Screening: auto-calculated results                                  */
+/* ------------------------------------------------------------------ */
+
+// Hypertension: average the available BP readings, then compare to the cutoffs.
+// Result is 1 when systolic > 140 and/or diastolic > 90, otherwise 0.
+const HTN_CUTOFF = { systolic: 140, diastolic: 90 };
+
+// Blood sugar cutoffs per test type, in mg/dL. A set is positive when its value
+// is at or above the cutoff for its type.
+// TODO: confirm these breakpoints (and the unit) against the clinic's protocol.
+const BLOOD_SUGAR_CUTOFF: Record<string, number> = {
+    Fasting: 126,
+    Random: 200,
+};
+
+const BLOOD_SUGAR_TYPES = [
+    { value: "Fasting", label: "Fasting" },
+    { value: "Random", label: "Random" },
+];
+
+const toNumber = (v: string) => {
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? n : null;
+};
+
+// Inline error for "number must be greater than 0" fields.
+const positiveError = (v: string) =>
+    v !== "" && !(Number(v) > 0) ? "Must be greater than 0." : "";
+
+// "Both" when the share provided by the facility is 60% or more of the total
+// (PBF + out of pocket). Empty when there is nothing to compare yet.
+const PBF_BOTH_THRESHOLD = 0.6;
+
+function computePbfBoth(pbf: string, oop: string): "Both" | "" {
+    const p = toNumber(pbf) ?? 0;
+    const o = toNumber(oop) ?? 0;
+    const total = p + o;
+    if (p < 0 || o < 0 || total <= 0) return "";
+    return p / total >= PBF_BOTH_THRESHOLD ? "Both" : "";
+}
+
+function computeHtnResult(f: typeof EMPTY_FIELDS): "1" | "0" | "" {
+    const readings = [
+        [toNumber(f.htn_systolic1), toNumber(f.htn_diastolic1)],
+        [toNumber(f.htn_systolic2), toNumber(f.htn_diastolic2)],
+    ].filter((r): r is [number, number] => r[0] !== null && r[1] !== null && r[0] > 0 && r[1] > 0);
+
+    if (readings.length === 0) return "";
+
+    const avgSys = readings.reduce((sum, r) => sum + r[0], 0) / readings.length;
+    const avgDia = readings.reduce((sum, r) => sum + r[1], 0) / readings.length;
+    return avgSys > HTN_CUTOFF.systolic || avgDia > HTN_CUTOFF.diastolic ? "1" : "0";
+}
+
+function computeDiabResult(f: typeof EMPTY_FIELDS): "1" | "0" | "" {
+    const readings = [
+        [f.bs1_type, toNumber(f.bs1_value)],
+        [f.bs2_type, toNumber(f.bs2_value)],
+    ].filter((r): r is [string, number] => r[0] in BLOOD_SUGAR_CUTOFF && r[1] !== null && r[1] > 0);
+
+    if (readings.length === 0) return "";
+
+    return readings.some(([type, value]) => value >= BLOOD_SUGAR_CUTOFF[type]) ? "1" : "0";
+}
+
+const FIELD_LABELS: Partial<Record<keyof typeof EMPTY_FIELDS, string>> = {
+    assessment_date: "Date of assessment",
+    last_name: "Last name",
+    first_name: "First name",
+    address: "Complete address",
+    birth_date: "Date of birth",
+    contact_number: "Contact number",
+    sex: "Sex",
+    height_cm: "Height",
+    weight_kg: "Weight",
+    hxheartattack: "History of heart attack",
+    hxheartattackfamily: "History of heart attack in first degree relative",
+    hypertension: "Hypertension",
+    onmeds_hypertension: "Hypertension medication",
+    diabetes: "Diabetes mellitus",
+    onmeds_diabetes: "Diabetes medication",
+    high_cholesterol: "High cholesterol",
+    onmeds_cholesterol: "High cholesterol medication",
+    currentsmoker: "Current smoker",
+    durationsmoking: "Years of smoking",
+    formersmoker: "Previous smoker",
+    nicotine_type: "Type of nicotine product consumed",
+    heavy_alcohol: "Alcohol intake",
+    exercise: "Physical exercise",
+    freqex: "Exercise frequency",
+    balanced_diet: "Balanced diet",
+    sleeps_6_hours: "Sleep over 6 hours",
+};
+
+// Fields that live in part 2 (risk assessment); everything else is part 1.
+const PART_2_FIELDS = new Set<string>([
+    "hxheartattack", "hxheartattackfamily", "hypertension", "onmeds_hypertension",
+    "diabetes", "onmeds_diabetes", "high_cholesterol", "onmeds_cholesterol",
+    "currentsmoker", "durationsmoking", "formersmoker", "nicotine_type", "heavy_alcohol",
+    "exercise", "freqex", "balanced_diet", "sleeps_6_hours",
+]);
+
+/* ------------------------------------------------------------------ */
+/* Repeatable medication rows (one list per section)                   */
+/* ------------------------------------------------------------------ */
+
+type MedRow = { id: number; month: string; pbf: string; oop: string };
+
+const newMedRow = (id: number): MedRow => ({ id, month: "", pbf: "", oop: "" });
+
+function MedicationRows({
+    section,
+    medLabel,
+    rows,
+    onChange,
+    onAdd,
+    onRemove,
+}: {
+    section: string;
+    medLabel: string;
+    rows: MedRow[];
+    onChange: (id: number, patch: Partial<MedRow>) => void;
+    onAdd: () => void;
+    onRemove: (id: number) => void;
+}) {
+    const usedMonths = new Set(rows.map((r) => r.month).filter(Boolean));
+    const allMonthsUsed = rows.length >= MONTH_OPTIONS.length;
+
+    return (
+        <div className="col-span-12 flex flex-col gap-4 pt-2">
+            {rows.map((row, i) => (
+                <div
+                    key={row.id}
+                    className="grid grid-cols-12 items-end gap-4 rounded-lg border border-slate-300 bg-white/60 p-3 sm:p-4"
+                >
+                    <div className="col-span-12 flex items-center justify-between">
+                        <span className="normal-case text-sm font-semibold tracking-wide text-slate-700">
+                            Medication {i + 1}
+                        </span>
+                        {i > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => onRemove(row.id)}
+                                className="normal-case text-xs font-medium text-red-600 hover:underline"
+                            >
+                                Remove
+                            </button>
+                        )}
+                    </div>
+                    <SelectField
+                        label={medLabel}
+                        className="col-span-12 sm:col-span-6 lg:col-span-3"
+                        name={`${section}_month_${row.id}`}
+                        value={row.month}
+                        onChange={(e) => {
+                            const month = e.target.value;
+                            // Guard: a month already chosen in another row of this section is refused.
+                            if (rows.some((r) => r.id !== row.id && r.month === month)) return;
+                            onChange(row.id, { month });
+                        }}
+                        // Months taken by other rows are hidden; this row keeps its own selection.
+                        options={MONTH_OPTIONS.filter(
+                            (m) => m.value === row.month || !usedMonths.has(m.value)
+                        )}
+                    />
+                    <Field
+                        label="Provided by Facility (PBF)"
+                        placeholder="No."
+                        className="col-span-12 sm:col-span-6 lg:col-span-3"
+                        name={`${section}_pbf_${row.id}`}
+                        value={row.pbf}
+                        onChange={(e) => onChange(row.id, { pbf: e.target.value })}
+                        type="number"
+                        min="0"
+                        step="1"
+                    />
+                    <Field
+                        label="Out of Pocket"
+                        placeholder="No."
+                        className="col-span-12 sm:col-span-6 lg:col-span-3"
+                        name={`${section}_oop_${row.id}`}
+                        value={row.oop}
+                        onChange={(e) => onChange(row.id, { oop: e.target.value })}
+                        type="number"
+                        min="0"
+                        step="1"
+                    />
+                    {/* Calculated: "Both" when PBF is 60% or more of the total (PBF + out of pocket). */}
+                    <RadioField
+                        label="If PBF is 60% or above"
+                        name={`${section}_both_${row.id}`}
+                        className="col-span-12 sm:col-span-6 lg:col-span-3"
+                        value={computePbfBoth(row.pbf, row.oop)}
+                        disabled
+                        options={[{ value: "Both", label: "Both" }]}
+                    />
+                </div>
+            ))}
+
+            <div>
+                <button
+                    type="button"
+                    onClick={onAdd}
+                    disabled={allMonthsUsed}
+                    className="rounded-lg border border-blue-500 px-3 py-1.5 text-sm font-medium normal-case text-blue-600 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+                >
+                    + Add medication
+                </button>
+                {allMonthsUsed && (
+                    <span className="ml-3 text-xs normal-case text-slate-500">
+                        All 12 months are already used.
+                    </span>
+                )}
+            </div>
+        </div>
+    );
 }
 
 export default function AddPatientPhilPEN() {
     const [active, setActive] = useState(1);
     const [form, setForm] = useState(EMPTY_FIELDS);
+    const [touched, setTouched] = useState<Record<string, boolean>>({});
+    const [notices, setNotices] = useState<Record<string, string>>({});
+    const [saveErrors, setSaveErrors] = useState<string[]>([]);
+    const [saveMessage, setSaveMessage] = useState("");
+    const [isSaving, setIsSaving] = useState(false);
+
+    // Medication rows for each section; every row is a month + PBF + out of pocket.
+    const [htnMeds, setHtnMeds] = useState<MedRow[]>([newMedRow(1)]);
+    const [diabMeds, setDiabMeds] = useState<MedRow[]>([newMedRow(1)]);
+    const nextMedId = useRef(2);
+
+    type SetMeds = React.Dispatch<React.SetStateAction<MedRow[]>>;
+
+    function addMedRow(set: SetMeds) {
+        const id = nextMedId.current++;
+        set((prev) => (prev.length >= MONTH_OPTIONS.length ? prev : [...prev, newMedRow(id)]));
+    }
+    function updateMedRow(set: SetMeds, id: number, patch: Partial<MedRow>) {
+        set((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+    }
+    function removeMedRow(set: SetMeds, id: number) {
+        set((prev) => (prev.length > 1 ? prev.filter((r) => r.id !== id) : prev));
+    }
+
+    const htnResult = computeHtnResult(form);
+    const diabResult = computeDiabResult(form);
 
     const age = useMemo(() => {
         if (!form.birth_date) return "";
@@ -117,7 +461,16 @@ export default function AddPatientPhilPEN() {
     function handleChange(
         e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
     ) {
-        const { name, value } = e.target;
+        const { name } = e.target;
+        let value = e.target.value;
+
+        const sanitize = SANITIZERS[name];
+        if (sanitize) {
+            const result = sanitize(value);
+            value = result.value;
+            setNotices((prev) => ({ ...prev, [name]: result.notice ?? "" }));
+        }
+
         setForm((prev) => {
             const next = { ...prev, [name]: value };
 
@@ -135,14 +488,94 @@ export default function AddPatientPhilPEN() {
                 next.durationsmoking = "";
             }
 
-            return next;
+            // Nicotine product only applies to current or previous smokers
+            if (next.currentsmoker !== "yes" && next.formersmoker !== "yes") {
+                next.nicotine_type = "";
+            }
 
+            return next;
         });
+        setSaveErrors([]);
+        setSaveMessage("");
     }
 
 
-  const total = PARTS.length;
-  const pad = (n: number) => String(n).padStart(1, "0");
+    function handleBlur(e: React.FocusEvent<HTMLInputElement>) {
+        const { name } = e.target;
+        setTouched((prev) => ({ ...prev, [name]: true }));
+        setNotices((prev) => ({ ...prev, [name]: "" }));
+    }
+
+    function errorFor(name: keyof typeof EMPTY_FIELDS): string {
+        if (notices[name]) return notices[name];
+        const check = checkField(name, form[name]);
+        if (!check) return "";
+        return !check.soft || touched[name] ? check.message : "";
+    }
+
+    function resetForm() {
+        setForm(EMPTY_FIELDS);
+        setHtnMeds([newMedRow(1)]);
+        setDiabMeds([newMedRow(1)]);
+        setTouched({});
+        setNotices({});
+        setSaveErrors([]);
+        setSaveMessage("");
+    }
+
+    // Every problem with the form right now. Pure, so it can run on each render
+    // and drive the live indicator in the sidebar.
+    function collectIssues() {
+        const issues: { part: number; message: string }[] = getMissingFields().map((key) => ({
+            part: PART_2_FIELDS.has(key) ? 2 : 1,
+            message: `${FIELD_LABELS[key] ?? key} is required.`,
+        }));
+        for (const name of CHECKED_FIELDS) {
+            const check = checkField(name, form[name]);
+            if (check) issues.push({ part: 1, message: check.message });
+        }
+        return issues;
+    }
+
+    // Gate for Save: reveals inline errors and jumps to the first part with a problem.
+    function validateForm() {
+        const found = collectIssues();
+        if (found.length === 0) return true;
+        setTouched((prev) => ({
+            ...prev,
+            ...Object.fromEntries(CHECKED_FIELDS.map((n) => [n, true])),
+        }));
+        setActive(Math.min(...found.map((i) => i.part)));
+        return false;
+    }
+
+    async function handleSaveEntry() {
+        if (isSaving || !validateForm()) return;
+        setIsSaving(true);
+        setSaveMessage("Saving PhilPEN record...");
+        try {
+            const ok = await submitFieldData();
+            if (ok) {
+                resetForm();
+                setActive(1);
+                setSaveMessage("PhilPEN record saved successfully.");
+            } else {
+                setSaveErrors(["The record could not be saved. Check the console and try again."]);
+                setSaveMessage("Unable to complete the PhilPEN save.");
+            }
+        } catch (error) {
+            console.error("PhilPEN save failed:", error);
+            setSaveErrors([
+                error instanceof Error ? error.message : "An unexpected database error occurred.",
+            ]);
+            setSaveMessage("Unable to complete the PhilPEN save.");
+        } finally {
+            setIsSaving(false);
+        }
+    }
+
+    const total = PARTS.length;
+    const pad = (n: number) => String(n).padStart(1, "0");
 
     function goTo(id: number) {
         setActive(id);
@@ -214,7 +647,7 @@ export default function AddPatientPhilPEN() {
             console.log(error);
             return [];
         }
-        console.log(patientId);
+        
         return patientId;
     }
 
@@ -229,8 +662,7 @@ export default function AddPatientPhilPEN() {
             console.log("here")
             patientId = await insertPatient();
         }
-        console.log(`supposedly logged into risk ass with patient id: ${patientId}.`);
-        console.log(await supabase.auth.getUser())
+        
         const auth: AuthenticationInterface = new SupabaseAuth(supabase);
         const { error: riskErr } = await db.insert(
             "risk_assessments",
@@ -251,6 +683,10 @@ export default function AddPatientPhilPEN() {
                 currently_smoking: orNull(form.currentsmoker),
                 smoking_duration: form.currentsmoker === "yes" ? orNull(form.durationsmoking) : null,
                 former_smoker: orNull(form.formersmoker),
+                nicotine_type:
+                    form.currentsmoker === "yes" || form.formersmoker === "yes"
+                        ? orNull(form.nicotine_type)
+                        : null,
                 heavy_alcohol: orNull(form.heavy_alcohol),
                 exercises: orNull(form.exercise),
                 exercise_frequency: form.exercise === "yes" ? orNull(form.freqex) : null,
@@ -267,30 +703,30 @@ export default function AddPatientPhilPEN() {
     }
 
     function getMissingFields() {
-        
+
         const required: (keyof typeof EMPTY_FIELDS)[] = [
             // Client information
-            "assessment_date", 
-            "last_name", 
+            "assessment_date",
+            "last_name",
             "first_name",
-            "address", 
-            "birth_date", 
-            "contact_number", 
+            "address",
+            "birth_date",
+            "contact_number",
             "sex",
-            "height_cm", 
+            "height_cm",
             "weight_kg",
             // Medical history
-            "hxheartattack", 
-            "hxheartattackfamily", 
-            "hypertension", 
+            "hxheartattack",
+            "hxheartattackfamily",
+            "hypertension",
             "diabetes",
             "high_cholesterol",
             // Lifestyle
-            "currentsmoker", 
-            "formersmoker", 
-            "heavy_alcohol", 
+            "currentsmoker",
+            "formersmoker",
+            "heavy_alcohol",
             "exercise",
-            "balanced_diet", 
+            "balanced_diet",
             "sleeps_6_hours",
         ];
 
@@ -298,19 +734,71 @@ export default function AddPatientPhilPEN() {
         if (form.diabetes === "yes") required.push("onmeds_diabetes");
         if (form.high_cholesterol === "yes") required.push("onmeds_cholesterol");
         if (form.currentsmoker === "yes") required.push("durationsmoking");
+        if (form.currentsmoker === "yes" || form.formersmoker === "yes") required.push("nicotine_type");
         if (form.exercise === "yes") required.push("freqex");
 
 
         return required.filter((key) => form[key].trim() === "");
     }
 
-    const missing = getMissingFields();
-    const isComplete = missing.length === 0;
+
+    const issues = collectIssues();
+
+    const indicator = (
+        <>
+    {/* Live missing / invalid fields indicator */}
+    <div
+        className={`mt-3 rounded-lg border p-3 text-sm ${issues.length ? "border-red-300 bg-red-50 text-red-800" : "border-emerald-300 bg-emerald-50 text-emerald-800"}`}
+    >
+        <p className="font-semibold">
+            {issues.length
+                ? `${issues.length} field(s) missing or invalid`
+                : "All required fields complete"}
+        </p>
+        {issues.length > 0 && (
+            <ul className="no-scrollbar mt-2 max-h-[40vh] list-disc space-y-1 overflow-y-auto pl-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {issues.map((issue, i) => (
+                    <li key={`${i}-${issue.message}`}>{issue.message}</li>
+                ))}
+            </ul>
+        )}
+    </div>
+
+    {/* Save progress / result */}
+    {saveMessage && (
+        <div
+            role="status"
+            aria-live="polite"
+            className={`mt-3 rounded-lg border p-3 text-sm ${saveErrors.length ? "border-red-300 bg-red-50 text-red-800" : "border-emerald-300 bg-emerald-50 text-emerald-800"}`}
+        >
+            <p className="font-semibold">{saveMessage}</p>
+            {saveErrors.length > 0 && (
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                    {saveErrors.map((error, i) => (
+                        <li key={`${i}-${error}`}>{error}</li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    )}
+        </>
+    );
+
+    const [d, setD] = useState<Date>();
+
+    useEffect(() => {
+        startTransition(() => setD(new Date()))
+    }, [])
+
+    // Set after mount so server and client render the same markup.
+    const todayISO = d
+        ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+        : undefined;
 
     return (
         <div className="fixed inset-x-0 bottom-0 top-[48px] grid w-full grid-cols-1 grid-rows-[auto_1fr] gap-6 overflow-hidden bg-gradient-to-t from-blue-200 to-white p-6 md:grid-cols-[260px_1fr]">
-                <div className="col-span-full">
-                  <BannerCard
+            <div className="col-span-full">
+                <BannerCard
                     img={{ src: "/static/philpen.png", alt: "Philpen Banner" }}
                     icon={<HeartPulse className="h-24 w-24 stroke-1" />}
                     overlayColorClassName="bg-gradient-to-r from-blue-500 via-indigo-300 via-55% to-blue-500/35"
@@ -320,16 +808,16 @@ export default function AddPatientPhilPEN() {
                     mainClassName="text-3xl font-semibold"
                     footer="Assess and evaluate patient cardiovascular disease risk factors"
                     footerClassName="text-lg"
-                  />
-                </div>
+                />
+            </div>
 
-                <aside className="hidden min-h-0 overflow-y-auto md:row-start-2 md:block">
+            <aside className="no-scrollbar hidden min-h-0 overflow-y-auto [scrollbar-width:none] md:row-start-2 md:block [&::-webkit-scrollbar]:hidden">
                 <nav className="rounded-2xl border border-black bg-white p-4">
                     <div className="flex items-center justify-between text-xs font-medium uppercase">
-                    <span>Form parts</span>
-                    <span>
-                        {pad(active)} / {pad(total)}
-                    </span>
+                        <span>Form parts</span>
+                        <span>
+                            {pad(active)} / {pad(total)}
+                        </span>
                     </div>
 
                     <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
@@ -339,36 +827,35 @@ export default function AddPatientPhilPEN() {
                         />
                     </div>
 
-                     <ul className="mt-4 space-y-1">
+                    <ul className="mt-4 space-y-1">
                         {PARTS.map((p) => {
                             const IconComponent = p.icon;
                             return (
-                            <li key={p.id}>
-                                <button
-                                type="button"
-                                onClick={() => goTo(p.id)}
-                                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm ${
-                                    active === p.id
-                                    ? "bg-blue-500 font-semibold text-white"
-                                    : "text-slate-600 hover:bg-blue-300"
-                                }`}
-                                >
-                                {IconComponent && <IconComponent className="h-4 w-4 shrink-0" />}
-                                <span className="text-nowrap">
-                                    {pad(p.id)} · {p.title}
-                                </span>
-                                </button>
-                            </li>
+                                <li key={p.id}>
+                                    <button
+                                        type="button"
+                                        onClick={() => goTo(p.id)}
+                                        className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm ${active === p.id
+                                            ? "bg-blue-500 font-semibold text-white"
+                                            : "text-slate-600 hover:bg-blue-300"
+                                            }`}
+                                    >
+                                        {IconComponent && <IconComponent className="h-4 w-4 shrink-0" />}
+                                        <span className="text-nowrap">
+                                            {pad(p.id)} · {p.title}
+                                        </span>
+                                    </button>
+                                </li>
                             );
                         })}
                     </ul>
                 </nav>
-                <div className={`mt-3 px-4 overflow-hidden rounded-full text-sm ${!isComplete ? "bg-red-300" : "bg-green-300"}`}>
-                    Missing {missing.length} Field(s)
-                </div>
+                {indicator}
             </aside>
 
             <div className="flex min-h-0 flex-1 flex-col md:row-start-2">
+                {/* The sidebar is hidden on small screens, so show the indicator here instead. */}
+                <div className="mb-3 md:hidden">{indicator}</div>
                 <section className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 md:px-6 md:pb-4 pb-6 no-scrollbar">
                     {PARTS.map((p) => {
                         const open = active === p.id;
@@ -408,6 +895,7 @@ export default function AddPatientPhilPEN() {
                                                         name="assessment_date"
                                                         value={form.assessment_date}
                                                         onChange={handleChange}
+                                                        readOnly
                                                     />
 
                                                     <Field
@@ -416,6 +904,8 @@ export default function AddPatientPhilPEN() {
                                                         name="last_name"
                                                         value={form.last_name}
                                                         onChange={handleChange}
+                                                        onBlur={handleBlur}
+                                                        error={errorFor("last_name")}
                                                     />
 
                                                     <Field
@@ -424,6 +914,8 @@ export default function AddPatientPhilPEN() {
                                                         name="first_name"
                                                         value={form.first_name}
                                                         onChange={handleChange}
+                                                        onBlur={handleBlur}
+                                                        error={errorFor("first_name")}
                                                     />
 
                                                     <Field
@@ -432,24 +924,28 @@ export default function AddPatientPhilPEN() {
                                                         name="middle_name"
                                                         value={form.middle_name}
                                                         onChange={handleChange}
+                                                        onBlur={handleBlur}
+                                                        error={errorFor("middle_name")}
                                                     />
 
                                                     <Field
                                                         label="Suffix"
-                                                        placeholder = "Jr., Sr., III, etc."
+                                                        placeholder="Jr., Sr., III, etc."
                                                         className="col-span-1 sm:col-span-1 lg:col-span-2"
                                                         name="suffix"
                                                         value={form.suffix}
                                                         onChange={handleChange}
+                                                        onBlur={handleBlur}
+                                                        error={errorFor("suffix")}
                                                     />
 
-                                                    <Field
+                                                    <Field type="date"
                                                         label="Date of birth"
-                                                        type="date"
                                                         className="col-span-1 sm:col-span-1 lg:col-span-3"
                                                         name="birth_date"
                                                         value={form.birth_date}
                                                         onChange={handleChange}
+                                                        max={todayISO}
                                                     />
 
                                                     <Field
@@ -481,11 +977,15 @@ export default function AddPatientPhilPEN() {
 
                                                     <Field
                                                         label="Contact Number"
-                                                        placeholder = "xxx-xxx-xxxx"
+                                                        placeholder="09XXXXXXXXX"
                                                         className="col-span-1 sm:col-span-2 lg:col-span-3"
                                                         name="contact_number"
                                                         value={form.contact_number}
+                                                        inputMode="numeric"
+                                                        maxLength={11}
                                                         onChange={handleChange}
+                                                        onBlur={handleBlur}
+                                                        error={errorFor("contact_number")}
                                                     />
 
 
@@ -494,7 +994,12 @@ export default function AddPatientPhilPEN() {
                                                         className="col-span-1 sm:col-span-1 lg:col-span-2"
                                                         name="height_cm"
                                                         value={form.height_cm}
+                                                        inputMode="numeric"
+                                                        maxLength={3}
+                                                        placeholder="81-270"
                                                         onChange={handleChange}
+                                                        onBlur={handleBlur}
+                                                        error={errorFor("height_cm")}
                                                     />
 
                                                     <Field
@@ -502,7 +1007,11 @@ export default function AddPatientPhilPEN() {
                                                         className="col-span-1 sm:col-span-1 lg:col-span-2"
                                                         name="weight_kg"
                                                         value={form.weight_kg}
+                                                        inputMode="decimal"
+                                                        placeholder="Above 30"
                                                         onChange={handleChange}
+                                                        onBlur={handleBlur}
+                                                        error={errorFor("weight_kg")}
                                                     />
 
                                                 </div>
@@ -517,7 +1026,7 @@ export default function AddPatientPhilPEN() {
                                                             <h1 className="text-sm font-semibold">Medical History</h1>
                                                             <hr className="border-black/30" />
 
-                                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5 min-w-0">
+                                                            <div className="grid grid-cols-1 sm:grid-cols-2 items-end gap-x-6 gap-y-5 min-w-0">
 
                                                                 <RadioField
                                                                     label="History of heart attack"
@@ -525,10 +1034,7 @@ export default function AddPatientPhilPEN() {
                                                                     value={form.hxheartattack}
                                                                     className="min-w-0 w-full"
                                                                     onChange={handleChange}
-                                                                    options={[
-                                                                        { value: "yes", label: "Yes" },
-                                                                        { value: "no", label: "No" },
-                                                                    ]}
+                                                                    options={YES_NO}
                                                                 />
 
                                                                 <RadioField
@@ -537,10 +1043,7 @@ export default function AddPatientPhilPEN() {
                                                                     value={form.hxheartattackfamily}
                                                                     className="min-w-0 w-full"
                                                                     onChange={handleChange}
-                                                                    options={[
-                                                                        { value: "yes", label: "Yes" },
-                                                                        { value: "no", label: "No" },
-                                                                    ]}
+                                                                    options={YES_NO}
                                                                 />
 
                                                                 <RadioField
@@ -549,24 +1052,19 @@ export default function AddPatientPhilPEN() {
                                                                     value={form.hypertension}
                                                                     className="min-w-0 w-full"
                                                                     onChange={handleChange}
-                                                                    options={[
-                                                                        { value: "yes", label: "Yes" },
-                                                                        { value: "no", label: "No" },
-                                                                        { value: "dont_know", label: "I don't know" },
-                                                                    ]}
+                                                                    options={YES_NO_UNSURE}
                                                                 />
 
-                                                                <RadioField
-                                                                    label="If yes, taking medications?"
-                                                                    name="onmeds_hypertension"
-                                                                    value={form.onmeds_hypertension}
-                                                                    className={`min-w-0 w-full ${form.hypertension === "yes" ? "visible" : "invisible"}`}
-                                                                    onChange={handleChange}
-                                                                    options={[
-                                                                        { value: "yes", label: "Yes" },
-                                                                        { value: "no", label: "No" },
-                                                                    ]}
-                                                                />
+                                                                <DependentGroup disabled={form.hypertension !== "yes"}>
+                                                                    <RadioField
+                                                                        label="If yes, taking medications?"
+                                                                        name="onmeds_hypertension"
+                                                                        value={form.onmeds_hypertension}
+                                                                        className="min-w-0 w-full"
+                                                                        onChange={handleChange}
+                                                                        options={YES_NO}
+                                                                    />
+                                                                </DependentGroup>
 
                                                                 <RadioField
                                                                     label="Diabetes mellitus"
@@ -574,24 +1072,19 @@ export default function AddPatientPhilPEN() {
                                                                     value={form.diabetes}
                                                                     className="min-w-0 w-full"
                                                                     onChange={handleChange}
-                                                                    options={[
-                                                                        { value: "yes", label: "Yes" },
-                                                                        { value: "no", label: "No" },
-                                                                        { value: "dont_know", label: "I don't know" },
-                                                                    ]}
+                                                                    options={YES_NO_UNSURE}
                                                                 />
 
-                                                                <RadioField
-                                                                    label="If yes, taking medications?"
-                                                                    name="onmeds_diabetes"
-                                                                    value={form.onmeds_diabetes}
-                                                                    className={`min-w-0 w-full ${form.diabetes === "yes" ? "visible" : "invisible"}`}
-                                                                    onChange={handleChange}
-                                                                    options={[
-                                                                        { value: "yes", label: "Yes" },
-                                                                        { value: "no", label: "No" },
-                                                                    ]}
-                                                                />
+                                                                <DependentGroup disabled={form.diabetes !== "yes"}>
+                                                                    <RadioField
+                                                                        label="If yes, taking medications?"
+                                                                        name="onmeds_diabetes"
+                                                                        value={form.onmeds_diabetes}
+                                                                        className="min-w-0 w-full"
+                                                                        onChange={handleChange}
+                                                                        options={YES_NO}
+                                                                    />
+                                                                </DependentGroup>
 
                                                                 <RadioField
                                                                     label="High cholesterol"
@@ -599,24 +1092,19 @@ export default function AddPatientPhilPEN() {
                                                                     value={form.high_cholesterol}
                                                                     className="min-w-0 w-full"
                                                                     onChange={handleChange}
-                                                                    options={[
-                                                                        { value: "yes", label: "Yes" },
-                                                                        { value: "no", label: "No" },
-                                                                        { value: "dont_know", label: "I don't know" },
-                                                                    ]}
+                                                                    options={YES_NO_UNSURE}
                                                                 />
 
-                                                                <RadioField
-                                                                    label="If yes, taking medications?"
-                                                                    name="onmeds_cholesterol"
-                                                                    value={form.onmeds_cholesterol}
-                                                                    className={`min-w-0 w-full ${form.high_cholesterol === "yes" ? "visible" : "invisible"}`}
-                                                                    onChange={handleChange}
-                                                                    options={[
-                                                                        { value: "yes", label: "Yes" },
-                                                                        { value: "no", label: "No" },
-                                                                    ]}
-                                                                />
+                                                                <DependentGroup disabled={form.high_cholesterol !== "yes"}>
+                                                                    <RadioField
+                                                                        label="If yes, taking medications?"
+                                                                        name="onmeds_cholesterol"
+                                                                        value={form.onmeds_cholesterol}
+                                                                        className="min-w-0 w-full"
+                                                                        onChange={handleChange}
+                                                                        options={YES_NO}
+                                                                    />
+                                                                </DependentGroup>
                                                             </div>
                                                         </div>
 
@@ -626,7 +1114,7 @@ export default function AddPatientPhilPEN() {
                                                             <h1 className="text-sm font-semibold">Lifestyle & Vitals</h1>
                                                             <hr className="border-black/30" />
 
-                                                            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-x-5 gap-y-5 min-w-0">
+                                                            <div className="grid grid-cols-1 sm:grid-cols-2 items-start gap-x-6 gap-y-5 min-w-0">
 
                                                                 {/* BLOOD PRESSURE */}
                                                                 <h1 className="col-span-full font-semibold">
@@ -636,7 +1124,7 @@ export default function AddPatientPhilPEN() {
                                                                 <Field
                                                                     label="Blood pressure 1st Reading"
                                                                     name="bp1streading"
-                                                                    className="min-w-0 w-full xl:col-span-2"
+                                                                    className="min-w-0 w-full"
                                                                     value={form.bp1streading}
                                                                     onChange={handleChange}
                                                                 />
@@ -644,7 +1132,7 @@ export default function AddPatientPhilPEN() {
                                                                 <Field
                                                                     label="Blood pressure 2nd Reading"
                                                                     name="bp2ndreading"
-                                                                    className="min-w-0 w-full xl:col-span-2"
+                                                                    className="min-w-0 w-full"
                                                                     value={form.bp2ndreading}
                                                                     onChange={handleChange}
                                                                 />
@@ -657,53 +1145,58 @@ export default function AddPatientPhilPEN() {
                                                                 </h1>
 
                                                                 <RadioField
-                                                                    label="Current smoker"
+labelClassName={TWO_LINE_LABEL}
+label="Current smoker"
                                                                     name="currentsmoker"
                                                                     className="min-w-0 w-full"
                                                                     value={form.currentsmoker}
                                                                     onChange={handleChange}
-                                                                    options={[
-                                                                        { value: "yes", label: "Yes" },
-                                                                        { value: "no", label: "No" },
-                                                                    ]}
+                                                                    options={YES_NO}
                                                                 />
 
-                                                                <RadioField
-                                                                    label="If yes, how many years smoking?"
-                                                                    name="durationsmoking"
-                                                                    className={`min-w-0 w-full ${form.currentsmoker === "yes" ? "visible" : "invisible"}`}
-                                                                    value={form.durationsmoking}
-                                                                    onChange={handleChange}
-                                                                    options={[
-                                                                        { value: "less_than_1_year", label: "Less than 1 year" },
-                                                                        { value: "1_to_5_years", label: "1 to 5 years" },
-                                                                        { value: "more_than_5_years", label: "More than 5 years" },
-                                                                    ]}
-                                                                />
+                                                                <DependentGroup disabled={form.currentsmoker !== "yes"}>
+                                                                    <RadioField
+labelClassName={TWO_LINE_LABEL}
+label="If yes, how many years smoking?"
+                                                                        name="durationsmoking"
+                                                                        className="min-w-0 w-full"
+                                                                        value={form.durationsmoking}
+                                                                        onChange={handleChange}
+                                                                        options={[
+                                                                            { value: "less_than_1_year", label: "Less than 1 year" },
+                                                                            { value: "1_to_5_years", label: "1 to 5 years" },
+                                                                            { value: "more_than_5_years", label: "More than 5 years" },
+                                                                        ]}
+                                                                    />
+                                                                </DependentGroup>
 
                                                                 <RadioField
-                                                                    label="Previous smoker but subsequently discontinued"
+labelClassName={TWO_LINE_LABEL}
+label="Previous smoker but subsequently discontinued"
                                                                     name="formersmoker"
                                                                     className="min-w-0 w-full"
                                                                     value={form.formersmoker}
                                                                     onChange={handleChange}
-                                                                    options={[
-                                                                        { value: "yes", label: "Yes" },
-                                                                        { value: "no", label: "No" },
-                                                                    ]}
+                                                                    options={YES_NO}
                                                                 />
 
-                                                                <RadioField
-                                                                    label="Intake of >1 standard alcoholic drink per day?"
-                                                                    name="heavy_alcohol"
-                                                                    className="min-w-0 w-full"
-                                                                    value={form.heavy_alcohol}
-                                                                    onChange={handleChange}
-                                                                    options={[
-                                                                        { value: "yes", label: "Yes" },
-                                                                        { value: "no", label: "No" },
-                                                                    ]}
-                                                                />
+                                                                <DependentGroup
+                                                                    disabled={form.currentsmoker !== "yes" && form.formersmoker !== "yes"}
+                                                                >
+                                                                    <RadioField
+labelClassName={TWO_LINE_LABEL}
+label="Type of nicotine product consumed"
+                                                                        name="nicotine_type"
+                                                                        className="min-w-0 w-full"
+                                                                        value={form.nicotine_type}
+                                                                        onChange={handleChange}
+                                                                        options={[
+                                                                            { value: "vape", label: "Vape" },
+                                                                            { value: "tobacco", label: "Tobacco" },
+                                                                            { value: "both", label: "Both" },
+                                                                        ]}
+                                                                    />
+                                                                </DependentGroup>
 
                                                                 {/* LIFESTYLE & DIET */}
                                                                 <hr className="col-span-full border-gray-300" />
@@ -713,347 +1206,301 @@ export default function AddPatientPhilPEN() {
                                                                 </h1>
 
                                                                 <RadioField
-                                                                    label="Physical exercise?"
+labelClassName={TWO_LINE_LABEL}
+label="Physical exercise?"
                                                                     name="exercise"
                                                                     className="min-w-0 w-full"
                                                                     value={form.exercise}
                                                                     onChange={handleChange}
-                                                                    options={[
-                                                                        { value: "yes", label: "Yes" },
-                                                                        { value: "no", label: "No" },
-                                                                    ]}
+                                                                    options={YES_NO}
                                                                 />
 
-                                                                <RadioField
-                                                                    label="How often is physical exercise done?"
-                                                                    name="freqex"
-                                                                    className="min-w-0 w-full"
-                                                                    value={form.freqex}
-                                                                    onChange={handleChange}
-                                                                    options={[
-                                                                        { value: "up_to_3_per_week", label: "Up to 3 per week" },
-                                                                        { value: "3_or_more_per_week", label: "3 or more per week" },
-                                                                    ]}
-                                                                />
+                                                                <DependentGroup disabled={form.exercise !== "yes"}>
+                                                                    <RadioField
+labelClassName={TWO_LINE_LABEL}
+label="How often is physical exercise done?"
+                                                                        name="freqex"
+                                                                        className="min-w-0 w-full"
+                                                                        value={form.freqex}
+                                                                        onChange={handleChange}
+                                                                        options={[
+                                                                            { value: "up_to_3_per_week", label: "Up to 3 per week" },
+                                                                            { value: "3_or_more_per_week", label: "3 or more per week" },
+                                                                        ]}
+                                                                    />
+                                                                </DependentGroup>
 
                                                                 <RadioField
-                                                                    label="Intake of well-balanced diet (vegetables, fruits, meat, fish)?"
+labelClassName={TWO_LINE_LABEL}
+label="Intake of well-balanced diet (vegetables, fruits, meat, fish)?"
                                                                     name="balanced_diet"
                                                                     className="min-w-0 w-full"
                                                                     value={form.balanced_diet}
                                                                     onChange={handleChange}
-                                                                    options={[
-                                                                        { value: "yes", label: "Yes" },
-                                                                        { value: "no", label: "No" },
-                                                                    ]}
+                                                                    options={YES_NO}
                                                                 />
 
                                                                 <RadioField
-                                                                    label="Do you sleep >6 hours per day?"
+labelClassName={TWO_LINE_LABEL}
+label="Do you sleep >6 hours per day?"
                                                                     name="sleeps_6_hours"
                                                                     className="min-w-0 w-full"
                                                                     value={form.sleeps_6_hours}
                                                                     onChange={handleChange}
-                                                                    options={[
-                                                                        { value: "yes", label: "Yes" },
-                                                                        { value: "no", label: "No" },
-                                                                    ]}
+                                                                    options={YES_NO}
                                                                 />
 
+                                                                <RadioField
+labelClassName={TWO_LINE_LABEL}
+label="Intake of >1 standard alcoholic drink per day?"
+                                                                    name="heavy_alcohol"
+                                                                    className="min-w-0 w-full"
+                                                                    value={form.heavy_alcohol}
+                                                                    onChange={handleChange}
+                                                                    options={YES_NO}
+                                                                />
                                                             </div>
                                                         </div>
                                                     </>
 
-                                                    <div className="col-span-12 grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-3 px-4 uppercase">
+                                                    <div className="col-span-12 grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md p-3 sm:p-4 uppercase">
                                                         <div className="col-span-12 flex items-center gap-2 pb-1.5 border-b border-slate-300">
                                                             <ClipboardPenLine className="h-6 w-6 shrink-0 text-blue-600" />
-                                                            <h1 className="normal-case text-base font-bold tracking-wide text-slate-800">
-                                                            Screening and Medicine Provision
+                                                            <h1 className="normal-case text-sm font-bold tracking-wide text-slate-800">
+                                                                Screening and Medicine Provision
                                                             </h1>
                                                         </div>
 
-                                                        <SelectField
-                                                            label="Hypertension Status"
-                                                            name="htn_status"
-                                                            value={form.htn_status}
-                                                            className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                            onChange={(e) => {
-                                                            const val = e.target.value;
-                                                            setForm({
-                                                                ...form,
-                                                                htn_status: val,
-                                                                htn_systolic2: val === "Newly Diagnosed" ? form.htn_systolic2 : "",
-                                                                htn_diastolic2: val === "Newly Diagnosed" ? form.htn_diastolic2 : "",
-                                                            });
-                                                            }}
-                                                            options={[
-                                                            { value: "Known Hypertensive", label: "Known Hypertensive" },
-                                                            { value: "Newly Diagnosed", label: "Newly Diagnosed" },
-                                                            ]}
-                                                        />
-
-                                                        <div className="col-span-6 sm:col-span-3 lg:col-span-4 flex items-end gap-1">
-                                                            <Field
-                                                            label="1st Reading (Sys)"
-                                                            placeholder="BP"
-                                                            className="w-full min-w-0 "
-                                                            name="htn_systolic1"
-                                                            value={form.htn_systolic1}
-                                                            onChange={handleChange}
-                                                            type="number"
-                                                            min="1"
-                                                            step="1"
-                                                            />
-                                                            <span className="h-10 flex items-center text-lg font-semibold text-slate-600 select-none">
-                                                            /
-                                                            </span>
-                                                            <Field
-                                                            label="1st Reading (Dia)"
-                                                            placeholder="BP"
-                                                            className="w-full min-w-0"
-                                                            name="htn_diastolic1"
-                                                            value={form.htn_diastolic1}
-                                                            onChange={handleChange}
-                                                            type="number"
-                                                            min="1"
-                                                            step="1"
-                                                            />
-                                                        </div>
-
-                                                        <div
-                                                            className={`col-span-6 sm:col-span-3 lg:col-span-4 flex items-end gap-1 transition-opacity ${
-                                                            form.htn_status !== "Newly Diagnosed"
-                                                                ? "pointer-events-none select-none opacity-65"
-                                                                : ""
-                                                            }`}
-                                                        >
-                                                            <Field
-                                                            label="2nd Reading (Sys)"
-                                                            placeholder="BP"
-                                                            className="w-full min-w-0"
-                                                            name="htn_systolic2"
-                                                            value={form.htn_systolic2}
-                                                            disabled={form.htn_status !== "Newly Diagnosed"}
-                                                            onChange={handleChange}
-                                                            type="number"
-                                                            min="1"
-                                                            step="1"
-                                                            />
-                                                            <span className="h-10 flex items-center text-lg font-semibold text-slate-600 select-none">
-                                                            /
-                                                            </span>
-                                                            <Field
-                                                            label="2nd Reading (Dia)"
-                                                            placeholder="BP"
-                                                            className="w-full min-w-0"
-                                                            name="htn_diastolic2"
-                                                            value={form.htn_diastolic2}
-                                                            disabled={form.htn_status !== "Newly Diagnosed"}
-                                                            onChange={handleChange}
-                                                            type="number"
-                                                            min="1"
-                                                            step="1"
-                                                            />
-                                                        </div>
-                                                        <SelectField
-                                                            label="Result"
-                                                            className="col-span-6 sm:col-span-2 lg:col-span-4"
-                                                            name="Result"
-                                                            value={form.Result}
-                                                            onChange={handleChange}
-                                                            options={[
-                                                            { value: "1", label: "1 - > 140/90 mmHg " },
-                                                            { value: "0", label: "0 - < 140/90 mmHg" },
-                                                            ]}
-                                                        />
-                                                        <Field
-                                                            label="Completed Screening Date"
-                                                            type="date"
-                                                            className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                            name="completed_screening_date"
-                                                            value={form.completed_screening_date}
-                                                            onChange={handleChange}
-                                                        />
-                                                        <div className= "col-span-12"/>
-                                                        <SelectField
-                                                            label="Medication Needed per Month"
-                                                            className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                            name="Medication"
-                                                            value={form.Medication}
-                                                            onChange={(e) => {
-                                                                const val = e.target.value;
-                                                                setForm({
-                                                                ...form,
-                                                                Medication: val,
-                                                                initialMedNeeds: val === "1" ? form.initialMedNeeds : "",
-                                                                changedPrescription: val === "0" ? form.changedPrescription : "",
-                                                                });
-                                                            }}
-                                                            options={[
-                                                                { value: "1", label: "1 - Initial Needs" },
-                                                                { value: "0", label: "0 - Changed Prescription" },
-                                                            ]}
-                                                            />
-
-                                                        <Field
-                                                            label={
-                                                                form.Medication === "0"
-                                                                ? "Changed Prescription"
-                                                                : "Initial Needs of Medication"
-                                                            }
-                                                            type="text"
-                                                            className={`col-span-12 sm:col-span-6 lg:col-span-4 transition-opacity ${
-                                                                form.Medication !== "1" && form.Medication !== "0"
-                                                                ? "pointer-events-none select-none opacity-65"
-                                                                : ""
-                                                            }`}
-                                                            name={form.Medication === "0" ? "changedPrescription" : "initialMedNeeds"}
-                                                            value={
-                                                                form.Medication === "0"
-                                                                ? form.changedPrescription
-                                                                : form.initialMedNeeds
-                                                            }
-                                                            disabled={form.Medication !== "1" && form.Medication !== "0"}
-                                                            onChange={handleChange}
-                                                            placeholder={
-                                                                form.Medication === "0"
-                                                                ? "Enter changed prescription..."
-                                                                : "Enter initial medication needs..."
-                                                            }
-                                                            />
-                                                     <div className="col-span-12 grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-3 px-4 uppercase">
-                                                        <div className="col-span-12 flex items-center gap-2 pb-1.5 border-b border-slate-300">
-                                                            <ClipboardPenLine className="h-6 w-6 shrink-0 text-blue-600" />
+                                                    <div className="col-span-12 grid grid-cols-12 gap-4">
+                                                        <div className="col-span-12 flex items-center gap-2 pb-1.5 ">
+                                                            {/* <ClipboardPenLine className="h-6 w-6 shrink-0 text-blue-600" /> */}
                                                             <h1 className="normal-case text-base font-bold tracking-wide text-slate-800">
                                                                 Hypertension
                                                             </h1>
                                                         </div>
-                                                         <SelectField
-                                                            label="AntiHypertensive Medication"
-                                                            className="col-span-6 sm:col-span-2 lg:col-span-3"
-                                                            name="Antihypmed"
-                                                            value={form.Antihypmed}
-                                                            onChange={handleChange}
-                                                            options={[
-                                                            { value: "Jan", label: "January " },
-                                                            { value: "Feb", label: "February" },
-                                                            { value: "March", label: "March" },
-                                                            { value: "Apr", label: "April" },
-                                                            { value: "May", label: "May" },
-                                                            { value: "June", label: "June" },
-                                                            { value: "July", label: "July" },
-                                                            { value: "Aug", label: "August" },
-                                                            { value: "Sep", label: "September" },
-                                                            { value: "Oct", label: "October" },
-                                                            { value: "Nov", label: "Novermber" },
-                                                            { value: "Dec", label: "December" },
-                                                            ]}
-                                                        />    
-                                                        <Field
-                                                            label="Provided by Facility (PBF)"
-                                                            placeholder="No."
-                                                            className="col-span-12 sm:col-span-6 lg:col-span-3"
-                                                            name="PBF"
-                                                            value={form.PBF}
-                                                            onChange={handleChange}
+
+                                                        {/* Row 1: screening date */}
+                                                        <div className="col-span-12 grid grid-cols-12 gap-4">
+                                                            <Field
+                                                                label="Completed Screening Date"
+                                                                type="date"
+                                                                className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                                name="completed_screening_date"
+                                                                value={form.completed_screening_date}
+                                                                onChange={handleChange}
+                                                            />
+                                                        </div>
+
+                                                        {/* Row 2: status + BP readings */}
+                                                        <div className="col-span-12 grid grid-cols-12 items-end gap-4">
+                                                            <SelectField
+                                                                label="Hypertension Status"
+                                                                name="htn_status"
+                                                                value={form.htn_status}
+                                                                className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                                onChange={(e) => {
+                                                                    const val = e.target.value;
+                                                                    setForm((prev) => ({
+                                                                        ...prev,
+                                                                        htn_status: val,
+                                                                        htn_systolic2: val === "Newly Diagnosed" ? prev.htn_systolic2 : "",
+                                                                        htn_diastolic2: val === "Newly Diagnosed" ? prev.htn_diastolic2 : "",
+                                                                    }));
+                                                                }}
+                                                                options={[
+                                                                    { value: "Known Hypertensive", label: "Known Hypertensive" },
+                                                                    { value: "Newly Diagnosed", label: "Newly Diagnosed" },
+                                                                ]}
+                                                            />
+
+                                                            <FieldGroup label="1st Reading" className="col-span-12 sm:col-span-6 lg:col-span-4">
+                                                            <Field
+                                                                aria-label="1st reading systolic"
+                                                                placeholder="Sys"
+                                                                className="w-full"
+                                                                name="htn_systolic1"
+                                                                value={form.htn_systolic1}
+                                                                onChange={handleChange}
+                                                                type="number"
+                                                                min="1"
+                                                                step="1"
+                                                            />
+                                                            <span className="select-none text-lg font-semibold text-slate-600">/</span>
+                                                            <Field
+                                                                aria-label="1st reading diastolic"
+                                                                placeholder="Dia"
+                                                                className="w-full"
+                                                                name="htn_diastolic1"
+                                                                value={form.htn_diastolic1}
+                                                                onChange={handleChange}
+                                                                type="number"
+                                                                min="1"
+                                                                step="1"
+                                                            />
+                                                            </FieldGroup>
+
+                                                            <FieldGroup
+                                                                label="2nd Reading"
+                                                                className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                                disabled={form.htn_status !== "Newly Diagnosed"}
+                                                            >
+                                                            <Field
+                                                                aria-label="2nd reading systolic"
+                                                                placeholder="Sys"
+                                                                className="w-full"
+                                                                name="htn_systolic2"
+                                                                value={form.htn_systolic2}
+                                                                onChange={handleChange}
+                                                                type="number"
+                                                                min="1"
+                                                                step="1"
+                                                            />
+                                                            <span className="select-none text-lg font-semibold text-slate-600">/</span>
+                                                            <Field
+                                                                aria-label="2nd reading diastolic"
+                                                                placeholder="Dia"
+                                                                className="w-full"
+                                                                name="htn_diastolic2"
+                                                                value={form.htn_diastolic2}
+                                                                onChange={handleChange}
+                                                                type="number"
+                                                                min="1"
+                                                                step="1"
+                                                            />
+                                                            </FieldGroup>
+                                                        </div>
+
+                                                        {/* Row 3: result, calculated from the BP readings above; not user-editable. */}
+                                                        <div className="col-span-12 grid grid-cols-12 gap-4">
+                                                            <SelectField
+                                                                label="Result"
+                                                                className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                                name="Result"
+                                                                value={htnResult}
+                                                                disabled
+                                                                options={[
+                                                                    { value: "1", label: "1 - > 140/90 mmHg" },
+                                                                    { value: "0", label: "0 - \u2264 140/90 mmHg" },
+                                                                ]}
+                                                            />
+                                                        </div>
+
+                                                        <div className="col-span-12 grid grid-cols-12 gap-4 pt-2">
+                                                            <h2 className="col-span-12 normal-case text-sm font-semibold tracking-wide text-slate-700">
+                                                                Medication Needed per Month
+                                                            </h2>
+                                                            <Field
+                                                                label="Initial Needs of Medication"
+                                                                type="text"
+                                                                className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                                name="initialMedNeeds"
+                                                                value={form.initialMedNeeds}
+                                                                onChange={handleChange}
+                                                                placeholder="Enter initial medication needs..."
+                                                            />
+                                                            <Field
+                                                                label="Change in Prescription"
+                                                                type="text"
+                                                                className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                                name="changedPrescription"
+                                                                value={form.changedPrescription}
+                                                                onChange={handleChange}
+                                                                placeholder="Enter changed prescription..."
+                                                            />
+                                                        </div>
+
+                                                        <MedicationRows
+                                                            section="htn"
+                                                            medLabel="AntiHypertensive Medication"
+                                                            rows={htnMeds}
+                                                            onChange={(id, patch) => updateMedRow(setHtnMeds, id, patch)}
+                                                            onAdd={() => addMedRow(setHtnMeds)}
+                                                            onRemove={(id) => removeMedRow(setHtnMeds, id)}
                                                         />
-                                                        <Field
-                                                            label="Out of Pocket"
-                                                            placeholder="No."
-                                                            className="col-span-12 sm:col-span-6 lg:col-span-3"
-                                                            name="OOP"
-                                                            value={form.OOP}
-                                                            onChange={handleChange}
-                                                        />
-                                                        <RadioField
-                                                            label="If PBF is 60% above"
-                                                            name="both"
-                                                            className="col-span-3 lg:col-span-2"
-                                                            value={form.both}
-                                                            onChange={handleChange}
-                                                            options={[
-                                                                { value: "Both", label: "Both" },
-                                                            ]}
-                                                        />
-                                                        <div className="col-span-12 grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md py-3 px-4 uppercase">
-                                                        <div className="col-span-12 flex items-center gap-2 pb-1.5 border-b border-slate-300">
-                                                            <ClipboardPenLine className="h-6 w-6 shrink-0 text-blue-600" />
+                                                    </div>
+
+                                                    <div className="col-span-12 grid grid-cols-12 gap-4 pt-2">
+                                                        <div className="col-span-12 flex items-center gap-2 pb-1.5 border-t border-slate-300">
+                                                            {/* ClipboardPenLine className="h-6 w-6 shrink-0 text-blue-600" /> */}
                                                             <h1 className="normal-case text-base font-bold tracking-wide text-slate-800">
-                                                                Type 2 Diabetes Millitus
+                                                                Type 2 Diabetes Mellitus
                                                             </h1>
                                                         </div>
+
+                                                        {/* Blood sugar readings, stacked */}
+                                                        <div className="col-span-12 sm:col-span-6 lg:col-span-4 grid grid-cols-1 gap-4">
+                                                            <FieldGroup label="1st Reading">
                                                         <SelectField
-                                                            label="Result"
-                                                            name="diabresult"
-                                                            value={form.diab_result}
-                                                            className="col-span-12 sm:col-span-6 lg:col-span-3"
+                                                            aria-label="Blood sugar test type 1"
+                                                            className="w-full"
+                                                            name="bs1_type"
+                                                            value={form.bs1_type}
                                                             onChange={handleChange}
-                                                            options={[
-                                                            {
-                                                                value: "1",
-                                                                label: "1 - Positive",
-                                                            },
-                                                            {
-                                                                value: "0",
-                                                                label: "0 - Negative",
-                                                            },
-                                                            ]}
-                                                        />
-                                                        <div className="col-span-12"/>
-                                                        <SelectField
-                                                            label="Antidiabetic Medication"
-                                                            className="col-span-6 sm:col-span-2 lg:col-span-3"
-                                                            name="antidiabmed"
-                                                            value={form.antidiabmed}
-                                                            onChange={handleChange}
-                                                            options={[
-                                                            { value: "Jan", label: "January " },
-                                                            { value: "Feb", label: "February" },
-                                                            { value: "March", label: "March" },
-                                                            { value: "Apr", label: "April" },
-                                                            { value: "May", label: "May" },
-                                                            { value: "June", label: "June" },
-                                                            { value: "July", label: "July" },
-                                                            { value: "Aug", label: "August" },
-                                                            { value: "Sep", label: "September" },
-                                                            { value: "Oct", label: "October" },
-                                                            { value: "Nov", label: "Novermber" },
-                                                            { value: "Dec", label: "December" },
-                                                            ]}
-                                                        />    
-                                                        <Field
-                                                            label="Provided by Facility (PBF)"
-                                                            placeholder="No."
-                                                            className="col-span-12 sm:col-span-6 lg:col-span-3"
-                                                            name="diabpbf"
-                                                            value={form.diabpbf}
-                                                            onChange={handleChange}
+                                                            options={BLOOD_SUGAR_TYPES}
                                                         />
                                                         <Field
-                                                            label="Out of Pocket"
-                                                            placeholder="No."
-                                                            className="col-span-12 sm:col-span-6 lg:col-span-3"
-                                                            name="diaboop"
-                                                            value={form.diaboop}
+                                                            aria-label="Blood sugar value 1"
+                                                            placeholder="mg/dL"
+                                                            className="w-full"
+                                                            name="bs1_value"
+                                                            value={form.bs1_value}
                                                             onChange={handleChange}
+                                                            error={positiveError(form.bs1_value)}
+                                                            type="number"
+                                                            min="0"
+                                                            step="any"
                                                         />
-                                                        <RadioField
-                                                            label="If PBF is 60% above"
-                                                            name="diabboth"
-                                                            className="col-span-3 lg:col-span-2"
-                                                            value={form.diabboth}
+                                                    </FieldGroup>
+                                                            <FieldGroup label="Repeat">
+                                                        <SelectField
+                                                            aria-label="Blood sugar test type 2"
+                                                            className="w-full"
+                                                            name="bs2_type"
+                                                            value={form.bs2_type}
                                                             onChange={handleChange}
-                                                            options={[
-                                                                { value: "Both", label: "Both" },
-                                                            ]}
+                                                            options={BLOOD_SUGAR_TYPES}
                                                         />
-                                                        
+                                                        <Field
+                                                            aria-label="Blood sugar value 2"
+                                                            placeholder="mg/dL"
+                                                            className="w-full"
+                                                            name="bs2_value"
+                                                            value={form.bs2_value}
+                                                            onChange={handleChange}
+                                                            error={positiveError(form.bs2_value)}
+                                                            type="number"
+                                                            min="0"
+                                                            step="any"
+                                                        />
+                                                    </FieldGroup>
+                                                        </div>
 
+                                                        {/* Result, calculated from the blood sugar levels above; not user-editable. */}
+                                                        <div className="col-span-12 grid grid-cols-12 gap-4">
+                                                            <SelectField
+                                                                label="Result"
+                                                                name="diab_result"
+                                                                value={diabResult}
+                                                                disabled
+                                                                className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                                options={[
+                                                                    { value: "1", label: "1 - Positive" },
+                                                                    { value: "0", label: "0 - Negative" },
+                                                                ]}
+                                                            />
+                                                        </div>
 
-                                                       </div> 
+                                                        <MedicationRows
+                                                            section="diab"
+                                                            medLabel="Antidiabetic Medication"
+                                                            rows={diabMeds}
+                                                            onChange={(id, patch) => updateMedRow(setDiabMeds, id, patch)}
+                                                            onAdd={() => addMedRow(setDiabMeds)}
+                                                            onRemove={(id) => removeMedRow(setDiabMeds, id)}
+                                                        />
+                                                    </div>
                                                     </div>
                                                 </div>
-                                            </div>
                                             )}
                                         </div>
                                     </div>
@@ -1063,23 +1510,20 @@ export default function AddPatientPhilPEN() {
                     })}
                 </section>
 
-                <footer className="flex items-center justify-between border-t border-[#e2ded2] px-6 py-4">
+                <footer className="flex flex-col-reverse gap-3 border-t border-[#e2ded2] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
                     <button
                         className="w-full rounded-lg border px-4 py-2 text-sm font-medium text-white bg-blue-500 hover:bg-blue-700 sm:w-auto"
-                        onClick={() => { setForm(EMPTY_FIELDS) }}
+                        onClick={resetForm}
                     >
                         Clear form
                     </button>
-                    <div className="flex gap-3">
+                    <div className="flex w-full gap-3 sm:w-auto">
                         <button
-                            className="rounded-lg bg-blue-500 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-700"
-                            onClick={async () => {7
-                                if (!isComplete) return;
-                                const ok = await submitFieldData();
-                                if (ok) setForm(EMPTY_FIELDS);
-                            }}
+                            className="w-full rounded-lg bg-blue-500 px-4 py-2 text-sm sm:w-auto font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-700"
+                            onClick={handleSaveEntry}
+                            disabled={isSaving}
                         >
-                            Save entry
+                            {isSaving ? "Saving..." : "Save entry"}
                         </button>
                     </div>
                 </footer>

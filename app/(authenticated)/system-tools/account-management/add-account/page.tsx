@@ -3,6 +3,13 @@
 import React, { useState } from "react";
 import { Users, UserRound, Contact, ShieldCheck } from "lucide-react";
 import BannerCard from "@/components/layout/banner-card";
+import { createAdminClient } from "@/lib/supabase/admin";
+import ModalWarn from "@/components/shared/ModalWarning";
+import { createUser } from "./actions";
+import { createClient } from "@/lib/supabase/client";
+import DatabaseInterface from "@/lib/utils/db/DatabaseInterface";
+import SupabaseDB from "@/lib/utils/db/SupabaseDB";
+import { formatWeekNumber } from "react-day-picker";
 
 const PARTS = [
   {
@@ -97,9 +104,12 @@ const EMPTY_FIELDS = {
   confirm_password: "",
 };
 
+const BUTTON_STYLES = `w-full h-fit py-2 px-1 border border-2 border-gray rounded-xl`;
+
 export default function AddAccountPage() {
   const [active, setActive] = useState(1);
   const [form, setForm] = useState(EMPTY_FIELDS);
+  const [saveConfirm, setSaveConfirm] = useState(false);
 
   function handleChange(
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
@@ -114,8 +124,10 @@ export default function AddAccountPage() {
     setActive(id);
   }
 
+  const [submitClicked, setSubmitClicked] = useState(false);
+
   return (
-    <div className="flex flex-col gap-4 p-6 px-6">
+    <div className="flex flex-col w-full h-full gap-4 p-6 px-6">
       <BannerCard
         img={{ src: "/static/maderan-card.png", alt: "Add Account banner" }}
         icon={<Users className="h-24 w-24 stroke-1" />}
@@ -307,6 +319,78 @@ export default function AddAccountPage() {
           </article>
         );
       })}
+
+      <footer className="flex flex-row h-fit w-full mt-auto">
+        <ModalWarn state={saveConfirm} stateUpdater={setSaveConfirm} 
+        content={
+          <div className={`w-80 max-w-lg h-fit bg-gray-100 rounded-3xl px-9 py-6 mx-4
+          ${saveConfirm ? "visible opacity-100 scale-100" : "invisible opacity-0 scale-90"} transition-transform duration-200 ease-in-out`}>
+            <header>
+              <h1 className="px-6 text-center">
+                Are you sure you want to add this new account?
+              </h1>
+            </header>
+
+            <div className="grid grid-cols-2 w-full h-fit mt-10 gap-4">
+              <button className={`${BUTTON_STYLES}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setSaveConfirm(false);
+              }}>
+                No
+              </button>
+
+              <button className={`${BUTTON_STYLES} bg-blue-300 ${submitClicked ? "disabled" : ""}`}
+              onClick={async (e) => {
+                e.stopPropagation();
+                setSubmitClicked(true);
+
+                const supabase = createClient();
+                const db: DatabaseInterface = new SupabaseDB(supabase);
+                
+                const data = await createUser(
+                  form.email,
+                  form.password
+                );
+
+                const { data: pubData, error: pubError } = await db.insert(
+                  "users",
+                  {
+                    full_name: form.first_name + form.middle_name + form.last_name + form.suffix,
+                    contact_number: form.contactnum,
+                    role: form.Role
+                  }
+                );
+
+                if(process.env.NODE_ENV === "development") console.log("User created", pubData);
+                setSaveConfirm(false);
+              }}>
+                Yes
+              </button>
+            </div>
+          </div>
+        }/>
+        <button className="ml-auto rounded-lg bg-blue-500 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-700"
+        onClick={() => {
+          if (form.password.length < 8) {
+            alert("Password must be equal or greater than 8 characters");
+            return;
+          }
+
+          if (form.password !== form.confirm_password) {
+            alert("Password does not match.");
+            return;
+          }
+          else if (!form.password || !form.confirm_password) {
+            alert("Please enter a password.");
+            return;
+          }
+
+          setSaveConfirm(true);
+        }}>
+          Save
+        </button>
+      </footer>
     </div>
   );
 }

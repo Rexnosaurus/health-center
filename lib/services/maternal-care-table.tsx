@@ -72,11 +72,7 @@ export default function MaternalTable({
               </td>
               <td className="whitespace-nowrap px-2 py-2">
                 {r.ancVisits} / 8
-                {r.ancHighBp && (
-                  <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs font-semibold text-red-700">
-                    High BP
-                  </span>
-                )}
+                
               </td>
               <td className="whitespace-nowrap px-2 py-2">{r.pncVisits} / 4</td>
               <td className="px-2 py-2">
