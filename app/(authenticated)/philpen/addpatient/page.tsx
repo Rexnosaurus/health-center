@@ -7,27 +7,37 @@ import AuthenticationInterface from "@/lib/utils/auth/AuthenticationInterface";
 import SupabaseAuth from "@/lib/utils/auth/SupabaseAuth";
 import { Field, SelectField, RadioField, FieldGroup, DependentGroup } from "@/components/forms/form-fields";
 import BannerCard from "@/components/layout/banner-card";
-import { FileUser, FileExclamationPoint, HeartPulse, ClipboardPenLine } from "lucide-react";
+import {
+  FileUser,
+  FileExclamationPoint,
+  HeartPulse,
+  Cross,
+  Cigarette,
+  CookingPot,
+  Groceries,
+  FlaskConical,
+  ClipboardPenLine,
+} from "lucide-react";
 import { startTransition } from "react";
 
 const supabase = createClient();
 const db: DatabaseInterface = new SupabaseDB(supabase);
 
 const PARTS = [
-    {
-        id: 1,
-        title: "Patient header",
-        heading: "Client information",
-        hint: "No., name, address, birth date, sex",
-        icon: FileUser,
-    },
-    {
-        id: 2,
-        title: "PhilPEN risk assessment",
-        heading: "PhilPEN risk assessment",
-        hint: "Risk factors, BP, BMI",
-        icon: FileExclamationPoint,
-    },
+  {
+    id: 1,
+    title: "Patient header",
+    heading: "Client information",
+    hint: "No., name, address, birth date, sex",
+    icon: FileUser,
+  },
+  {
+    id: 2,
+    title: "PhilPEN risk assessment",
+    heading: "PhilPEN risk assessment",
+    hint: "Risk factors, BP, BMI",
+    icon: FileExclamationPoint,
+  },
 ];
 
 
@@ -59,32 +69,34 @@ const MONTH_OPTIONS = [
 ];
 
 const EMPTY_FIELDS = {
-    // Client information
-    assessment_date: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }),
-    patient_no: "",
-    last_name: "",
-    first_name: "",
-    middle_name: "",
-    suffix: "",
-    address: "",
-    birth_date: "",
-    sex: "",
-    height_cm: "",
-    weight_kg: "",
-    contact_number: "",
-    patient_id: "",
+  // Client information
+  assessment_date: new Date().toLocaleDateString("en-CA", {
+    timeZone: "Asia/Manila",
+  }),
+  patient_no: "",
+  last_name: "",
+  first_name: "",
+  middle_name: "",
+  suffix: "",
+  address: "",
+  birth_date: "",
+  sex: "",
+  height_cm: "",
+  weight_kg: "",
+  contact_number: "",
+  patient_id: "",
 
-    // Medical history
-    hxheartattack: "",
-    hxheartattackfamily: "",
-    hypertension: "",
-    onmeds_hypertension: "",
-    diabetes: "",
-    onmeds_diabetes: "",
-    high_cholesterol: "",
-    onmeds_cholesterol: "",
-    bp1streading: "",
-    bp2ndreading: "",
+  // Medical history
+  hxheartattack: "",
+  hxheartattackfamily: "",
+  hypertension: "",
+  onmeds_hypertension: "",
+  diabetes: "",
+  onmeds_diabetes: "",
+  high_cholesterol: "",
+  onmeds_cholesterol: "",
+  bp1streading: "",
+  bp2ndreading: "",
 
     // Lifestyle
     currentsmoker: "",
@@ -440,23 +452,23 @@ export default function AddPatientPhilPEN() {
     const htnResult = computeHtnResult(form);
     const diabResult = computeDiabResult(form);
 
-    const age = useMemo(() => {
-        if (!form.birth_date) return "";
-        const [y, m, d] = form.birth_date.split("-").map(Number);
-        if (!y || !m || !d) return "";
-        const today = new Date();
-        let years = today.getFullYear() - y;
-        const monthDiff = today.getMonth() + 1 - m;
-        if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < d)) {
-            years--;
-        }
-        return years >= 0 ? String(years) : "";
-    }, [form.birth_date]);
-
-    function getBMI() {
-        let h = form.height_cm;
-        let w = new Number(form.weight_kg);
+  const age = useMemo(() => {
+    if (!form.birth_date) return "";
+    const [y, m, d] = form.birth_date.split("-").map(Number);
+    if (!y || !m || !d) return "";
+    const today = new Date();
+    let years = today.getFullYear() - y;
+    const monthDiff = today.getMonth() + 1 - m;
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < d)) {
+      years--;
     }
+    return years >= 0 ? String(years) : "";
+  }, [form.birth_date]);
+
+  function getBMI() {
+    let h = form.height_cm;
+    let w = new Number(form.weight_kg);
+  }
 
     function handleChange(
         e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
@@ -474,19 +486,27 @@ export default function AddPatientPhilPEN() {
         setForm((prev) => {
             const next = { ...prev, [name]: value };
 
-            if (name === "hypertension" && value !== "yes") next.onmeds_hypertension = "";
-            if (name === "diabetes" && value !== "yes") next.onmeds_diabetes = "";
-            if (name === "high_cholesterol" && value !== "yes") next.onmeds_cholesterol = "";
-            if (name === "exercise" && value !== "yes") next.freqex = "";
+      if (name === "hypertension" && value !== "yes")
+        next.onmeds_hypertension = "";
+      if (name === "diabetes" && value !== "yes") next.onmeds_diabetes = "";
+      if (name === "high_cholesterol" && value !== "yes")
+        next.onmeds_cholesterol = "";
+      if (name === "exercise" && value !== "yes") next.freqex = "";
 
-            if (name === "currentsmoker") {
-                if (value !== "yes") next.durationsmoking = "";
-                else next.formersmoker = "no";
-            }
-            if (name === "formersmoker" && value === "yes") {
-                next.currentsmoker = "no";
-                next.durationsmoking = "";
-            }
+      if (name === "currentsmoker") {
+        if (value !== "yes") {
+          next.durationsmoking = "";
+          next.typeofproduct = "";
+        } else {
+          next.formersmoker = "no";
+        }
+      }
+
+      if (name === "formersmoker" && value === "yes") {
+        next.currentsmoker = "no";
+        next.durationsmoking = "";
+        next.typeofproduct = "";
+      }
 
             // Nicotine product only applies to current or previous smokers
             if (next.currentsmoker !== "yes" && next.formersmoker !== "yes") {
@@ -577,60 +597,81 @@ export default function AddPatientPhilPEN() {
     const total = PARTS.length;
     const pad = (n: number) => String(n).padStart(1, "0");
 
-    function goTo(id: number) {
-        setActive(id);
-    }
+  function goTo(id: number) {
+    setActive(id);
+  }
 
-    async function patientList(limit: number) {
-        console.log(limit);
-        const db: DatabaseInterface = new SupabaseDB(supabase);
-        const { data: rdata, error: rerror } = await (db as SupabaseDB).rpc(
-            "get_patients",
-            {
-                p_limit: limit,
-                p_offset: 0,
-            }
-        );
-        console.log(rdata);
-        if (rerror) {
-            console.log(rerror);
-            return [];
-        }
-        return rdata ?? [];
+  async function patientList(limit: number) {
+    console.log(limit);
+    const db: DatabaseInterface = new SupabaseDB(supabase);
+    const { data: rdata, error: rerror } = await (db as SupabaseDB).rpc(
+      "get_patients",
+      {
+        p_limit: limit,
+        p_offset: 0,
+      },
+    );
+    console.log(rdata);
+    if (rerror) {
+      console.log(rerror);
+      return [];
     }
+    return rdata ?? [];
+  }
 
-    async function getPatient() {
-        const db: DatabaseInterface = new SupabaseDB(supabase);
-        const { data, error } = await (db as SupabaseDB).rpc('exists_in_patients',
-            {
-                p_first_name: form.first_name,
-                p_middle_name: form.middle_name,
-                p_lastname: form.last_name,
-                p_suffix: form.suffix,
-                p_sex: form.sex,
-                p_birth_date: form.birth_date,
-            });
-        if (error) throw error;
-        return Boolean(data?.[0]);
+  async function getPatient() {
+    const db: DatabaseInterface = new SupabaseDB(supabase);
+    const { data, error } = await (db as SupabaseDB).rpc("exists_in_patients", {
+      p_first_name: form.first_name,
+      p_middle_name: form.middle_name,
+      p_lastname: form.last_name,
+      p_suffix: form.suffix,
+      p_sex: form.sex,
+      p_birth_date: form.birth_date,
+    });
+    if (error) throw error;
+    return Boolean(data?.[0]);
+  }
+
+  async function getPatientWithId() {
+    const db: DatabaseInterface = new SupabaseDB(supabase);
+    const { data, error } = await (db as SupabaseDB).rpc(
+      "exists_in_patients_return_id",
+      {
+        p_first_name: form.first_name.trim(),
+        p_middle_name: form.middle_name?.trim() || null,
+        p_lastname: form.last_name.trim(),
+        p_suffix: form.suffix?.trim() || null,
+        p_sex: form.sex,
+        p_birth_date: form.birth_date,
+      },
+    );
+    if (error) throw error;
+    return data ?? null;
+  }
+
+  async function insertPatient() {
+    const db: DatabaseInterface = new SupabaseDB(supabase);
+    const { data: patientId, error } = await (db as SupabaseDB).rpc(
+      "insert_someone",
+      {
+        p_first_name: form.first_name,
+        p_last_name: form.last_name,
+        p_middle_name: form.middle_name,
+        p_birth_date: form.birth_date,
+        p_suffix: form.suffix,
+        p_sex: form.sex,
+        p_contact_number: form.contact_number,
+        p_address: form.address,
+      },
+    );
+    if (error) {
+      console.log(error);
+      return [];
     }
-
-    async function getPatientWithId() {
-        const db: DatabaseInterface = new SupabaseDB(supabase);
-        const { data, error } = await (db as SupabaseDB).rpc(
-            "exists_in_patients_return_id",
-            {
-                p_first_name: form.first_name.trim(),
-                p_middle_name: form.middle_name?.trim() || null,
-                p_lastname: form.last_name.trim(),
-                p_suffix: form.suffix?.trim() || null,
-                p_sex: form.sex,
-                p_birth_date: form.birth_date
-            }
-        )
-        if (error) throw error;
-        return data ?? null;
-    }
-
+    console.log(patientId);
+    return patientId;
+  }
     async function insertPatient() {
         const db: DatabaseInterface = new SupabaseDB(supabase);
         const { data: patientId, error } = await (db as SupabaseDB).rpc('insert_someone', {
@@ -651,8 +692,8 @@ export default function AddPatientPhilPEN() {
         return patientId;
     }
 
-    async function submitFieldData() {
-        const orNull = (v: string) => (v === "" ? null : v);
+  async function submitFieldData() {
+    const orNull = (v: string) => (v === "" ? null : v);
 
         let patientId;
         if ((await getPatient())) {
@@ -738,8 +779,8 @@ export default function AddPatientPhilPEN() {
         if (form.exercise === "yes") required.push("freqex");
 
 
-        return required.filter((key) => form[key].trim() === "");
-    }
+    return required.filter((key) => form[key].trim() === "");
+  }
 
 
     const issues = collectIssues();
@@ -820,12 +861,12 @@ export default function AddPatientPhilPEN() {
                         </span>
                     </div>
 
-                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
-                        <div
-                            className="h-full rounded-full bg-blue-500 transition-all ease-in-out duration-500"
-                            style={{ width: `${(active / total) * 100}%` }}
-                        />
-                    </div>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
+            <div
+              className="h-full rounded-full bg-blue-500 transition-all ease-in-out duration-500"
+              style={{ width: `${(active / total) * 100}%` }}
+            />
+          </div>
 
                     <ul className="mt-4 space-y-1">
                         {PARTS.map((p) => {
@@ -948,32 +989,32 @@ export default function AddPatientPhilPEN() {
                                                         max={todayISO}
                                                     />
 
-                                                    <Field
-                                                        label="Age"
-                                                        className="col-span-1 sm:col-span-1 lg:col-span-1"
-                                                        value={age}
-                                                        readOnly
-                                                    />
+                          <Field
+                            label="Age"
+                            className="col-span-1 sm:col-span-1 lg:col-span-1"
+                            value={age}
+                            readOnly
+                          />
 
-                                                    <SelectField
-                                                        label="Sex"
-                                                        className="col-span-1 sm:col-span-1 lg:col-span-2"
-                                                        name="sex"
-                                                        value={form.sex}
-                                                        onChange={handleChange}
-                                                        options={[
-                                                            { value: "Male", label: "Male" },
-                                                            { value: "Female", label: "Female" },
-                                                        ]}
-                                                    />
+                          <SelectField
+                            label="Sex"
+                            className="col-span-1 sm:col-span-1 lg:col-span-2"
+                            name="sex"
+                            value={form.sex}
+                            onChange={handleChange}
+                            options={[
+                              { value: "Male", label: "Male" },
+                              { value: "Female", label: "Female" },
+                            ]}
+                          />
 
-                                                    <Field
-                                                        label="Complete address"
-                                                        className="col-span-2 sm:col-span-2 lg:col-span-12"
-                                                        name="address"
-                                                        value={form.address}
-                                                        onChange={handleChange}
-                                                    />
+                          <Field
+                            label="Complete address"
+                            className="col-span-2 sm:col-span-2 lg:col-span-12"
+                            name="address"
+                            value={form.address}
+                            onChange={handleChange}
+                          />
 
                                                     <Field
                                                         label="Contact Number"
@@ -1017,14 +1058,19 @@ export default function AddPatientPhilPEN() {
                                                 </div>
                                             )}
 
-                                            {p.id === 2 && (
-                                                <div className="space-y-4">
+                      {p.id === 2 && (
+                        <div className="space-y-4">
+                          <>
+                            {/* MEDICAL HISTORY */}
+                            <div className="bg-[#e1f0fb]/70 rounded-md p-3 sm:p-4 space-y-3 min-w-0">
+                              <div className="flex items-center gap-2">
+                                <Cross className="h-6 w-6 shrink-0 text-[#1677E8] fill-[#1677E8]" />
 
-                                                    <>
-                                                        {/* MEDICAL HISTORY */}
-                                                        <div className="bg-[#e1f0fb]/70 rounded-md p-3 sm:p-4 space-y-3 min-w-0">
-                                                            <h1 className="text-sm font-semibold">Medical History</h1>
-                                                            <hr className="border-black/30" />
+                                <h1 className="text-sm font-semibold">
+                                  Medical History
+                                </h1>
+                                <hr className="border-black/30" />
+                              </div>
 
                                                             <div className="grid grid-cols-1 sm:grid-cols-2 items-end gap-x-6 gap-y-5 min-w-0">
 
@@ -1109,10 +1155,15 @@ export default function AddPatientPhilPEN() {
                                                         </div>
 
 
-                                                        {/* LIFESTYLE & VITALS */}
-                                                        <div className="bg-[#e1f0fb]/70 rounded-md p-3 sm:p-4 space-y-3 min-w-0">
-                                                            <h1 className="text-sm font-semibold">Lifestyle & Vitals</h1>
-                                                            <hr className="border-black/30" />
+                            {/* LIFESTYLE & VITALS */}
+                            <div className="bg-[#e1f0fb]/70 rounded-md p-3 sm:p-4 space-y-3 min-w-0">
+                              <div className="flex items-center gap-2">
+                                <HeartPulse className="h-6 w-6 shrink-0 text-[#1677E8]" />
+                                <h1 className="text-sm font-semibold">
+                                  Lifestyle & Vitals
+                                </h1>
+                                <hr className="border-black/30" />
+                              </div>
 
                                                             <div className="grid grid-cols-1 sm:grid-cols-2 items-start gap-x-6 gap-y-5 min-w-0">
 
@@ -1137,12 +1188,16 @@ export default function AddPatientPhilPEN() {
                                                                     onChange={handleChange}
                                                                 />
 
-                                                                {/* SMOKING HISTORY */}
-                                                                <hr className="col-span-full border-gray-300" />
+                                {/* SMOKING HISTORY */}
 
-                                                                <h1 className="col-span-full font-semibold">
-                                                                    Smoking History
-                                                                </h1>
+                                <hr className="col-span-full border-gray-300" />
+                                <div className="col-span-full flex items-center gap-2">
+                                  <Cigarette className="h-6 w-6 shrink-0 text-[#1677E8]" />
+
+                                  <h1 className="col-span-full font-semibold">
+                                    Smoking History
+                                  </h1>
+                                </div>
 
                                                                 <RadioField
 labelClassName={TWO_LINE_LABEL}
@@ -1198,12 +1253,14 @@ label="Type of nicotine product consumed"
                                                                     />
                                                                 </DependentGroup>
 
-                                                                {/* LIFESTYLE & DIET */}
-                                                                <hr className="col-span-full border-gray-300" />
-
-                                                                <h1 className="col-span-full font-semibold">
-                                                                    Lifestyle & Diet
-                                                                </h1>
+                                {/* LIFESTYLE & DIET */}
+                                <hr className="col-span-full border-gray-300" />
+                                <div className="col-span-full flex items-center gap-2">
+                                  <Groceries className="h-6 w-6 shrink-0 text-[#1677E8]" />
+                                  <h1 className="col-span-full font-semibold">
+                                    Lifestyle & Diet
+                                  </h1>
+                                </div>
 
                                                                 <RadioField
 labelClassName={TWO_LINE_LABEL}
