@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/utils/ProfileCache";
 import { Users, Logs, ShieldCheck, Settings, Megaphone } from "lucide-react";
-import ToolsCard from "@/components/layout/tools-card";
+import ToolsCard from "@/components/shared/tools-card";
 import BannerCard from "@/components/layout/banner-card";
 
 const ADMIN_TOOLS = [
