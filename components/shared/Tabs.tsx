@@ -33,7 +33,7 @@ export default function Tabs({ tabs, defaultTabId, contentClassName = "" }: Tabs
         <div className="flex flex-col gap-4 flex-1 min-h-0">
             <div
                 role="tablist"
-                className="flex gap-1 overflow-x-auto shrink-0 border-b border-slate-200 -mx-2 px-2"
+                className="flex gap-1 overflow-x-auto overflow-y-hidden shrink-0 shadow-[inset_0_-1px_0_0_#e2e8f0] -mx-2 px-2"
             >
                 {tabs.map((tab, i) => {
                     const selected = tab.id === active.id;
@@ -48,7 +48,7 @@ export default function Tabs({ tabs, defaultTabId, contentClassName = "" }: Tabs
                             tabIndex={selected ? 0 : -1}
                             onClick={() => setActiveId(tab.id)}
                             onKeyDown={(e) => onKeyDown(e, i)}
-                            className={`whitespace-nowrap px-4 py-2 text-sm font-medium select-none -mb-px border-b-2 transition-colors ${
+                            className={`whitespace-nowrap px-4 py-2 text-sm font-medium select-none border-b-2 transition-colors ${
                                 selected
                                     ? "border-slate-800 text-slate-900"
                                     : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"

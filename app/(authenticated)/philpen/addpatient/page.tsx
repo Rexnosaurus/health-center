@@ -111,11 +111,13 @@ const EMPTY_FIELDS = {
 
     //Screening
     htn_status: "",
-    htn_systolic1: "",
-    htn_systolic2: "",
-    htn_diastolic1: "",
-    htn_diastolic2: "",
-    completed_screening_date: "",
+    htn_dx_date1: "", // 1st reading: date of diagnosis
+    htn_sys1: "", // 1st reading: systolic
+    htn_dia1: "", // 1st reading: diastolic
+    htn_dx_date2: "", // 2nd reading (Newly Diagnosed only)
+    htn_sys2: "",
+    htn_dia2: "",
+
     initialMedNeeds: "",
     changedPrescription: "",
     bs_unit: "", // shared by both readings
@@ -187,10 +189,10 @@ const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
     contact_number: sanitizeContact,
     height_cm: sanitizeHeight,
     weight_kg: sanitizeWeight,
-    htn_systolic1: sanitizeWholeNumber,
-    htn_diastolic1: sanitizeWholeNumber,
-    htn_systolic2: sanitizeWholeNumber,
-    htn_diastolic2: sanitizeWholeNumber,
+    htn_sys1: sanitizeWholeNumber,
+    htn_dia1: sanitizeWholeNumber,
+    htn_sys2: sanitizeWholeNumber,
+    htn_dia2: sanitizeWholeNumber,
     bs1_value: sanitizeDecimal,
     bs2_value: sanitizeDecimal,
 };
@@ -227,8 +229,8 @@ const CHECKED_FIELDS = ["contact_number", "height_cm", "weight_kg"] as const;
 /* Screening: auto-calculated results                                  */
 /* ------------------------------------------------------------------ */
 
-// Hypertension: average the available BP readings, then compare to the cutoffs.
-// Result is 1 when systolic > 140 and/or diastolic > 90, otherwise 0.
+// Hypertension: Result is 1 (Positive) when systolic > 140 mmHg and/or
+// diastolic > 90 mmHg, otherwise 0 (Negative).
 const HTN_CUTOFF = { systolic: 140, diastolic: 90 };
 
 // Diabetes criteria (positive when a reading is at or above its cutoff):
@@ -300,17 +302,39 @@ function computePbfBoth(pbf: string, oop: string, requireOop = false): "Both" | 
     return p / total >= PBF_BOTH_THRESHOLD ? "Both" : "";
 }
 
+// Average BP from the reading(s). Known Hypertensive has only the 1st reading, so that
+// is the average. Newly Diagnosed averages both readings and stays empty until the
+// 2nd is complete. Rounded to a whole number.
+function computeHtnAverage(f: typeof EMPTY_FIELDS): { systolic: string; diastolic: string } {
+    const empty = { systolic: "", diastolic: "" };
+    const s1 = toNumber(f.htn_sys1);
+    const d1 = toNumber(f.htn_dia1);
+    if (s1 === null || d1 === null) return empty;
+
+    if (f.htn_status === "Newly Diagnosed") {
+        const s2 = toNumber(f.htn_sys2);
+        const d2 = toNumber(f.htn_dia2);
+        if (s2 === null || d2 === null) return empty;
+        return {
+            systolic: String(Math.round((s1 + s2) / 2)),
+            diastolic: String(Math.round((d1 + d2) / 2)),
+        };
+    }
+    return { systolic: String(Math.round(s1)), diastolic: String(Math.round(d1)) };
+}
+
 function computeHtnResult(f: typeof EMPTY_FIELDS): "1" | "0" | "" {
-    const readings = [
-        [toNumber(f.htn_systolic1), toNumber(f.htn_diastolic1)],
-        [toNumber(f.htn_systolic2), toNumber(f.htn_diastolic2)],
-    ].filter((r): r is [number, number] => r[0] !== null && r[1] !== null && r[0] > 0 && r[1] > 0);
+    const avg = computeHtnAverage(f);
+    const sys = toNumber(avg.systolic);
+    const dia = toNumber(avg.diastolic);
 
-    if (readings.length === 0) return "";
-
-    const avgSys = readings.reduce((sum, r) => sum + r[0], 0) / readings.length;
-    const avgDia = readings.reduce((sum, r) => sum + r[1], 0) / readings.length;
-    return avgSys > HTN_CUTOFF.systolic || avgDia > HTN_CUTOFF.diastolic ? "1" : "0";
+    // Either value over its cutoff is already positive ("and/or").
+    if ((sys !== null && sys > HTN_CUTOFF.systolic) || (dia !== null && dia > HTN_CUTOFF.diastolic)) {
+        return "1";
+    }
+    // Negative needs both values, since a missing one could still be over its cutoff.
+    if (sys !== null && sys > 0 && dia !== null && dia > 0) return "0";
+    return "";
 }
 
 // Positive/negative for one reading; null while it is incomplete (or, for a Random
@@ -378,12 +402,14 @@ const FIELD_LABELS: Partial<Record<keyof typeof EMPTY_FIELDS, string>> = {
     balanced_diet: "Balanced diet",
     sleeps_6_hours: "Sleep over 6 hours",
     // Screening
-    completed_screening_date: "Completed screening date",
+
     htn_status: "Hypertension status",
-    htn_systolic1: "Hypertension 1st reading (systolic)",
-    htn_diastolic1: "Hypertension 1st reading (diastolic)",
-    htn_systolic2: "Hypertension 2nd reading (systolic)",
-    htn_diastolic2: "Hypertension 2nd reading (diastolic)",
+    htn_dx_date1: "Hypertension 1st reading: date of diagnosis",
+    htn_sys1: "Hypertension 1st reading: systolic",
+    htn_dia1: "Hypertension 1st reading: diastolic",
+    htn_dx_date2: "Hypertension 2nd reading: date of diagnosis",
+    htn_sys2: "Hypertension 2nd reading: systolic",
+    htn_dia2: "Hypertension 2nd reading: diastolic",
     bs_unit: "Blood sugar units",
     bs1_value: "Blood sugar 1st reading value",
     bs1_type: "Blood sugar 1st reading type",
@@ -399,8 +425,8 @@ const PART_2_FIELDS = new Set<string>([
     "currentsmoker", "durationsmoking", "formersmoker", "nicotine_type", "heavy_alcohol",
     "exercise", "freqex", "balanced_diet", "sleeps_6_hours",
     // Screening lives in part 2 as well
-    "completed_screening_date", "htn_status", "htn_systolic1", "htn_diastolic1",
-    "htn_systolic2", "htn_diastolic2", "bs_unit", "bs1_value", "bs1_type",
+    "htn_status", "htn_dx_date1", "htn_sys1", "htn_dia1",
+    "htn_dx_date2", "htn_sys2", "htn_dia2", "bs_unit", "bs1_value", "bs1_type",
     "bs_symptoms", "bs2_value", "bs2_type",
 ]);
 
@@ -615,6 +641,7 @@ export default function AddPatientPhilPEN() {
         set((prev) => (prev.length > 1 ? prev.filter((r) => r.id !== id) : prev));
     }
 
+    const htnAverage = computeHtnAverage(form);
     const htnResult = computeHtnResult(form);
     const diabResult = computeDiabResult(form);
 
@@ -681,8 +708,13 @@ export default function AddPatientPhilPEN() {
             if (!isGlucoseUnit(next.bs_unit)) next.bs_symptoms = "";
 
             // Screening can't be dated in the future
-            if (name === "completed_screening_date" && value > getTodayISO())
-                next.completed_screening_date = getTodayISO();
+            if (
+                (name === "htn_dx_date1" ||
+                    name === "htn_dx_date2") &&
+                value > getTodayISO()
+            ) {
+                (next as Record<string, string>)[name] = getTodayISO();
+            }
 
             // Duration and nicotine product apply to current or previous smokers
             if (next.currentsmoker !== "yes" && next.formersmoker !== "yes") {
@@ -911,9 +943,9 @@ export default function AddPatientPhilPEN() {
         const {
             assessment_id,
             assessed_by,
-        } = (riskData as [{[key: string]: any}])[0];
+        } = (riskData as [{ [key: string]: any }])[0];
 
-        if(process.env.NODE_ENV === "development") {
+        if (process.env.NODE_ENV === "development") {
             console.log("Assessment ID:", assessment_id);
             console.log("Assessed by:", assessed_by);
         }
@@ -923,12 +955,10 @@ export default function AddPatientPhilPEN() {
         // date_given is the 1st of the chosen month. The year comes from the screening
         // date (falling back to the current year). Built with Date.UTC so the date
         // doesn't slip back a day when serialized in a timezone ahead of UTC (e.g. PH).
-        const givenYear =
-            parseInt(form.completed_screening_date.slice(0, 4), 10) || new Date().getFullYear();
 
         const monthToDate = (month: string): Date | null => {
             const monthIndex = MONTH_OPTIONS.findIndex((m) => m.value === month);
-            return monthIndex === -1 ? null : new Date(Date.UTC(givenYear, monthIndex, 1));
+            return monthIndex === -1 ? null : new Date(Date.UTC(new Date().getFullYear(), monthIndex, 1));
         };
 
         const supplements: Data[] = [];
@@ -965,6 +995,11 @@ export default function AddPatientPhilPEN() {
             }
         }
 
+        const testDate = () => {
+            if (form.htn_status === "Newly Diagnosed") return form.htn_dx_date2;
+            else if (form.htn_status === "Known Hypertensive") return form.htn_dx_date1;
+        }
+
         const { error: htnErr } = await db.insert(
             "lab_results",
             {
@@ -972,7 +1007,7 @@ export default function AddPatientPhilPEN() {
                 test_type: "hypertension",
                 result_value: orNull(htnResult),
                 result_text: orNull(htnResult === "1" ? "Positive" : htnResult === "0" ? "Negative" : ""),
-                test_date: form.completed_screening_date,
+                test_date: testDate(),
                 created_by: assessed_by
             }
         );
@@ -998,6 +1033,41 @@ export default function AddPatientPhilPEN() {
             console.log(diabErr);
             return false;
         }
+
+        const bps = () => {
+            if (form.htn_status === "Newly Diagnosed") {
+                return [{
+                    reading_no: 1,
+                    systolic: form.htn_sys1,
+                    diastolic: form.htn_dia1,
+                    assessment_id: assessment_id,
+                    created_by: assessed_by
+                },
+                {
+                    reading_no: 2,
+                    systolic: form.htn_sys2,
+                    diastolic: form.htn_dia2,
+                    assessment_id: assessment_id,
+                    created_by: assessed_by
+                }];
+            }
+            return {
+                reading_no: 1,
+                systolic: form.htn_sys1,
+                diastolic: form.htn_dia1,
+                assessment_id: assessment_id,
+                created_by: assessed_by
+            };
+        };
+
+        console.log(bps());
+
+        const { error: bpError } = await db.insert(
+            "bp_readings",
+            bps()
+        );
+
+        bpError && console.log(bpError);
 
         return true
     }
@@ -1039,15 +1109,15 @@ export default function AddPatientPhilPEN() {
 
         // Screening
         required.push(
-            "completed_screening_date",
             "htn_status",
-            "htn_systolic1",
-            "htn_diastolic1",
+            "htn_dx_date1",
+            "htn_sys1",
+            "htn_dia1",
             "bs_unit",
             "bs1_value"
         );
-        // The 2nd BP reading is only enabled for newly diagnosed patients.
-        if (form.htn_status === "Newly Diagnosed") required.push("htn_systolic2", "htn_diastolic2");
+        // The 2nd reading is only enabled for newly diagnosed patients.
+        if (form.htn_status === "Newly Diagnosed") required.push("htn_dx_date2", "htn_sys2", "htn_dia2");
         // Fasting/Random type does not exist for HbA1c.
         if (form.bs_unit !== "HbA1c") required.push("bs1_type");
         if (isGlucoseUnit(form.bs_unit)) required.push("bs_symptoms");
@@ -1615,23 +1685,10 @@ export default function AddPatientPhilPEN() {
                                                                 </h1>
                                                             </div>
 
-                                                            {/* Row 1: screening date */}
+                                                            {/* Row 1: diagnosis status (and the screening date the saved results use) */}
                                                             <div className="col-span-12 grid grid-cols-12 gap-4">
-                                                                <Field
-                                                                    label="Completed Screening Date"
-                                                                    type="date"
-                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                                    name="completed_screening_date"
-                                                                    max={getTodayISO()}
-                                                                    value={form.completed_screening_date}
-                                                                    onChange={handleChange}
-                                                                />
-                                                            </div>
-
-                                                            {/* Row 2: status + BP readings */}
-                                                            <div className="col-span-12 grid grid-cols-12 items-end gap-4">
                                                                 <SelectField
-                                                                    label="Hypertension Status"
+                                                                    label="Hypertension Diagnosis Status"
                                                                     name="htn_status"
                                                                     value={form.htn_status}
                                                                     className="col-span-12 sm:col-span-6 lg:col-span-4"
@@ -1640,8 +1697,9 @@ export default function AddPatientPhilPEN() {
                                                                         setForm((prev) => ({
                                                                             ...prev,
                                                                             htn_status: val,
-                                                                            htn_systolic2: val === "Newly Diagnosed" ? prev.htn_systolic2 : "",
-                                                                            htn_diastolic2: val === "Newly Diagnosed" ? prev.htn_diastolic2 : "",
+                                                                            htn_dx_date2: val === "Newly Diagnosed" ? prev.htn_dx_date2 : "",
+                                                                            htn_sys2: val === "Newly Diagnosed" ? prev.htn_sys2 : "",
+                                                                            htn_dia2: val === "Newly Diagnosed" ? prev.htn_dia2 : "",
                                                                         }));
                                                                     }}
                                                                     options={[
@@ -1649,18 +1707,33 @@ export default function AddPatientPhilPEN() {
                                                                         { value: "Newly Diagnosed", label: "Newly Diagnosed" },
                                                                     ]}
                                                                 />
+                                                            </div>
 
-                                                                <FieldGroup label="1st Reading" className="col-span-12 sm:col-span-6 lg:col-span-4">
+                                                            {/* 1st reading */}
+                                                            <div className="col-span-12 grid grid-cols-12 gap-4">
+                                                                <h2 className="col-span-12 normal-case text-sm font-semibold tracking-wide text-slate-700">
+                                                                    1st Reading
+                                                                </h2>
+                                                                <Field
+                                                                    label="Date of Diagnosis"
+                                                                    type="date"
+                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                                    name="htn_dx_date1"
+                                                                    max={getTodayISO()}
+                                                                    value={form.htn_dx_date1}
+                                                                    onChange={handleChange}
+                                                                />
+                                                                <FieldGroup label="Blood Pressure" className="col-span-12 sm:col-span-6 lg:col-span-4">
                                                                     <Field
                                                                         aria-label="1st reading systolic"
                                                                         placeholder="Sys"
                                                                         className="w-full"
-                                                                        name="htn_systolic1"
-                                                                        value={form.htn_systolic1}
+                                                                        name="htn_sys1"
+                                                                        value={form.htn_sys1}
                                                                         onChange={handleChange}
                                                                         onKeyDown={blockNonDigitKeys}
                                                                         type="number"
-                                                                        min="1"
+                                                                        min="0"
                                                                         step="1"
                                                                     />
                                                                     <span className="select-none text-lg font-semibold text-slate-600">/</span>
@@ -1668,58 +1741,87 @@ export default function AddPatientPhilPEN() {
                                                                         aria-label="1st reading diastolic"
                                                                         placeholder="Dia"
                                                                         className="w-full"
-                                                                        name="htn_diastolic1"
-                                                                        value={form.htn_diastolic1}
+                                                                        name="htn_dia1"
+                                                                        value={form.htn_dia1}
                                                                         onChange={handleChange}
                                                                         onKeyDown={blockNonDigitKeys}
                                                                         type="number"
-                                                                        min="1"
-                                                                        step="1"
-                                                                    />
-                                                                </FieldGroup>
-
-                                                                <FieldGroup
-                                                                    label="2nd Reading"
-                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                                    disabled={form.htn_status !== "Newly Diagnosed"}
-                                                                >
-                                                                    <Field
-                                                                        aria-label="2nd reading systolic"
-                                                                        placeholder="Sys"
-                                                                        className="w-full"
-                                                                        name="htn_systolic2"
-                                                                        value={form.htn_systolic2}
-                                                                        onChange={handleChange}
-                                                                        onKeyDown={blockNonDigitKeys}
-                                                                        type="number"
-                                                                        min="1"
-                                                                        step="1"
-                                                                    />
-                                                                    <span className="select-none text-lg font-semibold text-slate-600">/</span>
-                                                                    <Field
-                                                                        aria-label="2nd reading diastolic"
-                                                                        placeholder="Dia"
-                                                                        className="w-full"
-                                                                        name="htn_diastolic2"
-                                                                        value={form.htn_diastolic2}
-                                                                        onChange={handleChange}
-                                                                        onKeyDown={blockNonDigitKeys}
-                                                                        type="number"
-                                                                        min="1"
+                                                                        min="0"
                                                                         step="1"
                                                                     />
                                                                 </FieldGroup>
                                                             </div>
 
-                                                            {/* Row 3: result, calculated from the BP readings above; not user-editable. */}
-                                                            <div className="col-span-12 grid grid-cols-12 gap-4">
+                                                            {/* 2nd reading: only enabled for newly diagnosed patients */}
+                                                            <div className="col-span-12">
+                                                                <DependentGroup disabled={form.htn_status !== "Newly Diagnosed"}>
+                                                                    <div className="grid grid-cols-12 gap-4">
+                                                                        <h2 className="col-span-12 normal-case text-sm font-semibold tracking-wide text-slate-700">
+                                                                            2nd Reading
+                                                                        </h2>
+                                                                        <Field
+                                                                            label="Date of Diagnosis"
+                                                                            type="date"
+                                                                            className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                                            name="htn_dx_date2"
+                                                                            max={getTodayISO()}
+                                                                            value={form.htn_dx_date2}
+                                                                            onChange={handleChange}
+                                                                        />
+                                                                        <FieldGroup label="Blood Pressure" className="col-span-12 sm:col-span-6 lg:col-span-4">
+                                                                            <Field
+                                                                                aria-label="2nd reading systolic"
+                                                                                placeholder="Sys"
+                                                                                className="w-full"
+                                                                                name="htn_sys2"
+                                                                                value={form.htn_sys2}
+                                                                                onChange={handleChange}
+                                                                                onKeyDown={blockNonDigitKeys}
+                                                                                type="number"
+                                                                                min="0"
+                                                                                step="1"
+                                                                            />
+                                                                            <span className="select-none text-lg font-semibold text-slate-600">/</span>
+                                                                            <Field
+                                                                                aria-label="2nd reading diastolic"
+                                                                                placeholder="Dia"
+                                                                                className="w-full"
+                                                                                name="htn_dia2"
+                                                                                value={form.htn_dia2}
+                                                                                onChange={handleChange}
+                                                                                onKeyDown={blockNonDigitKeys}
+                                                                                type="number"
+                                                                                min="0"
+                                                                                step="1"
+                                                                            />
+                                                                        </FieldGroup>
+                                                                    </div>
+                                                                </DependentGroup>
+                                                            </div>
+
+                                                            {/* Row 4: BP and the auto-calculated result (not user-editable) */}
+                                                            <div className="col-span-12 grid grid-cols-12 items-end gap-4">
+                                                                {/* Calculated average of the reading(s) above; not user-editable. */}
+                                                                <FieldGroup label="Average Blood Pressure" className="col-span-12 sm:col-span-6 lg:col-span-4">
+                                                                    <ComputedField
+                                                                        className="w-full"
+                                                                        value={htnAverage.systolic}
+                                                                        placeholder="Sys"
+                                                                    />
+                                                                    <span className="select-none text-lg font-semibold text-slate-600">/</span>
+                                                                    <ComputedField
+                                                                        className="w-full"
+                                                                        value={htnAverage.diastolic}
+                                                                        placeholder="Dia"
+                                                                    />
+                                                                </FieldGroup>
                                                                 <ComputedField
                                                                     label="Result"
                                                                     className="col-span-12 sm:col-span-6 lg:col-span-4"
                                                                     value={htnResult}
                                                                     options={[
-                                                                        { value: "1", label: "1 - > 140/90 mmHg" },
-                                                                        { value: "0", label: "0 - \u2264 140/90 mmHg" },
+                                                                        { value: "1", label: "1 - Positive (> 140/90 mmHg)" },
+                                                                        { value: "0", label: "0 - Negative (\u2264 140/90 mmHg)" },
                                                                     ]}
                                                                 />
                                                             </div>

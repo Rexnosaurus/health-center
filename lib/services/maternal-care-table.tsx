@@ -99,10 +99,10 @@ export default function MaternalTable({
                   idColumn="maternal_care_id"
                   rowId={r.id}
                   viewCallback={() => {
-                    window.location.href = `/maternal/view/${r.id}`;
+                    window.location.href = `/maternal-care/view/${r.id}`;
                   }}
                   editCallback={() => {
-                    window.location.href = `/maternal/edit/${r.id}`;
+                    window.location.href = `/maternal-care/edit/${r.id}`;
                   }}
                   deleteCallback={() => {
                     setArchivedIds((prev) => new Set(prev).add(r.id));
