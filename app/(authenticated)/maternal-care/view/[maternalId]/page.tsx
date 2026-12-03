@@ -1,10 +1,11 @@
-import DataFieldView from "@/components/layout/DataFIeldView";
+import DataFieldView from "@/components/shared/DataFieldView";
 import { createClient } from "@/lib/supabase/server";
 import DatabaseInterface from "@/lib/utils/db/DatabaseInterface";
 import SupabaseDB from "@/lib/utils/db/SupabaseDB";
 import { error } from "console";
 import BackButton from "@/components/layout/Back";
 import LineSeparator from "@/components/layout/LineSeparator"
+import Tabs from "@/components/shared/Tabs";
 import Link from "next/link";
 
 export const instant = false // no clue what this does but next.js docs said so.
@@ -71,14 +72,14 @@ export default async function MaternalViewPage(
     const mPatData = (patData as {[key: string]: any}[])[0];
 
     return (
-        <div className="flex flex-col gap-4 min-h-full h-fit px-8 md:px-12 py-4">
+        <div className="flex flex-col gap-4 min-h-full h-fit max-h-full md:h-full md:min-h-0 md:overflow-hidden px-8 md:px-12 py-4 bg-gray-100">
             <div className={`flex items-center justify-center bg-white px-3 py-2 ${BOX_SHADOW} ${BORDERS} border-slate-100 w-fit`}>
                 <BackButton />
             </div>
 
-            <main className="flex flex-col md:grid md:grid-cols-[1fr_2fr] gap-4 md:gap-8 w-full min-h-full h-fit">
+            <main className="flex flex-col md:grid md:grid-cols-[1fr_2fr] gap-4 md:gap-8 w-full flex-1 min-h-0 md:grid-rows-[minmax(0,1fr)]">
                 {/* LEFT */}
-                <section className={`${SECTION_STYLES}`}>
+                <section className={`${SECTION_STYLES} md:overflow-y-auto`}>
                     <header>
                         <h1 className={`${SECTION_HEADER_STYLE}`}> Patient Information </h1>
                     </header>
@@ -112,13 +113,19 @@ export default async function MaternalViewPage(
 
 
                 {/* RIGHT */}
-                <section className={`${SECTION_STYLES}`}>
+                <section className={`${SECTION_STYLES} md:min-h-0 md:overflow-hidden`}>
                     <header className="grid grid-cols-[1fr_auto] justify-center items-center">
                         <h1 className={`${SECTION_HEADER_STYLE}`}> Maternal Assessment</h1>
                     </header>
 
-                    <div className={`${FIELD_CONTAINER_STYLE}`}>
-                        <h1> Prenatal Care Part 1</h1>
+                    <Tabs
+                        contentClassName={FIELD_CONTAINER_STYLE}
+                        tabs={[
+                        {
+                            id: "prenatal-1",
+                            label: "Prenatal Care Part 1",
+                            content: (
+<>
                         <div className="md:grid md:grid-cols-3 gap-3">
                         <DataFieldView label="Weight" value={`${mRiskData.weight_kg}`} units="kg" />
                         <DataFieldView label="Height" value={`${mRiskData.height_cm}`} units="cm" />
@@ -175,7 +182,14 @@ export default async function MaternalViewPage(
                         <DataFieldView label="TD 4" value={`${new Date(mPatData.edd).toLocaleDateString()}`} />
                         <DataFieldView label="TD 5" value={`${new Date(mPatData.edd).toLocaleDateString()}`} />
                         </div>
-                        {/* Prenatalcare part2 page */}
+</>
+                            ),
+                        },
+                        {
+                            id: "prenatal-2",
+                            label: "Prenatal Care Part 2",
+                            content: (
+<>
                         <div className="md:grid md:grid-cols-2 gap-3">
                         <DataFieldView label="Deworming Tablet during 2nd Trimester" value={`${mRiskData.cholesterol_on_meds}`} />
                         <DataFieldView label="Date" value={`${new Date(mPatData.edd).toLocaleDateString()}`} />
@@ -225,7 +239,14 @@ export default async function MaternalViewPage(
                         <DataFieldView label="CC Completed?" value={`${mRiskData.cholesterol_on_meds}`} />
                         <DataFieldView label="Date Completed" value={`${new Date(mPatData.edd).toLocaleDateString()}`} />
                         </div>
-                        {/* Laboratory Screenings Page */}
+</>
+                            ),
+                        },
+                        {
+                            id: "laboratory",
+                            label: "Laboratory Screenings",
+                            content: (
+<>
                         <h2>CBC / HGB & HCT</h2>
                         <div className= "md:grid md:grid-cols-2 gap-3">
                         <DataFieldView label="Date Screened" value={`${new Date(mPatData.edd).toLocaleDateString()}`} />
@@ -253,7 +274,14 @@ export default async function MaternalViewPage(
                         <DataFieldView label="Date of Confirmatory" value={`${new Date(mPatData.edd).toLocaleDateString()}`} />
                         <DataFieldView label="Given at least 1 dose of Benzathine Penicillin 2.4 MU at lest 30 days prior to delivery" value={`${mRiskData.personal_hx_heart_attack_stroke}`} />
                         </div>
-                        {/*Intrapartum Care*/}
+</>
+                            ),
+                        },
+                        {
+                            id: "intrapartum",
+                            label: "Intrapartum Care",
+                            content: (
+<>
                         <div className= "md:grid md:grid-cols-2 gap-3">
                         <DataFieldView label="Delivery Outcome" value={`${mRiskData.personal_hx_heart_attack_stroke}`} />
                         <DataFieldView label="Delivery Type" value={`${mRiskData.personal_hx_heart_attack_stroke}`} />
@@ -267,7 +295,14 @@ export default async function MaternalViewPage(
                         <DataFieldView label="Birth Attendant" value={`${mRiskData.personal_hx_heart_attack_stroke}`} />
                         <DataFieldView label="Specify Other Attendant" value={`${mRiskData.personal_hx_heart_attack_stroke}`} />
                         </div>
-                        {/*Postpartum Care*/}
+</>
+                            ),
+                        },
+                        {
+                            id: "postpartum",
+                            label: "Postpartum Care",
+                            content: (
+<>
                         <div className= "md:grid md:grid-cols-3 gap-3">
                         <DataFieldView label="Visit 1 (Within 24 hours)" value={`${new Date(mPatData.edd).toLocaleDateString()}`} />
                         <DataFieldView label="Blood Pressure (Systolic)" value={`${mRiskData.personal_hx_heart_attack_stroke}`} />
@@ -305,7 +340,11 @@ export default async function MaternalViewPage(
                         <DataFieldView label="Completed 200,000 I.U of Vitamin A Supplementation?" value={`${mRiskData.cholesterol_on_meds}`} />
                         <DataFieldView label="Date Completed" value={`${new Date(mPatData.edd).toLocaleDateString()}`} />
                         </div>
-                    </div>
+</>
+                            ),
+                        },
+                        ]}
+                    />
                 </section>
             </main>
         </div>
