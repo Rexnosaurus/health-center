@@ -1,5 +1,8 @@
+"use client";
+
 import type { MaternalRow } from "@/lib/services/record-search";
-import { Edit, EllipsisVertical } from "lucide-react";
+import { RowActions } from "@/components/table/row-actions";
+import { useState } from "react";
 
 const dateFormat = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
@@ -20,12 +23,22 @@ export default function MaternalTable({
   rows,
   loading,
   startNo,
+  onArchived,
 }: {
   rows: MaternalRow[];
   loading: boolean;
   startNo: number;
+  // Optional: let the parent refetch / update its totals after an archive
+  onArchived?: () => void;
 }) {
-  if (!loading && rows.length === 0) {
+  // Ids archived in this session, hidden immediately without waiting for a refetch
+  const [archivedIds, setArchivedIds] = useState<Set<MaternalRow["id"]>>(
+    new Set(),
+  );
+
+  const visibleRows = rows.filter((r) => !archivedIds.has(r.id));
+
+  if (!loading && visibleRows.length === 0) {
     return <p className="py-6 text-sm text-gray-500">No records found.</p>;
   }
 
@@ -44,10 +57,11 @@ export default function MaternalTable({
             <th className="px-2 py-2 font-medium">Prenatal</th>
             <th className="px-2 py-2 font-medium">Postpartum</th>
             <th className="px-2 py-2 font-medium">Status</th>
+            <th className="px-2 py-2" />
           </tr>
         </thead>
         <tbody>
-          {rows.map((r, i) => (
+          {visibleRows.map((r, i) => (
             <tr key={r.id} className="border-t align-top">
               <td className="px-2 py-2">{startNo + i}</td>
               <td className="whitespace-nowrap px-2 py-2">
@@ -70,10 +84,7 @@ export default function MaternalTable({
               <td className="whitespace-nowrap px-2 py-2">
                 {formatDate(r.edd)}
               </td>
-              <td className="whitespace-nowrap px-2 py-2">
-                {r.ancVisits} / 8
-                
-              </td>
+              <td className="whitespace-nowrap px-2 py-2">{r.ancVisits} / 8</td>
               <td className="whitespace-nowrap px-2 py-2">{r.pncVisits} / 4</td>
               <td className="px-2 py-2">
                 <span
@@ -83,9 +94,21 @@ export default function MaternalTable({
                 </span>
               </td>
               <td>
-                <button>
-                  <EllipsisVertical className="stroke-1 text-gray-100" />
-                </button>
+                <RowActions
+                  table="maternal_care"
+                  idColumn="maternal_care_id"
+                  rowId={r.id}
+                  viewCallback={() => {
+                    window.location.href = `/maternal/view/${r.id}`;
+                  }}
+                  editCallback={() => {
+                    window.location.href = `/maternal/edit/${r.id}`;
+                  }}
+                  deleteCallback={() => {
+                    setArchivedIds((prev) => new Set(prev).add(r.id));
+                    onArchived?.();
+                  }}
+                />
               </td>
             </tr>
           ))}

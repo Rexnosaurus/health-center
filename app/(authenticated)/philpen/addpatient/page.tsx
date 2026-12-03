@@ -496,7 +496,7 @@ export default function AddPatientPhilPEN() {
       if (name === "currentsmoker") {
         if (value !== "yes") {
           next.durationsmoking = "";
-          next.typeofproduct = "";
+          next.nicotine_type = "";
         } else {
           next.formersmoker = "no";
         }
@@ -505,7 +505,7 @@ export default function AddPatientPhilPEN() {
       if (name === "formersmoker" && value === "yes") {
         next.currentsmoker = "no";
         next.durationsmoking = "";
-        next.typeofproduct = "";
+        next.nicotine_type = "";
       }
 
             // Nicotine product only applies to current or previous smokers
@@ -650,28 +650,6 @@ export default function AddPatientPhilPEN() {
     return data ?? null;
   }
 
-  async function insertPatient() {
-    const db: DatabaseInterface = new SupabaseDB(supabase);
-    const { data: patientId, error } = await (db as SupabaseDB).rpc(
-      "insert_someone",
-      {
-        p_first_name: form.first_name,
-        p_last_name: form.last_name,
-        p_middle_name: form.middle_name,
-        p_birth_date: form.birth_date,
-        p_suffix: form.suffix,
-        p_sex: form.sex,
-        p_contact_number: form.contact_number,
-        p_address: form.address,
-      },
-    );
-    if (error) {
-      console.log(error);
-      return [];
-    }
-    console.log(patientId);
-    return patientId;
-  }
     async function insertPatient() {
         const db: DatabaseInterface = new SupabaseDB(supabase);
         const { data: patientId, error } = await (db as SupabaseDB).rpc('insert_someone', {

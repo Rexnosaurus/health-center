@@ -106,6 +106,9 @@ export default class SupabaseDB implements DatabaseInterface {
           case "lt":
             query = query.lt(filter.target, filter.value);
             break;
+          case "is":
+            query = query.is(filter.target, filter.value as boolean | null);
+            break;
           case "lte":
             query = query.lte(filter.target, filter.value);
             break;
@@ -159,6 +162,9 @@ export default class SupabaseDB implements DatabaseInterface {
           case "gte":
             query = query.gte(filter.target, filter.value);
             break;
+          case "is":
+            query = query.is(filter.target, filter.value as boolean | null);
+            break;
           case "lt":
             query = query.lt(filter.target, filter.value);
             break;
@@ -196,43 +202,55 @@ export default class SupabaseDB implements DatabaseInterface {
   }
 
   async delete(
-  from: string,
-  column: string,
-  values: unknown | unknown[],
-  mode: "archive" | "delete",
-  options?: QueryOptions,
-) {
-  switch (mode) {
-    case "archive": {
-      const notImplemented: SupabaseData = {
-        status: 501,
-        statusText: "Not Implemented",
-        data: null,
-        error: { message: "archive mode is not implemented" },
-        count: null,
-      };
-      return notImplemented;
-    }
+    from: string,
+    column: string,
+    values: unknown | unknown[],
+    mode: "archive" | "delete",
+    options?: QueryOptions,
+  ) {
+    switch (mode) {
+      case "archive": {
+        const list = Array.isArray(values) ? values : [values];
+        const archiveColumn = options?.archiveColumn ?? "deleted_at";
 
-    case "delete": {
-      const list = Array.isArray(values) ? values : [values];
+        const { status, statusText, error, count } = await this.client
+          .from(from)
+          .update(
+            { [archiveColumn]: new Date().toISOString() },
+            { count: options?.count },
+          )
+          .in(column, list)
+          .is(archiveColumn, null);
 
-      const { status, statusText, error, count } = await this.client
-        .from(from)
-        .delete({ count: options?.count })
-        .in(column, list);
+        const returnable: SupabaseData = {
+          status: status,
+          statusText: statusText,
+          data: null,
+          error: error,
+          count: count,
+        };
+        return returnable;
+      }
 
-      const returnable: SupabaseData = {
-        status: status,
-        statusText: statusText,
-        data: null,
-        error: error,
-        count: count,
-      };
-      return returnable;
+      case "delete": {
+        const list = Array.isArray(values) ? values : [values];
+
+        const { status, statusText, error, count } = await this.client
+          .from(from)
+          .delete({ count: options?.count })
+          .in(column, list);
+
+        const returnable: SupabaseData = {
+          status: status,
+          statusText: statusText,
+          data: null,
+          error: error,
+          count: count,
+        };
+        return returnable;
+      }
     }
   }
-}
   // RPC
   async rpc(
     fn: string,

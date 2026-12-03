@@ -53,6 +53,7 @@ export default function MaternalCare() {
               rows={s.rows}
               loading={s.loading}
               startNo={s.from}
+              onArchived={s.refresh}
             />
           </div>
         </main>

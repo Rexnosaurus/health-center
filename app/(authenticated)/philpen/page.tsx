@@ -47,7 +47,7 @@ export default function PhilPEN() {
 
           <div className="border border-t-slate-500 py-2 px-2 bg-white text-center">
             {s.error && <p className="py-2 text-sm text-red-600">{s.error}</p>}
-            <PhilpenTable rows={s.rows} loading={s.loading} startNo={s.from} />
+            <PhilpenTable rows={s.rows} loading={s.loading} startNo={s.from} onArchived={s.refresh} />
           </div>
         </main>
       </div>

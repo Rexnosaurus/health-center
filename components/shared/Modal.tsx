@@ -24,7 +24,7 @@ export default function Modal(
                 stateSetter(false);
                 e.stopPropagation();
             }}>
-                <div className={twMerge(`flex items-center justify-center bg-white w-fit max-w-[60%] h-fit rounded-3xl px-9 py-6 ${popInAnimation}`, `${modalWindowClassName}`)}
+                <div className={twMerge(`flex items-center justify-center bg-white w-fit max-w-[60%] h-fit rounded-lg px-9 py-6 ${popInAnimation}`, `${modalWindowClassName}`)}
                     onClick={(e) => e.stopPropagation()}>
                     { children }
                 </div>

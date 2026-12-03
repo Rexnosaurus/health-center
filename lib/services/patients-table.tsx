@@ -1,5 +1,9 @@
+"use client";
+
 import type { PatientRow } from "./record-search";
-import { EllipsisVertical } from "lucide-react";
+import { RowActions } from "@/components/table/row-actions";
+import { useState } from "react";
+
 const dateFormat = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
   timeZone: "Asia/Manila",
@@ -13,12 +17,20 @@ export default function PatientTable({
   rows,
   loading,
   startNo,
+  onArchived,
 }: {
   rows: PatientRow[];
   loading: boolean;
   startNo: number;
+  onArchived?: () => void;
 }) {
-  if (!loading && rows.length === 0) {
+  const [archivedIds, setArchivedIds] = useState<Set<PatientRow["id"]>>(
+    new Set(),
+  );
+
+  const visibleRows = rows.filter((r) => !archivedIds.has(r.id));
+
+  if (!loading && visibleRows.length === 0) {
     return <p className="py-6 text-sm text-gray-500">No patients found.</p>;
   }
 
@@ -33,10 +45,11 @@ export default function PatientTable({
             <th className="px-2 py-2 font-medium">Sex</th>
             <th className="px-2 py-2 font-medium">Contact</th>
             <th className="px-2 py-2 font-medium">Registered</th>
+            <th className="px-2 py-2" />
           </tr>
         </thead>
         <tbody>
-          {rows.map((r, i) => (
+          {visibleRows.map((r, i) => (
             <tr key={r.id} className="border-t align-top">
               <td className="px-2 py-2">{startNo + i}</td>
               <td className="px-2 py-2">
@@ -52,9 +65,21 @@ export default function PatientTable({
                 {formatDate(r.dateRegistered)}
               </td>
               <td>
-                <button>
-                    <EllipsisVertical className="stroke-1 text-gray-100" />
-                </button>
+                <RowActions
+                  table="patients"
+                  idColumn="patient_id"
+                  rowId={r.id}
+                  viewCallback={() => {
+                    window.location.href = `/patients/view/${r.id}`;
+                  }}
+                  editCallback={() => {
+                    window.location.href = `/patients/edit/${r.id}`;
+                  }}
+                  deleteCallback={() => {
+                    setArchivedIds((prev) => new Set(prev).add(r.id));
+                    onArchived?.();
+                  }}
+                />
               </td>
             </tr>
           ))}

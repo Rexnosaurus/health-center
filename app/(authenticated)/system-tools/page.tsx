@@ -40,6 +40,17 @@ const ADMIN_TOOLS = [
     icon: <Megaphone className="stroke-1 stroke-red-800" />,
     colorTabClassName: "",
   },
+  {
+    id: "archive",
+    className: "w-full bg-red-100 border-red-300 border",
+    header: "Archive",
+    main: "View and restore archived announcements",
+    buttonText: "View Archive",
+    buttonHref: "/system-tools/archive",
+    buttonClassName: "bg-red-300 text-red-800",
+    icon: <Megaphone className="stroke-1 stroke-red-800" />,
+    colorTabClassName: "",
+  },
 ];
 
 async function AdminContent() {
