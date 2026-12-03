@@ -5,18 +5,18 @@ import DatabaseInterface, { Data } from "@/lib/utils/db/DatabaseInterface";
 import SupabaseDB from "@/lib/utils/db/SupabaseDB";
 import AuthenticationInterface from "@/lib/utils/auth/AuthenticationInterface";
 import SupabaseAuth from "@/lib/utils/auth/SupabaseAuth";
-import { Field, SelectField, RadioField, FieldGroup, DependentGroup } from "@/components/forms/form-fields";
+import { Field, SelectField, RadioField, FieldGroup, DependentGroup, ComputedField } from "@/components/forms/form-fields";
 import BannerCard from "@/components/layout/banner-card";
 import {
-  FileUser,
-  FileExclamationPoint,
-  HeartPulse,
-  Cross,
-  Cigarette,
-  CookingPot,
-  Groceries,
-  FlaskConical,
-  ClipboardPenLine,
+    FileUser,
+    FileExclamationPoint,
+    HeartPulse,
+    Cross,
+    Cigarette,
+    CookingPot,
+    Groceries,
+    FlaskConical,
+    ClipboardPenLine,
 } from "lucide-react";
 import { startTransition } from "react";
 
@@ -24,20 +24,20 @@ const supabase = createClient();
 const db: DatabaseInterface = new SupabaseDB(supabase);
 
 const PARTS = [
-  {
-    id: 1,
-    title: "Patient header",
-    heading: "Client information",
-    hint: "No., name, address, birth date, sex",
-    icon: FileUser,
-  },
-  {
-    id: 2,
-    title: "PhilPEN risk assessment",
-    heading: "PhilPEN risk assessment",
-    hint: "Risk factors, BP, BMI",
-    icon: FileExclamationPoint,
-  },
+    {
+        id: 1,
+        title: "Patient header",
+        heading: "Client information",
+        hint: "No., name, address, birth date, sex",
+        icon: FileUser,
+    },
+    {
+        id: 2,
+        title: "PhilPEN risk assessment",
+        heading: "PhilPEN risk assessment",
+        hint: "Risk factors, BP, BMI",
+        icon: FileExclamationPoint,
+    },
 ];
 
 
@@ -69,34 +69,34 @@ const MONTH_OPTIONS = [
 ];
 
 const EMPTY_FIELDS = {
-  // Client information
-  assessment_date: new Date().toLocaleDateString("en-CA", {
-    timeZone: "Asia/Manila",
-  }),
-  patient_no: "",
-  last_name: "",
-  first_name: "",
-  middle_name: "",
-  suffix: "",
-  address: "",
-  birth_date: "",
-  sex: "",
-  height_cm: "",
-  weight_kg: "",
-  contact_number: "",
-  patient_id: "",
+    // Client information
+    assessment_date: new Date().toLocaleDateString("en-CA", {
+        timeZone: "Asia/Manila",
+    }),
+    patient_no: "",
+    last_name: "",
+    first_name: "",
+    middle_name: "",
+    suffix: "",
+    address: "",
+    birth_date: "",
+    sex: "",
+    height_cm: "",
+    weight_kg: "",
+    contact_number: "",
+    patient_id: "",
 
-  // Medical history
-  hxheartattack: "",
-  hxheartattackfamily: "",
-  hypertension: "",
-  onmeds_hypertension: "",
-  diabetes: "",
-  onmeds_diabetes: "",
-  high_cholesterol: "",
-  onmeds_cholesterol: "",
-  bp1streading: "",
-  bp2ndreading: "",
+    // Medical history
+    hxheartattack: "",
+    hxheartattackfamily: "",
+    hypertension: "",
+    onmeds_hypertension: "",
+    diabetes: "",
+    onmeds_diabetes: "",
+    high_cholesterol: "",
+    onmeds_cholesterol: "",
+    bp1streading: "",
+    bp2ndreading: "",
 
     // Lifestyle
     currentsmoker: "",
@@ -118,10 +118,12 @@ const EMPTY_FIELDS = {
     completed_screening_date: "",
     initialMedNeeds: "",
     changedPrescription: "",
+    bs_unit: "", // shared by both readings
     bs1_type: "",
     bs1_value: "",
     bs2_type: "",
     bs2_value: "",
+    bs_symptoms: "",
 
 
 }
@@ -165,6 +167,18 @@ const sanitizeWeight = (raw: string): Sanitized => {
     return { value };
 };
 
+// Whole, non-negative numbers (BP readings): digits only, no leading zeros.
+const sanitizeWholeNumber = (raw: string): Sanitized => ({
+    value: raw.replace(/\D/g, "").replace(/^0+(?=\d)/, ""),
+});
+
+// Non-negative decimals (blood sugar): digits and at most one ".".
+const sanitizeDecimal = (raw: string): Sanitized => {
+    const [intPart, ...rest] = raw.replace(/[^\d.]/g, "").split(".");
+    const int = intPart.replace(/^0+(?=\d)/, "");
+    return { value: rest.length ? `${int}.${rest.join("")}` : int };
+};
+
 const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
     last_name: sanitizeName,
     first_name: sanitizeName,
@@ -173,6 +187,12 @@ const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
     contact_number: sanitizeContact,
     height_cm: sanitizeHeight,
     weight_kg: sanitizeWeight,
+    htn_systolic1: sanitizeWholeNumber,
+    htn_diastolic1: sanitizeWholeNumber,
+    htn_systolic2: sanitizeWholeNumber,
+    htn_diastolic2: sanitizeWholeNumber,
+    bs1_value: sanitizeDecimal,
+    bs2_value: sanitizeDecimal,
 };
 
 // Rule checks on the current value. `soft` errors only show once the user
@@ -211,13 +231,25 @@ const CHECKED_FIELDS = ["contact_number", "height_cm", "weight_kg"] as const;
 // Result is 1 when systolic > 140 and/or diastolic > 90, otherwise 0.
 const HTN_CUTOFF = { systolic: 140, diastolic: 90 };
 
-// Blood sugar cutoffs per test type, in mg/dL. A set is positive when its value
-// is at or above the cutoff for its type.
-// TODO: confirm these breakpoints (and the unit) against the clinic's protocol.
-const BLOOD_SUGAR_CUTOFF: Record<string, number> = {
-    Fasting: 126,
-    Random: 200,
+// Diabetes criteria (positive when a reading is at or above its cutoff):
+//   - Fasting blood sugar >= 126 mg/dL (7.0 mmol/L), fasting of 8-14 hours, OR
+//   - Random blood sugar >= 200 mg/dL (11.1 mmol/L) WITH classic symptoms of diabetes, OR
+//   - HbA1c >= 6.5%
+const BLOOD_SUGAR_CUTOFF: Record<string, Record<string, number>> = {
+    "mg/dL": { Fasting: 126, Random: 200 },
+    "mmol/L": { Fasting: 7.0, Random: 11.1 },
 };
+const HBA1C_CUTOFF = 6.5;
+
+const BLOOD_SUGAR_UNITS = [
+    { value: "mg/dL", label: "mg/dL" },
+    { value: "mmol/L", label: "mmol/L" },
+    { value: "HbA1c", label: "HbA1c (%)" },
+];
+
+// Blood sugar units (as opposed to HbA1c) are the ones that have a Fasting/Random type
+// and depend on the classic-symptoms question.
+const isGlucoseUnit = (u: string) => u === "mg/dL" || u === "mmol/L";
 
 const BLOOD_SUGAR_TYPES = [
     { value: "Fasting", label: "Fasting" },
@@ -233,11 +265,34 @@ const toNumber = (v: string) => {
 const positiveError = (v: string) =>
     v !== "" && !(Number(v) > 0) ? "Must be greater than 0." : "";
 
+// Today as YYYY-MM-DD in the user's local time (for date `max` and clamping).
+const getTodayISO = () => {
+    const d = new Date();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${d.getFullYear()}-${mm}-${dd}`;
+};
+
+// Quantity inputs accept whole numbers only: strip "-", ".", "e", etc.
+const digitsOnly = (v: string) => v.replace(/\D/g, "");
+
+// Stops the keys a number input would otherwise accept (negative sign, exponent, decimals).
+const blockNonDigitKeys = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (["-", "+", "e", "E", ".", ","].includes(e.key)) e.preventDefault();
+};
+
+// Same, but decimals are allowed (blood sugar).
+const blockNegativeKeys = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (["-", "+", "e", "E"].includes(e.key)) e.preventDefault();
+};
+
 // "Both" when the share provided by the facility is 60% or more of the total
 // (PBF + out of pocket). Empty when there is nothing to compare yet.
+// With `requireOop`, an empty out-of-pocket value always gives "" (not Both).
 const PBF_BOTH_THRESHOLD = 0.6;
 
-function computePbfBoth(pbf: string, oop: string): "Both" | "" {
+function computePbfBoth(pbf: string, oop: string, requireOop = false): "Both" | "" {
+    if (requireOop && oop.trim() === "") return "";
     const p = toNumber(pbf) ?? 0;
     const o = toNumber(oop) ?? 0;
     const total = p + o;
@@ -258,15 +313,41 @@ function computeHtnResult(f: typeof EMPTY_FIELDS): "1" | "0" | "" {
     return avgSys > HTN_CUTOFF.systolic || avgDia > HTN_CUTOFF.diastolic ? "1" : "0";
 }
 
+// Positive/negative for one reading; null while it is incomplete (or, for a Random
+// reading at/above the cutoff, while the classic-symptoms question is unanswered).
+function diabReadingStatus(
+    unit: string,
+    type: string,
+    valueStr: string,
+    symptoms: string
+): "pos" | "neg" | null {
+    const value = toNumber(valueStr);
+    if (!unit || value === null || value <= 0) return null;
+
+    if (unit === "HbA1c") return value >= HBA1C_CUTOFF ? "pos" : "neg";
+
+    const cutoff = BLOOD_SUGAR_CUTOFF[unit]?.[type];
+    if (cutoff === undefined) return null;
+    if (value < cutoff) return "neg";
+    if (type === "Fasting") return "pos";
+
+    // Random at/above cutoff only counts with classic symptoms of diabetes.
+    if (symptoms === "yes") return "pos";
+    if (symptoms === "no") return "neg";
+    return null;
+}
+
+// The repeat reading is confirmatory: Result is 1 only when it agrees with a
+// positive 1st reading. A negative 1st reading is 0. A positive 1st reading with
+// no repeat yet stays empty (pending confirmation).
 function computeDiabResult(f: typeof EMPTY_FIELDS): "1" | "0" | "" {
-    const readings = [
-        [f.bs1_type, toNumber(f.bs1_value)],
-        [f.bs2_type, toNumber(f.bs2_value)],
-    ].filter((r): r is [string, number] => r[0] in BLOOD_SUGAR_CUTOFF && r[1] !== null && r[1] > 0);
+    const first = diabReadingStatus(f.bs_unit, f.bs1_type, f.bs1_value, f.bs_symptoms);
+    if (first === null) return "";
+    if (first === "neg") return "0";
 
-    if (readings.length === 0) return "";
-
-    return readings.some(([type, value]) => value >= BLOOD_SUGAR_CUTOFF[type]) ? "1" : "0";
+    const repeat = diabReadingStatus(f.bs_unit, f.bs2_type, f.bs2_value, f.bs_symptoms);
+    if (repeat === null) return "";
+    return repeat === "pos" ? "1" : "0";
 }
 
 const FIELD_LABELS: Partial<Record<keyof typeof EMPTY_FIELDS, string>> = {
@@ -296,6 +377,19 @@ const FIELD_LABELS: Partial<Record<keyof typeof EMPTY_FIELDS, string>> = {
     freqex: "Exercise frequency",
     balanced_diet: "Balanced diet",
     sleeps_6_hours: "Sleep over 6 hours",
+    // Screening
+    completed_screening_date: "Completed screening date",
+    htn_status: "Hypertension status",
+    htn_systolic1: "Hypertension 1st reading (systolic)",
+    htn_diastolic1: "Hypertension 1st reading (diastolic)",
+    htn_systolic2: "Hypertension 2nd reading (systolic)",
+    htn_diastolic2: "Hypertension 2nd reading (diastolic)",
+    bs_unit: "Blood sugar units",
+    bs1_value: "Blood sugar 1st reading value",
+    bs1_type: "Blood sugar 1st reading type",
+    bs_symptoms: "Classic symptoms of diabetes",
+    bs2_value: "Blood sugar confirmatory repeat value",
+    bs2_type: "Blood sugar confirmatory repeat type",
 };
 
 // Fields that live in part 2 (risk assessment); everything else is part 1.
@@ -304,7 +398,72 @@ const PART_2_FIELDS = new Set<string>([
     "diabetes", "onmeds_diabetes", "high_cholesterol", "onmeds_cholesterol",
     "currentsmoker", "durationsmoking", "formersmoker", "nicotine_type", "heavy_alcohol",
     "exercise", "freqex", "balanced_diet", "sleeps_6_hours",
+    // Screening lives in part 2 as well
+    "completed_screening_date", "htn_status", "htn_systolic1", "htn_diastolic1",
+    "htn_systolic2", "htn_diastolic2", "bs_unit", "bs1_value", "bs1_type",
+    "bs_symptoms", "bs2_value", "bs2_type",
 ]);
+
+/* ------------------------------------------------------------------ */
+/* One blood sugar reading: unit, Fasting/Random type, value           */
+/* ------------------------------------------------------------------ */
+
+function BloodSugarReading({
+    n,
+    label,
+    form,
+    onChange,
+}: {
+    n: 1 | 2;
+    label: string;
+    form: typeof EMPTY_FIELDS;
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
+}) {
+    const key = (suffix: string) => `bs${n}_${suffix}` as keyof typeof EMPTY_FIELDS;
+    const unit = form.bs_unit;
+    const value = form[key("value")];
+
+    return (
+        <FieldGroup label={label} wrap>
+            <Field
+                label="Value"
+                aria-label={`Blood sugar value ${n}`}
+                placeholder={unit === "HbA1c" ? "%" : unit || "Value"}
+                className="flex-1 basis-28"
+                name={key("value")}
+                value={value}
+                onChange={onChange}
+                onKeyDown={blockNegativeKeys}
+                error={positiveError(value)}
+                type="number"
+                min="0"
+                step="any"
+            />
+            {/* Shared: both readings always use the same unit. */}
+            <SelectField
+                label="Units"
+                aria-label={`Blood sugar unit ${n}`}
+                className="flex-1 basis-28"
+                name="bs_unit"
+                value={unit}
+                onChange={onChange}
+                options={BLOOD_SUGAR_UNITS}
+            />
+            {/* HbA1c has no fasting/random distinction. */}
+            {unit !== "HbA1c" && (
+                <SelectField
+                    label="Type"
+                    aria-label={`Blood sugar test type ${n}`}
+                    className="flex-1 basis-28"
+                    name={key("type")}
+                    value={form[key("type")]}
+                    onChange={onChange}
+                    options={BLOOD_SUGAR_TYPES}
+                />
+            )}
+        </FieldGroup>
+    );
+}
 
 /* ------------------------------------------------------------------ */
 /* Repeatable medication rows (one list per section)                   */
@@ -321,6 +480,7 @@ function MedicationRows({
     onChange,
     onAdd,
     onRemove,
+    bothRequiresOop = false,
 }: {
     section: string;
     medLabel: string;
@@ -328,6 +488,8 @@ function MedicationRows({
     onChange: (id: number, patch: Partial<MedRow>) => void;
     onAdd: () => void;
     onRemove: (id: number) => void;
+    // When true, "Both" is only calculated once Out of Pocket has a value.
+    bothRequiresOop?: boolean;
 }) {
     const usedMonths = new Set(rows.map((r) => r.month).filter(Boolean));
     const allMonthsUsed = rows.length >= MONTH_OPTIONS.length;
@@ -375,8 +537,10 @@ function MedicationRows({
                         className="col-span-12 sm:col-span-6 lg:col-span-3"
                         name={`${section}_pbf_${row.id}`}
                         value={row.pbf}
-                        onChange={(e) => onChange(row.id, { pbf: e.target.value })}
+                        onChange={(e) => onChange(row.id, { pbf: digitsOnly(e.target.value) })}
+                        onKeyDown={blockNonDigitKeys}
                         type="number"
+                        inputMode="numeric"
                         min="0"
                         step="1"
                     />
@@ -386,8 +550,10 @@ function MedicationRows({
                         className="col-span-12 sm:col-span-6 lg:col-span-3"
                         name={`${section}_oop_${row.id}`}
                         value={row.oop}
-                        onChange={(e) => onChange(row.id, { oop: e.target.value })}
+                        onChange={(e) => onChange(row.id, { oop: digitsOnly(e.target.value) })}
+                        onKeyDown={blockNonDigitKeys}
                         type="number"
+                        inputMode="numeric"
                         min="0"
                         step="1"
                     />
@@ -396,7 +562,7 @@ function MedicationRows({
                         label="If PBF is 60% or above"
                         name={`${section}_both_${row.id}`}
                         className="col-span-12 sm:col-span-6 lg:col-span-3"
-                        value={computePbfBoth(row.pbf, row.oop)}
+                        value={computePbfBoth(row.pbf, row.oop, bothRequiresOop)}
                         disabled
                         options={[{ value: "Both", label: "Both" }]}
                     />
@@ -452,23 +618,23 @@ export default function AddPatientPhilPEN() {
     const htnResult = computeHtnResult(form);
     const diabResult = computeDiabResult(form);
 
-  const age = useMemo(() => {
-    if (!form.birth_date) return "";
-    const [y, m, d] = form.birth_date.split("-").map(Number);
-    if (!y || !m || !d) return "";
-    const today = new Date();
-    let years = today.getFullYear() - y;
-    const monthDiff = today.getMonth() + 1 - m;
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < d)) {
-      years--;
-    }
-    return years >= 0 ? String(years) : "";
-  }, [form.birth_date]);
+    const age = useMemo(() => {
+        if (!form.birth_date) return "";
+        const [y, m, d] = form.birth_date.split("-").map(Number);
+        if (!y || !m || !d) return "";
+        const today = new Date();
+        let years = today.getFullYear() - y;
+        const monthDiff = today.getMonth() + 1 - m;
+        if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < d)) {
+            years--;
+        }
+        return years >= 0 ? String(years) : "";
+    }, [form.birth_date]);
 
-  function getBMI() {
-    let h = form.height_cm;
-    let w = new Number(form.weight_kg);
-  }
+    function getBMI() {
+        let h = form.height_cm;
+        let w = new Number(form.weight_kg);
+    }
 
     function handleChange(
         e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
@@ -486,30 +652,41 @@ export default function AddPatientPhilPEN() {
         setForm((prev) => {
             const next = { ...prev, [name]: value };
 
-      if (name === "hypertension" && value !== "yes")
-        next.onmeds_hypertension = "";
-      if (name === "diabetes" && value !== "yes") next.onmeds_diabetes = "";
-      if (name === "high_cholesterol" && value !== "yes")
-        next.onmeds_cholesterol = "";
-      if (name === "exercise" && value !== "yes") next.freqex = "";
+            if (name === "hypertension" && value !== "yes")
+                next.onmeds_hypertension = "";
+            if (name === "diabetes" && value !== "yes") next.onmeds_diabetes = "";
+            if (name === "high_cholesterol" && value !== "yes")
+                next.onmeds_cholesterol = "";
+            if (name === "exercise" && value !== "yes") next.freqex = "";
 
-      if (name === "currentsmoker") {
-        if (value !== "yes") {
-          next.durationsmoking = "";
-          next.nicotine_type = "";
-        } else {
-          next.formersmoker = "no";
-        }
-      }
+            if (name === "currentsmoker" && value === "yes") {
+                next.formersmoker = "no";
+            }
 
-      if (name === "formersmoker" && value === "yes") {
-        next.currentsmoker = "no";
-        next.durationsmoking = "";
-        next.nicotine_type = "";
-      }
+            if (name === "formersmoker" && value === "yes") {
+                next.currentsmoker = "no";
+            }
 
-            // Nicotine product only applies to current or previous smokers
+            // The unit is shared by both readings. Changing it makes the old values
+            // meaningless, and HbA1c has no Fasting/Random type.
+            if (name === "bs_unit") {
+                next.bs1_value = "";
+                next.bs2_value = "";
+                if (value === "HbA1c") {
+                    next.bs1_type = "";
+                    next.bs2_type = "";
+                }
+            }
+            // Classic symptoms only apply to mg/dL or mmol/L.
+            if (!isGlucoseUnit(next.bs_unit)) next.bs_symptoms = "";
+
+            // Screening can't be dated in the future
+            if (name === "completed_screening_date" && value > getTodayISO())
+                next.completed_screening_date = getTodayISO();
+
+            // Duration and nicotine product apply to current or previous smokers
             if (next.currentsmoker !== "yes" && next.formersmoker !== "yes") {
+                next.durationsmoking = "";
                 next.nicotine_type = "";
             }
 
@@ -554,6 +731,15 @@ export default function AddPatientPhilPEN() {
             const check = checkField(name, form[name]);
             if (check) issues.push({ part: 1, message: check.message });
         }
+        // A medication row with an amount but no month would be dropped on save.
+        const monthlessRows = (label: string, rows: MedRow[]) =>
+            rows.forEach((row, i) => {
+                if (row.month === "" && (row.pbf !== "" || row.oop !== "")) {
+                    issues.push({ part: 2, message: `${label} ${i + 1}: month is required.` });
+                }
+            });
+        monthlessRows("Antihypertensive medication", htnMeds);
+        monthlessRows("Antidiabetic medication", diabMeds);
         return issues;
     }
 
@@ -597,58 +783,58 @@ export default function AddPatientPhilPEN() {
     const total = PARTS.length;
     const pad = (n: number) => String(n).padStart(1, "0");
 
-  function goTo(id: number) {
-    setActive(id);
-  }
-
-  async function patientList(limit: number) {
-    console.log(limit);
-    const db: DatabaseInterface = new SupabaseDB(supabase);
-    const { data: rdata, error: rerror } = await (db as SupabaseDB).rpc(
-      "get_patients",
-      {
-        p_limit: limit,
-        p_offset: 0,
-      },
-    );
-    console.log(rdata);
-    if (rerror) {
-      console.log(rerror);
-      return [];
+    function goTo(id: number) {
+        setActive(id);
     }
-    return rdata ?? [];
-  }
 
-  async function getPatient() {
-    const db: DatabaseInterface = new SupabaseDB(supabase);
-    const { data, error } = await (db as SupabaseDB).rpc("exists_in_patients", {
-      p_first_name: form.first_name,
-      p_middle_name: form.middle_name,
-      p_lastname: form.last_name,
-      p_suffix: form.suffix,
-      p_sex: form.sex,
-      p_birth_date: form.birth_date,
-    });
-    if (error) throw error;
-    return Boolean(data?.[0]);
-  }
+    async function patientList(limit: number) {
+        console.log(limit);
+        const db: DatabaseInterface = new SupabaseDB(supabase);
+        const { data: rdata, error: rerror } = await (db as SupabaseDB).rpc(
+            "get_patients",
+            {
+                p_limit: limit,
+                p_offset: 0,
+            },
+        );
+        console.log(rdata);
+        if (rerror) {
+            console.log(rerror);
+            return [];
+        }
+        return rdata ?? [];
+    }
 
-  async function getPatientWithId() {
-    const db: DatabaseInterface = new SupabaseDB(supabase);
-    const { data, error } = await (db as SupabaseDB).rpc(
-      "exists_in_patients_return_id",
-      {
-        p_first_name: form.first_name.trim(),
-        p_middle_name: form.middle_name?.trim() || null,
-        p_lastname: form.last_name.trim(),
-        p_suffix: form.suffix?.trim() || null,
-        p_sex: form.sex,
-        p_birth_date: form.birth_date,
-      },
-    );
-    if (error) throw error;
-    return data ?? null;
-  }
+    async function getPatient() {
+        const db: DatabaseInterface = new SupabaseDB(supabase);
+        const { data, error } = await (db as SupabaseDB).rpc("exists_in_patients", {
+            p_first_name: form.first_name,
+            p_middle_name: form.middle_name,
+            p_lastname: form.last_name,
+            p_suffix: form.suffix,
+            p_sex: form.sex,
+            p_birth_date: form.birth_date,
+        });
+        if (error) throw error;
+        return Boolean(data?.[0]);
+    }
+
+    async function getPatientWithId() {
+        const db: DatabaseInterface = new SupabaseDB(supabase);
+        const { data, error } = await (db as SupabaseDB).rpc(
+            "exists_in_patients_return_id",
+            {
+                p_first_name: form.first_name.trim(),
+                p_middle_name: form.middle_name?.trim() || null,
+                p_lastname: form.last_name.trim(),
+                p_suffix: form.suffix?.trim() || null,
+                p_sex: form.sex,
+                p_birth_date: form.birth_date,
+            },
+        );
+        if (error) throw error;
+        return data ?? null;
+    }
 
     async function insertPatient() {
         const db: DatabaseInterface = new SupabaseDB(supabase);
@@ -666,24 +852,24 @@ export default function AddPatientPhilPEN() {
             console.log(error);
             return [];
         }
-        
+
         return patientId;
     }
 
-  async function submitFieldData() {
-    const orNull = (v: string) => (v === "" ? null : v);
+    async function submitFieldData() {
+        const orNull = (v: string) => (v === "" ? null : v);
 
         let patientId;
         if ((await getPatient())) {
             patientId = await getPatientWithId();
         }
         else {
-            console.log("here")
+
             patientId = await insertPatient();
         }
-        
+
         const auth: AuthenticationInterface = new SupabaseAuth(supabase);
-        const { error: riskErr } = await db.insert(
+        const { data: riskData, error: riskErr } = await db.insert(
             "risk_assessments",
             {
                 patient_id: parseInt(patientId as unknown as string),
@@ -700,9 +886,12 @@ export default function AddPatientPhilPEN() {
                 high_cholesterol: orNull(form.high_cholesterol),
                 cholesterol_on_meds: form.high_cholesterol === "yes" ? orNull(form.onmeds_cholesterol) : null,
                 currently_smoking: orNull(form.currentsmoker),
-                smoking_duration: form.currentsmoker === "yes" ? orNull(form.durationsmoking) : null,
+                smoking_duration:
+                    form.currentsmoker === "yes" || form.formersmoker === "yes"
+                        ? orNull(form.durationsmoking)
+                        : null,
                 former_smoker: orNull(form.formersmoker),
-                nicotine_type:
+                substance:
                     form.currentsmoker === "yes" || form.formersmoker === "yes"
                         ? orNull(form.nicotine_type)
                         : null,
@@ -710,7 +899,7 @@ export default function AddPatientPhilPEN() {
                 exercises: orNull(form.exercise),
                 exercise_frequency: form.exercise === "yes" ? orNull(form.freqex) : null,
                 balanced_diet: orNull(form.balanced_diet),
-                sleeps_6_hours: orNull(form.sleeps_6_hours)
+                sleeps_6_hours: orNull(form.sleeps_6_hours),
             },
             true
         );
@@ -718,6 +907,98 @@ export default function AddPatientPhilPEN() {
             console.log(riskErr);
             return false
         }
+
+        const {
+            assessment_id,
+            assessed_by,
+        } = (riskData as [{[key: string]: any}])[0];
+
+        if(process.env.NODE_ENV === "development") {
+            console.log("Assessment ID:", assessment_id);
+            console.log("Assessed by:", assessed_by);
+        }
+
+        // Medication rows -> philpen_supplements. A row is saved when it has a month,
+        // with one entry per provided-by source that actually has an amount.
+        // date_given is the 1st of the chosen month. The year comes from the screening
+        // date (falling back to the current year). Built with Date.UTC so the date
+        // doesn't slip back a day when serialized in a timezone ahead of UTC (e.g. PH).
+        const givenYear =
+            parseInt(form.completed_screening_date.slice(0, 4), 10) || new Date().getFullYear();
+
+        const monthToDate = (month: string): Date | null => {
+            const monthIndex = MONTH_OPTIONS.findIndex((m) => m.value === month);
+            return monthIndex === -1 ? null : new Date(Date.UTC(givenYear, monthIndex, 1));
+        };
+
+        const supplements: Data[] = [];
+        const collectSupplements = (supplement: string, rows: MedRow[]) => {
+            for (const row of rows) {
+                const dateGiven = monthToDate(row.month);
+                if (!dateGiven) continue;
+
+                for (const [providedBy, amount] of [
+                    ["pbf", row.pbf],
+                    ["oop", row.oop],
+                ] as const) {
+                    if (amount === "") continue;
+                    supplements.push({
+                        risk_assessment_id: assessment_id,
+                        supplement,
+                        provided_by: providedBy,
+                        tablets: amount,
+                        date_given: dateGiven,
+                        created_by: assessed_by,
+                    });
+                }
+            }
+        };
+        collectSupplements("Antihypertensive", htnMeds);
+        collectSupplements("Antidiabetic", diabMeds);
+
+        // Awaited one at a time so a failure is reported and the form isn't reset early.
+        for (const supplement of supplements) {
+            const { error: supplementErr } = await db.insert("philpen_supplements", supplement);
+            if (supplementErr) {
+                console.log(supplementErr);
+                return false;
+            }
+        }
+
+        const { error: htnErr } = await db.insert(
+            "lab_results",
+            {
+                assessment_id: assessment_id,
+                test_type: "hypertension",
+                result_value: orNull(htnResult),
+                result_text: orNull(htnResult === "1" ? "Positive" : htnResult === "0" ? "Negative" : ""),
+                test_date: form.completed_screening_date,
+                created_by: assessed_by
+            }
+        );
+
+        if (htnErr) {
+            console.log(htnErr);
+            return false;
+        }
+
+        const { error: diabErr } = await db.insert(
+            "lab_results",
+            {
+                assessment_id: assessment_id,
+                test_type: "diabetes",
+                result_value: orNull(diabResult),
+                result_text: orNull(diabResult === "1" ? "Positive" : diabResult === "0" ? "Negative" : ""),
+                test_date: null,
+                created_by: assessed_by
+            }
+        );
+
+        if (diabErr) {
+            console.log(diabErr);
+            return false;
+        }
+
         return true
     }
 
@@ -752,54 +1033,74 @@ export default function AddPatientPhilPEN() {
         if (form.hypertension === "yes") required.push("onmeds_hypertension");
         if (form.diabetes === "yes") required.push("onmeds_diabetes");
         if (form.high_cholesterol === "yes") required.push("onmeds_cholesterol");
-        if (form.currentsmoker === "yes") required.push("durationsmoking");
+        if (form.currentsmoker === "yes" || form.formersmoker === "yes") required.push("durationsmoking");
         if (form.currentsmoker === "yes" || form.formersmoker === "yes") required.push("nicotine_type");
         if (form.exercise === "yes") required.push("freqex");
 
+        // Screening
+        required.push(
+            "completed_screening_date",
+            "htn_status",
+            "htn_systolic1",
+            "htn_diastolic1",
+            "bs_unit",
+            "bs1_value"
+        );
+        // The 2nd BP reading is only enabled for newly diagnosed patients.
+        if (form.htn_status === "Newly Diagnosed") required.push("htn_systolic2", "htn_diastolic2");
+        // Fasting/Random type does not exist for HbA1c.
+        if (form.bs_unit !== "HbA1c") required.push("bs1_type");
+        if (isGlucoseUnit(form.bs_unit)) required.push("bs_symptoms");
+        // The repeat is confirmatory, so it is only needed once the 1st reading is positive.
+        if (diabReadingStatus(form.bs_unit, form.bs1_type, form.bs1_value, form.bs_symptoms) === "pos") {
+            required.push("bs2_value");
+            if (form.bs_unit !== "HbA1c") required.push("bs2_type");
+        }
 
-    return required.filter((key) => form[key].trim() === "");
-  }
+
+        return required.filter((key) => form[key].trim() === "");
+    }
 
 
     const issues = collectIssues();
 
     const indicator = (
         <>
-    {/* Live missing / invalid fields indicator */}
-    <div
-        className={`mt-3 rounded-lg border p-3 text-sm ${issues.length ? "border-red-300 bg-red-50 text-red-800" : "border-emerald-300 bg-emerald-50 text-emerald-800"}`}
-    >
-        <p className="font-semibold">
-            {issues.length
-                ? `${issues.length} field(s) missing or invalid`
-                : "All required fields complete"}
-        </p>
-        {issues.length > 0 && (
-            <ul className="no-scrollbar mt-2 max-h-[40vh] list-disc space-y-1 overflow-y-auto pl-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                {issues.map((issue, i) => (
-                    <li key={`${i}-${issue.message}`}>{issue.message}</li>
-                ))}
-            </ul>
-        )}
-    </div>
+            {/* Live missing / invalid fields indicator */}
+            <div
+                className={`mt-3 rounded-lg border p-3 text-sm ${issues.length ? "border-red-300 bg-red-50 text-red-800" : "border-emerald-300 bg-emerald-50 text-emerald-800"}`}
+            >
+                <p className="font-semibold">
+                    {issues.length
+                        ? `${issues.length} field(s) missing or invalid`
+                        : "All required fields complete"}
+                </p>
+                {issues.length > 0 && (
+                    <ul className="no-scrollbar mt-2 max-h-[40vh] list-disc space-y-1 overflow-y-auto pl-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                        {issues.map((issue, i) => (
+                            <li key={`${i}-${issue.message}`}>{issue.message}</li>
+                        ))}
+                    </ul>
+                )}
+            </div>
 
-    {/* Save progress / result */}
-    {saveMessage && (
-        <div
-            role="status"
-            aria-live="polite"
-            className={`mt-3 rounded-lg border p-3 text-sm ${saveErrors.length ? "border-red-300 bg-red-50 text-red-800" : "border-emerald-300 bg-emerald-50 text-emerald-800"}`}
-        >
-            <p className="font-semibold">{saveMessage}</p>
-            {saveErrors.length > 0 && (
-                <ul className="mt-2 list-disc space-y-1 pl-5">
-                    {saveErrors.map((error, i) => (
-                        <li key={`${i}-${error}`}>{error}</li>
-                    ))}
-                </ul>
+            {/* Save progress / result */}
+            {saveMessage && (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    className={`mt-3 rounded-lg border p-3 text-sm ${saveErrors.length ? "border-red-300 bg-red-50 text-red-800" : "border-emerald-300 bg-emerald-50 text-emerald-800"}`}
+                >
+                    <p className="font-semibold">{saveMessage}</p>
+                    {saveErrors.length > 0 && (
+                        <ul className="mt-2 list-disc space-y-1 pl-5">
+                            {saveErrors.map((error, i) => (
+                                <li key={`${i}-${error}`}>{error}</li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
             )}
-        </div>
-    )}
         </>
     );
 
@@ -839,12 +1140,12 @@ export default function AddPatientPhilPEN() {
                         </span>
                     </div>
 
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
-            <div
-              className="h-full rounded-full bg-blue-500 transition-all ease-in-out duration-500"
-              style={{ width: `${(active / total) * 100}%` }}
-            />
-          </div>
+                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
+                        <div
+                            className="h-full rounded-full bg-blue-500 transition-all ease-in-out duration-500"
+                            style={{ width: `${(active / total) * 100}%` }}
+                        />
+                    </div>
 
                     <ul className="mt-4 space-y-1">
                         {PARTS.map((p) => {
@@ -967,32 +1268,32 @@ export default function AddPatientPhilPEN() {
                                                         max={todayISO}
                                                     />
 
-                          <Field
-                            label="Age"
-                            className="col-span-1 sm:col-span-1 lg:col-span-1"
-                            value={age}
-                            readOnly
-                          />
+                                                    <Field
+                                                        label="Age"
+                                                        className="col-span-1 sm:col-span-1 lg:col-span-1"
+                                                        value={age}
+                                                        readOnly
+                                                    />
 
-                          <SelectField
-                            label="Sex"
-                            className="col-span-1 sm:col-span-1 lg:col-span-2"
-                            name="sex"
-                            value={form.sex}
-                            onChange={handleChange}
-                            options={[
-                              { value: "Male", label: "Male" },
-                              { value: "Female", label: "Female" },
-                            ]}
-                          />
+                                                    <SelectField
+                                                        label="Sex"
+                                                        className="col-span-1 sm:col-span-1 lg:col-span-2"
+                                                        name="sex"
+                                                        value={form.sex}
+                                                        onChange={handleChange}
+                                                        options={[
+                                                            { value: "Male", label: "Male" },
+                                                            { value: "Female", label: "Female" },
+                                                        ]}
+                                                    />
 
-                          <Field
-                            label="Complete address"
-                            className="col-span-2 sm:col-span-2 lg:col-span-12"
-                            name="address"
-                            value={form.address}
-                            onChange={handleChange}
-                          />
+                                                    <Field
+                                                        label="Complete address"
+                                                        className="col-span-2 sm:col-span-2 lg:col-span-12"
+                                                        name="address"
+                                                        value={form.address}
+                                                        onChange={handleChange}
+                                                    />
 
                                                     <Field
                                                         label="Contact Number"
@@ -1036,19 +1337,19 @@ export default function AddPatientPhilPEN() {
                                                 </div>
                                             )}
 
-                      {p.id === 2 && (
-                        <div className="space-y-4">
-                          <>
-                            {/* MEDICAL HISTORY */}
-                            <div className="bg-[#e1f0fb]/70 rounded-md p-3 sm:p-4 space-y-3 min-w-0">
-                              <div className="flex items-center gap-2">
-                                <Cross className="h-6 w-6 shrink-0 text-[#1677E8] fill-[#1677E8]" />
+                                            {p.id === 2 && (
+                                                <div className="space-y-4">
+                                                    <>
+                                                        {/* MEDICAL HISTORY */}
+                                                        <div className="bg-[#e1f0fb]/70 rounded-md p-3 sm:p-4 space-y-3 min-w-0">
+                                                            <div className="flex items-center gap-2">
+                                                                <Cross className="h-6 w-6 shrink-0 text-[#1677E8] fill-[#1677E8]" />
 
-                                <h1 className="text-sm font-semibold">
-                                  Medical History
-                                </h1>
-                                <hr className="border-black/30" />
-                              </div>
+                                                                <h1 className="text-sm font-semibold">
+                                                                    Medical History
+                                                                </h1>
+                                                                <hr className="border-black/30" />
+                                                            </div>
 
                                                             <div className="grid grid-cols-1 sm:grid-cols-2 items-end gap-x-6 gap-y-5 min-w-0">
 
@@ -1133,15 +1434,15 @@ export default function AddPatientPhilPEN() {
                                                         </div>
 
 
-                            {/* LIFESTYLE & VITALS */}
-                            <div className="bg-[#e1f0fb]/70 rounded-md p-3 sm:p-4 space-y-3 min-w-0">
-                              <div className="flex items-center gap-2">
-                                <HeartPulse className="h-6 w-6 shrink-0 text-[#1677E8]" />
-                                <h1 className="text-sm font-semibold">
-                                  Lifestyle & Vitals
-                                </h1>
-                                <hr className="border-black/30" />
-                              </div>
+                                                        {/* LIFESTYLE & VITALS */}
+                                                        <div className="bg-[#e1f0fb]/70 rounded-md p-3 sm:p-4 space-y-3 min-w-0">
+                                                            <div className="flex items-center gap-2">
+                                                                <HeartPulse className="h-6 w-6 shrink-0 text-[#1677E8]" />
+                                                                <h1 className="text-sm font-semibold">
+                                                                    Lifestyle & Vitals
+                                                                </h1>
+                                                                <hr className="border-black/30" />
+                                                            </div>
 
                                                             <div className="grid grid-cols-1 sm:grid-cols-2 items-start gap-x-6 gap-y-5 min-w-0">
 
@@ -1166,20 +1467,20 @@ export default function AddPatientPhilPEN() {
                                                                     onChange={handleChange}
                                                                 />
 
-                                {/* SMOKING HISTORY */}
+                                                                {/* SMOKING HISTORY */}
 
-                                <hr className="col-span-full border-gray-300" />
-                                <div className="col-span-full flex items-center gap-2">
-                                  <Cigarette className="h-6 w-6 shrink-0 text-[#1677E8]" />
+                                                                <hr className="col-span-full border-gray-300" />
+                                                                <div className="col-span-full flex items-center gap-2">
+                                                                    <Cigarette className="h-6 w-6 shrink-0 text-[#1677E8]" />
 
-                                  <h1 className="col-span-full font-semibold">
-                                    Smoking History
-                                  </h1>
-                                </div>
+                                                                    <h1 className="col-span-full font-semibold">
+                                                                        Smoking History
+                                                                    </h1>
+                                                                </div>
 
                                                                 <RadioField
-labelClassName={TWO_LINE_LABEL}
-label="Current smoker"
+                                                                    labelClassName={TWO_LINE_LABEL}
+                                                                    label="Current smoker"
                                                                     name="currentsmoker"
                                                                     className="min-w-0 w-full"
                                                                     value={form.currentsmoker}
@@ -1187,10 +1488,10 @@ label="Current smoker"
                                                                     options={YES_NO}
                                                                 />
 
-                                                                <DependentGroup disabled={form.currentsmoker !== "yes"}>
+                                                                <DependentGroup disabled={form.currentsmoker !== "yes" && form.formersmoker !== "yes"}>
                                                                     <RadioField
-labelClassName={TWO_LINE_LABEL}
-label="If yes, how many years smoking?"
+                                                                        labelClassName={TWO_LINE_LABEL}
+                                                                        label="If yes, how many years smoking?"
                                                                         name="durationsmoking"
                                                                         className="min-w-0 w-full"
                                                                         value={form.durationsmoking}
@@ -1204,8 +1505,8 @@ label="If yes, how many years smoking?"
                                                                 </DependentGroup>
 
                                                                 <RadioField
-labelClassName={TWO_LINE_LABEL}
-label="Previous smoker but subsequently discontinued"
+                                                                    labelClassName={TWO_LINE_LABEL}
+                                                                    label="Previous smoker but subsequently discontinued"
                                                                     name="formersmoker"
                                                                     className="min-w-0 w-full"
                                                                     value={form.formersmoker}
@@ -1217,8 +1518,8 @@ label="Previous smoker but subsequently discontinued"
                                                                     disabled={form.currentsmoker !== "yes" && form.formersmoker !== "yes"}
                                                                 >
                                                                     <RadioField
-labelClassName={TWO_LINE_LABEL}
-label="Type of nicotine product consumed"
+                                                                        labelClassName={TWO_LINE_LABEL}
+                                                                        label="Type of nicotine product consumed"
                                                                         name="nicotine_type"
                                                                         className="min-w-0 w-full"
                                                                         value={form.nicotine_type}
@@ -1231,18 +1532,18 @@ label="Type of nicotine product consumed"
                                                                     />
                                                                 </DependentGroup>
 
-                                {/* LIFESTYLE & DIET */}
-                                <hr className="col-span-full border-gray-300" />
-                                <div className="col-span-full flex items-center gap-2">
-                                  <Groceries className="h-6 w-6 shrink-0 text-[#1677E8]" />
-                                  <h1 className="col-span-full font-semibold">
-                                    Lifestyle & Diet
-                                  </h1>
-                                </div>
+                                                                {/* LIFESTYLE & DIET */}
+                                                                <hr className="col-span-full border-gray-300" />
+                                                                <div className="col-span-full flex items-center gap-2">
+                                                                    <Groceries className="h-6 w-6 shrink-0 text-[#1677E8]" />
+                                                                    <h1 className="col-span-full font-semibold">
+                                                                        Lifestyle & Diet
+                                                                    </h1>
+                                                                </div>
 
                                                                 <RadioField
-labelClassName={TWO_LINE_LABEL}
-label="Physical exercise?"
+                                                                    labelClassName={TWO_LINE_LABEL}
+                                                                    label="Physical exercise?"
                                                                     name="exercise"
                                                                     className="min-w-0 w-full"
                                                                     value={form.exercise}
@@ -1252,8 +1553,8 @@ label="Physical exercise?"
 
                                                                 <DependentGroup disabled={form.exercise !== "yes"}>
                                                                     <RadioField
-labelClassName={TWO_LINE_LABEL}
-label="How often is physical exercise done?"
+                                                                        labelClassName={TWO_LINE_LABEL}
+                                                                        label="How often is physical exercise done?"
                                                                         name="freqex"
                                                                         className="min-w-0 w-full"
                                                                         value={form.freqex}
@@ -1266,8 +1567,8 @@ label="How often is physical exercise done?"
                                                                 </DependentGroup>
 
                                                                 <RadioField
-labelClassName={TWO_LINE_LABEL}
-label="Intake of well-balanced diet (vegetables, fruits, meat, fish)?"
+                                                                    labelClassName={TWO_LINE_LABEL}
+                                                                    label="Intake of well-balanced diet (vegetables, fruits, meat, fish)?"
                                                                     name="balanced_diet"
                                                                     className="min-w-0 w-full"
                                                                     value={form.balanced_diet}
@@ -1276,8 +1577,8 @@ label="Intake of well-balanced diet (vegetables, fruits, meat, fish)?"
                                                                 />
 
                                                                 <RadioField
-labelClassName={TWO_LINE_LABEL}
-label="Do you sleep >6 hours per day?"
+                                                                    labelClassName={TWO_LINE_LABEL}
+                                                                    label="Do you sleep >6 hours per day?"
                                                                     name="sleeps_6_hours"
                                                                     className="min-w-0 w-full"
                                                                     value={form.sleeps_6_hours}
@@ -1286,8 +1587,8 @@ label="Do you sleep >6 hours per day?"
                                                                 />
 
                                                                 <RadioField
-labelClassName={TWO_LINE_LABEL}
-label="Intake of >1 standard alcoholic drink per day?"
+                                                                    labelClassName={TWO_LINE_LABEL}
+                                                                    label="Intake of >1 standard alcoholic drink per day?"
                                                                     name="heavy_alcohol"
                                                                     className="min-w-0 w-full"
                                                                     value={form.heavy_alcohol}
@@ -1298,7 +1599,7 @@ label="Intake of >1 standard alcoholic drink per day?"
                                                         </div>
                                                     </>
 
-                                                    <div className="col-span-12 grid grid-cols-12 gap-4 bg-[#f2f3fa] rounded-md p-3 sm:p-4 uppercase">
+                                                    <div className="col-span-12 grid grid-cols-12 gap-4 bg-[#e1f0fb]/70 rounded-md p-3 sm:p-4 uppercase">
                                                         <div className="col-span-12 flex items-center gap-2 pb-1.5 border-b border-slate-300">
                                                             <ClipboardPenLine className="h-6 w-6 shrink-0 text-blue-600" />
                                                             <h1 className="normal-case text-sm font-bold tracking-wide text-slate-800">
@@ -1306,234 +1607,210 @@ label="Intake of >1 standard alcoholic drink per day?"
                                                             </h1>
                                                         </div>
 
-                                                    <div className="col-span-12 grid grid-cols-12 gap-4">
-                                                        <div className="col-span-12 flex items-center gap-2 pb-1.5 ">
-                                                            {/* <ClipboardPenLine className="h-6 w-6 shrink-0 text-blue-600" /> */}
-                                                            <h1 className="normal-case text-base font-bold tracking-wide text-slate-800">
-                                                                Hypertension
-                                                            </h1>
-                                                        </div>
-
-                                                        {/* Row 1: screening date */}
                                                         <div className="col-span-12 grid grid-cols-12 gap-4">
-                                                            <Field
-                                                                label="Completed Screening Date"
-                                                                type="date"
-                                                                className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                                name="completed_screening_date"
-                                                                value={form.completed_screening_date}
-                                                                onChange={handleChange}
-                                                            />
-                                                        </div>
+                                                            <div className="col-span-12 flex items-center gap-2 pb-1.5 ">
+                                                                {/* <ClipboardPenLine className="h-6 w-6 shrink-0 text-blue-600" /> */}
+                                                                <h1 className="normal-case text-base font-bold tracking-wide text-slate-800">
+                                                                    Hypertension
+                                                                </h1>
+                                                            </div>
 
-                                                        {/* Row 2: status + BP readings */}
-                                                        <div className="col-span-12 grid grid-cols-12 items-end gap-4">
-                                                            <SelectField
-                                                                label="Hypertension Status"
-                                                                name="htn_status"
-                                                                value={form.htn_status}
-                                                                className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                                onChange={(e) => {
-                                                                    const val = e.target.value;
-                                                                    setForm((prev) => ({
-                                                                        ...prev,
-                                                                        htn_status: val,
-                                                                        htn_systolic2: val === "Newly Diagnosed" ? prev.htn_systolic2 : "",
-                                                                        htn_diastolic2: val === "Newly Diagnosed" ? prev.htn_diastolic2 : "",
-                                                                    }));
-                                                                }}
-                                                                options={[
-                                                                    { value: "Known Hypertensive", label: "Known Hypertensive" },
-                                                                    { value: "Newly Diagnosed", label: "Newly Diagnosed" },
-                                                                ]}
-                                                            />
+                                                            {/* Row 1: screening date */}
+                                                            <div className="col-span-12 grid grid-cols-12 gap-4">
+                                                                <Field
+                                                                    label="Completed Screening Date"
+                                                                    type="date"
+                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                                    name="completed_screening_date"
+                                                                    max={getTodayISO()}
+                                                                    value={form.completed_screening_date}
+                                                                    onChange={handleChange}
+                                                                />
+                                                            </div>
 
-                                                            <FieldGroup label="1st Reading" className="col-span-12 sm:col-span-6 lg:col-span-4">
-                                                            <Field
-                                                                aria-label="1st reading systolic"
-                                                                placeholder="Sys"
-                                                                className="w-full"
-                                                                name="htn_systolic1"
-                                                                value={form.htn_systolic1}
-                                                                onChange={handleChange}
-                                                                type="number"
-                                                                min="1"
-                                                                step="1"
-                                                            />
-                                                            <span className="select-none text-lg font-semibold text-slate-600">/</span>
-                                                            <Field
-                                                                aria-label="1st reading diastolic"
-                                                                placeholder="Dia"
-                                                                className="w-full"
-                                                                name="htn_diastolic1"
-                                                                value={form.htn_diastolic1}
-                                                                onChange={handleChange}
-                                                                type="number"
-                                                                min="1"
-                                                                step="1"
-                                                            />
-                                                            </FieldGroup>
+                                                            {/* Row 2: status + BP readings */}
+                                                            <div className="col-span-12 grid grid-cols-12 items-end gap-4">
+                                                                <SelectField
+                                                                    label="Hypertension Status"
+                                                                    name="htn_status"
+                                                                    value={form.htn_status}
+                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                                    onChange={(e) => {
+                                                                        const val = e.target.value;
+                                                                        setForm((prev) => ({
+                                                                            ...prev,
+                                                                            htn_status: val,
+                                                                            htn_systolic2: val === "Newly Diagnosed" ? prev.htn_systolic2 : "",
+                                                                            htn_diastolic2: val === "Newly Diagnosed" ? prev.htn_diastolic2 : "",
+                                                                        }));
+                                                                    }}
+                                                                    options={[
+                                                                        { value: "Known Hypertensive", label: "Known Hypertensive" },
+                                                                        { value: "Newly Diagnosed", label: "Newly Diagnosed" },
+                                                                    ]}
+                                                                />
 
-                                                            <FieldGroup
-                                                                label="2nd Reading"
-                                                                className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                                disabled={form.htn_status !== "Newly Diagnosed"}
-                                                            >
-                                                            <Field
-                                                                aria-label="2nd reading systolic"
-                                                                placeholder="Sys"
-                                                                className="w-full"
-                                                                name="htn_systolic2"
-                                                                value={form.htn_systolic2}
-                                                                onChange={handleChange}
-                                                                type="number"
-                                                                min="1"
-                                                                step="1"
-                                                            />
-                                                            <span className="select-none text-lg font-semibold text-slate-600">/</span>
-                                                            <Field
-                                                                aria-label="2nd reading diastolic"
-                                                                placeholder="Dia"
-                                                                className="w-full"
-                                                                name="htn_diastolic2"
-                                                                value={form.htn_diastolic2}
-                                                                onChange={handleChange}
-                                                                type="number"
-                                                                min="1"
-                                                                step="1"
-                                                            />
-                                                            </FieldGroup>
-                                                        </div>
+                                                                <FieldGroup label="1st Reading" className="col-span-12 sm:col-span-6 lg:col-span-4">
+                                                                    <Field
+                                                                        aria-label="1st reading systolic"
+                                                                        placeholder="Sys"
+                                                                        className="w-full"
+                                                                        name="htn_systolic1"
+                                                                        value={form.htn_systolic1}
+                                                                        onChange={handleChange}
+                                                                        onKeyDown={blockNonDigitKeys}
+                                                                        type="number"
+                                                                        min="1"
+                                                                        step="1"
+                                                                    />
+                                                                    <span className="select-none text-lg font-semibold text-slate-600">/</span>
+                                                                    <Field
+                                                                        aria-label="1st reading diastolic"
+                                                                        placeholder="Dia"
+                                                                        className="w-full"
+                                                                        name="htn_diastolic1"
+                                                                        value={form.htn_diastolic1}
+                                                                        onChange={handleChange}
+                                                                        onKeyDown={blockNonDigitKeys}
+                                                                        type="number"
+                                                                        min="1"
+                                                                        step="1"
+                                                                    />
+                                                                </FieldGroup>
 
-                                                        {/* Row 3: result, calculated from the BP readings above; not user-editable. */}
-                                                        <div className="col-span-12 grid grid-cols-12 gap-4">
-                                                            <SelectField
-                                                                label="Result"
-                                                                className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                                name="Result"
-                                                                value={htnResult}
-                                                                disabled
-                                                                options={[
-                                                                    { value: "1", label: "1 - > 140/90 mmHg" },
-                                                                    { value: "0", label: "0 - \u2264 140/90 mmHg" },
-                                                                ]}
+                                                                <FieldGroup
+                                                                    label="2nd Reading"
+                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                                    disabled={form.htn_status !== "Newly Diagnosed"}
+                                                                >
+                                                                    <Field
+                                                                        aria-label="2nd reading systolic"
+                                                                        placeholder="Sys"
+                                                                        className="w-full"
+                                                                        name="htn_systolic2"
+                                                                        value={form.htn_systolic2}
+                                                                        onChange={handleChange}
+                                                                        onKeyDown={blockNonDigitKeys}
+                                                                        type="number"
+                                                                        min="1"
+                                                                        step="1"
+                                                                    />
+                                                                    <span className="select-none text-lg font-semibold text-slate-600">/</span>
+                                                                    <Field
+                                                                        aria-label="2nd reading diastolic"
+                                                                        placeholder="Dia"
+                                                                        className="w-full"
+                                                                        name="htn_diastolic2"
+                                                                        value={form.htn_diastolic2}
+                                                                        onChange={handleChange}
+                                                                        onKeyDown={blockNonDigitKeys}
+                                                                        type="number"
+                                                                        min="1"
+                                                                        step="1"
+                                                                    />
+                                                                </FieldGroup>
+                                                            </div>
+
+                                                            {/* Row 3: result, calculated from the BP readings above; not user-editable. */}
+                                                            <div className="col-span-12 grid grid-cols-12 gap-4">
+                                                                <ComputedField
+                                                                    label="Result"
+                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                                    value={htnResult}
+                                                                    options={[
+                                                                        { value: "1", label: "1 - > 140/90 mmHg" },
+                                                                        { value: "0", label: "0 - \u2264 140/90 mmHg" },
+                                                                    ]}
+                                                                />
+                                                            </div>
+
+                                                            <div className="col-span-12 grid grid-cols-12 gap-4 pt-2">
+                                                                <h2 className="col-span-12 normal-case text-sm font-semibold tracking-wide text-slate-700">
+                                                                    Medication Needed per Month
+                                                                </h2>
+                                                                <Field
+                                                                    label="Initial Needs of Medication"
+                                                                    type="text"
+                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                                    name="initialMedNeeds"
+                                                                    value={form.initialMedNeeds}
+                                                                    onChange={handleChange}
+                                                                    placeholder="Enter initial medication needs..."
+                                                                />
+                                                                <Field
+                                                                    label="Change in Prescription"
+                                                                    type="text"
+                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                                    name="changedPrescription"
+                                                                    value={form.changedPrescription}
+                                                                    onChange={handleChange}
+                                                                    placeholder="Enter changed prescription..."
+                                                                />
+                                                            </div>
+
+                                                            <MedicationRows
+                                                                section="htn"
+                                                                medLabel="AntiHypertensive Medication"
+                                                                rows={htnMeds}
+                                                                onChange={(id, patch) => updateMedRow(setHtnMeds, id, patch)}
+                                                                onAdd={() => addMedRow(setHtnMeds)}
+                                                                onRemove={(id) => removeMedRow(setHtnMeds, id)}
+                                                                bothRequiresOop
                                                             />
                                                         </div>
 
                                                         <div className="col-span-12 grid grid-cols-12 gap-4 pt-2">
+                                                            <div className="col-span-12 flex items-center gap-2 pt-4 pb-1.5 border-t border-slate-300">
+                                                                {/* ClipboardPenLine className="h-6 w-6 shrink-0 text-blue-600" /> */}
+                                                                <h1 className="normal-case text-base font-bold tracking-wide text-slate-800">
+                                                                    Type 2 Diabetes Mellitus
+                                                                </h1>
+                                                            </div>
+
                                                             <h2 className="col-span-12 normal-case text-sm font-semibold tracking-wide text-slate-700">
-                                                                Medication Needed per Month
+                                                                Blood Sugar Level
                                                             </h2>
-                                                            <Field
-                                                                label="Initial Needs of Medication"
-                                                                type="text"
-                                                                className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                                name="initialMedNeeds"
-                                                                value={form.initialMedNeeds}
-                                                                onChange={handleChange}
-                                                                placeholder="Enter initial medication needs..."
-                                                            />
-                                                            <Field
-                                                                label="Change in Prescription"
-                                                                type="text"
-                                                                className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                                name="changedPrescription"
-                                                                value={form.changedPrescription}
-                                                                onChange={handleChange}
-                                                                placeholder="Enter changed prescription..."
-                                                            />
-                                                        </div>
 
-                                                        <MedicationRows
-                                                            section="htn"
-                                                            medLabel="AntiHypertensive Medication"
-                                                            rows={htnMeds}
-                                                            onChange={(id, patch) => updateMedRow(setHtnMeds, id, patch)}
-                                                            onAdd={() => addMedRow(setHtnMeds)}
-                                                            onRemove={(id) => removeMedRow(setHtnMeds, id)}
-                                                        />
-                                                    </div>
+                                                            {/* Blood sugar readings, stacked */}
+                                                            <div className="col-span-12 lg:col-span-8 grid grid-cols-1 gap-4">
+                                                                <BloodSugarReading n={1} label="1st Reading" form={form} onChange={handleChange} />
+                                                                <BloodSugarReading n={2} label="Confirmatory Repeat" form={form} onChange={handleChange} />
+                                                            </div>
 
-                                                    <div className="col-span-12 grid grid-cols-12 gap-4 pt-2">
-                                                        <div className="col-span-12 flex items-center gap-2 pb-1.5 border-t border-slate-300">
-                                                            {/* ClipboardPenLine className="h-6 w-6 shrink-0 text-blue-600" /> */}
-                                                            <h1 className="normal-case text-base font-bold tracking-wide text-slate-800">
-                                                                Type 2 Diabetes Mellitus
-                                                            </h1>
-                                                        </div>
+                                                            {/* Only relevant (and shown) when the unit is mg/dL or mmol/L. */}
+                                                            {isGlucoseUnit(form.bs_unit) && (
+                                                                <RadioField
+                                                                    label="Classic symptoms of diabetes?"
+                                                                    name="bs_symptoms"
+                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                                    value={form.bs_symptoms}
+                                                                    onChange={handleChange}
+                                                                    options={YES_NO}
+                                                                />
+                                                            )}
 
-                                                        {/* Blood sugar readings, stacked */}
-                                                        <div className="col-span-12 sm:col-span-6 lg:col-span-4 grid grid-cols-1 gap-4">
-                                                            <FieldGroup label="1st Reading">
-                                                        <SelectField
-                                                            aria-label="Blood sugar test type 1"
-                                                            className="w-full"
-                                                            name="bs1_type"
-                                                            value={form.bs1_type}
-                                                            onChange={handleChange}
-                                                            options={BLOOD_SUGAR_TYPES}
-                                                        />
-                                                        <Field
-                                                            aria-label="Blood sugar value 1"
-                                                            placeholder="mg/dL"
-                                                            className="w-full"
-                                                            name="bs1_value"
-                                                            value={form.bs1_value}
-                                                            onChange={handleChange}
-                                                            error={positiveError(form.bs1_value)}
-                                                            type="number"
-                                                            min="0"
-                                                            step="any"
-                                                        />
-                                                    </FieldGroup>
-                                                            <FieldGroup label="Repeat">
-                                                        <SelectField
-                                                            aria-label="Blood sugar test type 2"
-                                                            className="w-full"
-                                                            name="bs2_type"
-                                                            value={form.bs2_type}
-                                                            onChange={handleChange}
-                                                            options={BLOOD_SUGAR_TYPES}
-                                                        />
-                                                        <Field
-                                                            aria-label="Blood sugar value 2"
-                                                            placeholder="mg/dL"
-                                                            className="w-full"
-                                                            name="bs2_value"
-                                                            value={form.bs2_value}
-                                                            onChange={handleChange}
-                                                            error={positiveError(form.bs2_value)}
-                                                            type="number"
-                                                            min="0"
-                                                            step="any"
-                                                        />
-                                                    </FieldGroup>
-                                                        </div>
+                                                            {/* Result, calculated from the blood sugar levels above; not user-editable. */}
+                                                            <div className="col-span-12 grid grid-cols-12 gap-4">
+                                                                <ComputedField
+                                                                    label="Result"
+                                                                    value={diabResult}
+                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
+                                                                    options={[
+                                                                        { value: "1", label: "1 - Positive" },
+                                                                        { value: "0", label: "0 - Negative" },
+                                                                    ]}
+                                                                />
+                                                            </div>
 
-                                                        {/* Result, calculated from the blood sugar levels above; not user-editable. */}
-                                                        <div className="col-span-12 grid grid-cols-12 gap-4">
-                                                            <SelectField
-                                                                label="Result"
-                                                                name="diab_result"
-                                                                value={diabResult}
-                                                                disabled
-                                                                className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                                options={[
-                                                                    { value: "1", label: "1 - Positive" },
-                                                                    { value: "0", label: "0 - Negative" },
-                                                                ]}
+                                                            <MedicationRows
+                                                                section="diab"
+                                                                medLabel="Antidiabetic Medication"
+                                                                rows={diabMeds}
+                                                                onChange={(id, patch) => updateMedRow(setDiabMeds, id, patch)}
+                                                                onAdd={() => addMedRow(setDiabMeds)}
+                                                                onRemove={(id) => removeMedRow(setDiabMeds, id)}
                                                             />
                                                         </div>
-
-                                                        <MedicationRows
-                                                            section="diab"
-                                                            medLabel="Antidiabetic Medication"
-                                                            rows={diabMeds}
-                                                            onChange={(id, patch) => updateMedRow(setDiabMeds, id, patch)}
-                                                            onAdd={() => addMedRow(setDiabMeds)}
-                                                            onRemove={(id) => removeMedRow(setDiabMeds, id)}
-                                                        />
-                                                    </div>
                                                     </div>
                                                 </div>
                                             )}

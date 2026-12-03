@@ -29,6 +29,19 @@ const CONTROL = `
 const CONTROL_OK = "border-slate-300 focus:border-blue-500 focus:ring-blue-100";
 const CONTROL_ERR = "border-red-500 focus:border-red-500 focus:ring-red-100";
 
+// Inline error that floats just under the control (out of the layout flow), so
+// showing it doesn't make the field taller or shift its neighbours.
+function FieldError({ children }: { children: React.ReactNode }) {
+  return (
+    <span
+      role="alert"
+      className="pointer-events-none absolute left-0 top-full z-10 mt-0.5 whitespace-nowrap text-xs normal-case leading-none text-red-600"
+    >
+      {children}
+    </span>
+  );
+}
+
 const DISABLED_DIM =
   "pointer-events-none cursor-not-allowed select-none opacity-50";
 
@@ -70,17 +83,16 @@ export function Field({
     <label className={`${ROOT} ${className}`}>
       {label && <span className={LABEL}>{label}</span>}
 
-      <input
-        {...props}
-        aria-invalid={error ? true : undefined}
-        className={`${CONTROL} h-10 px-3 ${error ? CONTROL_ERR : CONTROL_OK} ${inputClassName}`}
-      />
+      {/* Error is absolutely positioned so it never changes the field's height. */}
+      <div className="relative">
+        <input
+          {...props}
+          aria-invalid={error ? true : undefined}
+          className={`${CONTROL} h-10 px-3 ${error ? CONTROL_ERR : CONTROL_OK} ${inputClassName}`}
+        />
 
-      {error && (
-        <span role="alert" className="text-xs normal-case text-red-600">
-          {error}
-        </span>
-      )}
+        {error && <FieldError>{error}</FieldError>}
+      </div>
     </label>
   );
 }
@@ -105,17 +117,15 @@ export function AreaField({
     <label className={`${ROOT} ${className}`}>
       {label && <span className={LABEL}>{label}</span>}
 
-      <textarea
-        {...props}
-        aria-invalid={error ? true : undefined}
-        className={`${CONTROL} resize-y px-3 py-2 ${error ? CONTROL_ERR : CONTROL_OK} ${inputClassName}`}
-      />
+      <div className="relative">
+        <textarea
+          {...props}
+          aria-invalid={error ? true : undefined}
+          className={`${CONTROL} resize-y px-3 py-2 ${error ? CONTROL_ERR : CONTROL_OK} ${inputClassName}`}
+        />
 
-      {error && (
-        <span role="alert" className="text-xs normal-case text-red-600">
-          {error}
-        </span>
-      )}
+        {error && <FieldError>{error}</FieldError>}
+      </div>
     </label>
   );
 }
@@ -259,16 +269,19 @@ export function RadioField({
 
 // Children are laid out in a row under a single label. Put unlabeled <Field>s
 // inside (with placeholders + aria-labels). `disabled` disables every control
-// inside and dims the group.
+// inside and dims the group. `wrap` lets the controls wrap onto extra lines on
+// narrow screens.
 export function FieldGroup({
   label,
   className = "",
   disabled = false,
+  wrap = false,
   children,
 }: {
   label: string;
   className?: string;
   disabled?: boolean;
+  wrap?: boolean;
   children: React.ReactNode;
 }) {
   const labelId = React.useId();
@@ -283,7 +296,9 @@ export function FieldGroup({
       <span id={labelId} className={LABEL}>
         {label}
       </span>
-      <div className="flex min-w-0 items-center gap-2">{children}</div>
+      <div className={`flex min-w-0 items-center gap-2 ${wrap ? "flex-wrap" : ""}`}>
+        {children}
+      </div>
     </fieldset>
   );
 }
@@ -308,5 +323,42 @@ export function DependentGroup({
     >
       {children}
     </fieldset>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* ComputedField                                                       */
+/* ------------------------------------------------------------------ */
+
+// Read-only display for auto-calculated values (e.g. screening results). It
+// looks like a plain, flat read-out (dashed border, grey fill, no dropdown
+// arrow) so it isn't mistaken for an editable select. Pass `options` to show a
+// value's label instead of the raw value.
+export function ComputedField({
+  label,
+  className = "",
+  value,
+  options,
+  placeholder = "--",
+}: {
+  label?: string;
+  className?: string;
+  value: string;
+  options?: Option[];
+  placeholder?: string;
+}) {
+  const text = options?.find((opt) => opt.value === value)?.label ?? value;
+
+  return (
+    <label className={`${ROOT} ${className}`}>
+      {label && <span className={LABEL}>{label}</span>}
+
+      <output
+        aria-live="off"
+        className={`box-border flex h-10 w-full min-w-0 max-w-full items-center rounded-lg border border-dashed border-slate-300 bg-slate-100 px-3 text-sm font-medium normal-case ${text ? "text-slate-700" : "text-slate-400"}`}
+      >
+        {text || placeholder}
+      </output>
+    </label>
   );
 }

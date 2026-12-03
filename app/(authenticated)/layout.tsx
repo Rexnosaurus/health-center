@@ -18,7 +18,7 @@ export default function AuthenticatedLayout({ children }: { children: React.Reac
       <Suspense fallback={<div className="sticky top-0 z-50 min-h-12 h-12 shrink-0 bg-[#fffbfb] shadow-md" />}>
         <NavbarWithRole />
       </Suspense>
-      <main className="flex-1 w-screen h-screen">{children}</main>
+      <main className="flex-1 min-h-0 w-full">{children}</main>
     </div>
   );
 }
