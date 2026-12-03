@@ -1,6 +1,6 @@
 "use client";
 
-import { EllipsisVertical } from "lucide-react";
+import { EllipsisVertical, MoreVertical } from "lucide-react";
 import { useState } from "react";
 import Modal from "../shared/Modal";
 import LineSeparator from "../layout/LineSeparator";
@@ -82,9 +82,9 @@ export function RowActions(
                     e.stopPropagation();
                     setOpen(open => !open);
                 }}
-                className="h-full rounded p-1 hover:bg-gray-200"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-gray-600 hover:bg-slate-50 disabled:opacity-50"
             >
-                <EllipsisVertical className="h-full stroke-1 text-gray-500"/>
+                <MoreVertical className="h-4 w-4"/>
             </button>
 
             {open && (

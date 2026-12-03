@@ -28,7 +28,7 @@ export default function ToolsCard({
 }: ToolsCardProps) {
   return (
     <div
-      className={`relative isolate flex flex-row overflow-hidden rounded-xl h-fit ${className}`}
+      className={`relative isolate flex flex-row overflow-hidden rounded-xl h-full ${className}`}
     >
       {icon && (
         <div
