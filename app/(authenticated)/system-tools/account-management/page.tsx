@@ -1,48 +1,29 @@
-import { Suspense } from "react";
-import Link from "next/link";
-import { requireAdmin } from "@/lib/utils/ProfileCache";
-import { Users } from "lucide-react";
+"use client";
+
 import BannerCard from "@/components/layout/banner-card";
+import CreateAccountForm from "./add-account/page";
+import UsersList from "./list-account/page";
+import { useAccountSearch } from "@/lib/services/use-accounts";
+import { UserCog } from "lucide-react";
 
-async function AccountManagementContent() {
-  await requireAdmin();
-
+export default function AccountManagement() {
+  const accounts = useAccountSearch();
   return (
-    <div className="flex flex-col gap-4 p-6 px-6">
+    <div className="w-full bg-gradient-to-t from-blue-200 to-white min-h-[calc(100vh-34px)] flex flex-col p-6 gap-4 overflow-hidden">
       <BannerCard
-        img={{
-          src: "/static/maderan-card.png",
-          alt: "Account Management banner",
-        }}
-        icon={<Users className="h-24 w-24 stroke-1" />}
-        header="System Tools"
-        headerClassName="text-lg"
-        main="Account Management"
-        mainClassName="text-3xl font-semibold"
-        footer="Create accounts or edit user permissions"
-        footerClassName="text-lg"
-      />
-
-      <Link
-        className="rounded-full bg-blue-600 px-5 py-2.5 text-sm text-center font-medium text-white hover:bg-blue-700"
-        href="/system-tools/account-management/add-account"
-      >
-        + Add Account
-      </Link>
+              img={{ src: "/static/philpen.png", alt: "PhilPEN banner" }}
+              icon={<UserCog className="h-24 w-24 stroke-1" />}
+              overlayColorClassName="bg-gradient-to-r from-blue-500 via-indigo-300 via-55% to-blue-500/35"
+              header="Target Client List"
+              headerClassName="text-lg"
+              main="PhilPEN Risk Assessment"
+              mainClassName="text-3xl font-semibold"
+              footer="Assess and evaluate patient cardiovascular disease risk factors"
+              footerClassName="text-lg"
+              imgClassName="top-[-6rem] w-[50%]"
+            />
+      <CreateAccountForm onCreated={accounts.refresh} />
+      <UsersList accounts={accounts} />
     </div>
-  );
-}
-
-export default function AccountManagementPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="p-6 px-6">
-          <div className="h-28 w-full animate-pulse rounded-[16px] bg-gray-200" />
-        </div>
-      }
-    >
-      <AccountManagementContent />
-    </Suspense>
   );
 }
