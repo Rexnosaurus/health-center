@@ -57,7 +57,7 @@ async function AdminContent() {
           </h3>
           <div className="flex items-center gap-3 mt-4">
             <form
-              action="/monthly-report/philpen/export"
+              action="/monthly-report/maternal/export"
               method="get"
               className="flex items-end gap-2"
             >

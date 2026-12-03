@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
+import Modal from "../shared/Modal";
+import LineSeparator from "./LineSeparator";
 
 //TO DO:
 // Dropdown Menu at User-Card
@@ -46,6 +48,8 @@ export default function Navbar({ isAdmin, userSlot }: NavbarProps) {
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
+
+  const [notifOpened, setNotifOpened] = useState(false);
 
   return (
     <header className="sticky top-0 z-50 grid h-12 grid-cols-[1fr_auto_1fr] bg-[#fffbfb] px-6 shadow-md">
@@ -99,9 +103,31 @@ export default function Navbar({ isAdmin, userSlot }: NavbarProps) {
       </nav>
 
       <div className="flex min-w-0 items-center justify-end pointer-event-auto gap-x-1.5">
-        <button>
-          <Bell className="stroke-1" />
-        </button>
+        <div>
+          <button onClick={() => setNotifOpened(true)}>
+            <Bell className="stroke-1" />
+          </button>
+
+          <Modal
+          state={notifOpened}
+          stateSetter={setNotifOpened}
+          >
+            <div className="flex flex-col">
+              <header>
+                <h1 className="font-bold text-xl">
+                  Notifications
+                </h1>
+              </header>
+              
+              <LineSeparator />
+
+                <div>
+                  drring drring
+              </div>
+            </div>
+          </Modal>
+        </div>
+        
         {userSlot}
         <button
           onClick={() => setOpen((o) => !o)}

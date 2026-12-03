@@ -7,7 +7,8 @@ import { Trash } from "lucide-react";
 export default function DeleteAnnouncementButton({ id }: { id: number }) {
     const [pending, startTransition] = useTransition();
 
-    function handleClick() {
+    function handleClick(e: Event) {
+        e.stopPropagation();
         if (!confirm("Delete this announcement? This cannot be undone.")) return;
 
         const formData = new FormData();
@@ -21,7 +22,7 @@ export default function DeleteAnnouncementButton({ id }: { id: number }) {
     return (
         <button
             type="button"
-            onClick={handleClick}
+            onClick={(e) => handleClick(e)}
             disabled={pending}
             className="text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
         >

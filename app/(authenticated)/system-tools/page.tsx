@@ -12,7 +12,7 @@ const ADMIN_TOOLS = [
     header: "Account Management",
     main: "Create accounts or edit user permissions",
     buttonText: "Manage Accounts",
-    buttonHref: "/accountmanagement",
+    buttonHref: "/system-tools/account-management",
     buttonClassName: "bg-blue-300 text-blue-800",
     icon: <Users className="stroke-1 stroke-blue-600" />,
     colorTabClassName: "",
