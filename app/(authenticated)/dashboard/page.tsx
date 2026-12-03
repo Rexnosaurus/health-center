@@ -1,25 +1,33 @@
-
 import Card from "@/components/layout/card";
 import Link from "next/link";
 import RiskAssessedCount from "@/components/dashboard/risk-assessed-count";
 import MaternalCount from "@/components/dashboard/maternal-care-count";
 import PatientCount from "@/components/dashboard/patients-count";
 import RecentActivities from "@/components/dashboard/recent-activities";
+import AnnouncementsList from "@/components/announcement/announcement-list";
 
-import { ListClock, Megaphone, LineChartIcon, Baby, HeartPulse, Users, FileBarChart } from "lucide-react";
+import {
+  ListClock,
+  Megaphone,
+  LineChartIcon,
+  Baby,
+  HeartPulse,
+  Users,
+  FileBarChart,
+} from "lucide-react";
 import { Suspense } from "react";
 import { getProfile } from "@/lib/utils/ProfileCache";
 
 import AdminRecentActivities from "@/components/dashboard/admin-recent-activities";
 
 async function ActivitiesPanel() {
-    const profile = await getProfile();
-    const isAdmin = profile?.role === "admin" && profile.is_active;
-    return isAdmin ? <AdminRecentActivities /> : <RecentActivities />;
+  const profile = await getProfile();
+  const isAdmin = profile?.role === "admin" && profile.is_active;
+  return isAdmin ? <AdminRecentActivities /> : <RecentActivities />;
 }
 async function WelcomeName() {
-    const profile = await getProfile();
-    return <p className="font-bold text-xl">{profile?.full_name ?? ""}</p>;
+  const profile = await getProfile();
+  return <p className="font-bold text-xl">{profile?.full_name ?? ""}</p>;
 }
 
 export default function Dashboard() {
@@ -44,13 +52,13 @@ export default function Dashboard() {
 
 
 
-            <div className="grid flex-1 min-h-0 grid-cols-1 grid-rows-[1fr_1fr] md:grid-cols-[70%_minmax(0,1fr)] md:grid-rows-1 gap-4 overflow-hidden">
-                <section>
-                    <div className="grid min-h-0 grid-cols-2 md:grid-cols-4 content-start  md:grid-rows-1 gap-4 mb-4 rounded-[16px] p-4 bg-white border-2 border-gray-300">
-                        <header className="flex gap-1.5 items-center col-span-2 md:col-span-4 font-bold text-xl">
-                            <LineChartIcon className="h-5 w-5 shrink-0" />
-                            <p>Quick Overview</p>
-                        </header>
+      <div className="grid flex-1 min-h-0 grid-cols-1 grid-rows-[1fr_1fr] md:grid-cols-[70%_minmax(0,1fr)] md:grid-rows-1 gap-4 overflow-hidden">
+        <section>
+          <div className="grid min-h-0 grid-cols-2 md:grid-cols-4 content-start  md:grid-rows-1 gap-4 mb-4 rounded-[16px] p-4 bg-white border-2 border-gray-300">
+            <header className="flex gap-1.5 items-center col-span-2 md:col-span-4 font-bold text-xl">
+              <LineChartIcon className="h-5 w-5 shrink-0" />
+              <p>Quick Overview</p>
+            </header>
 
                         <Card
                             className="bg-blue-50 border-blue-300 border"
