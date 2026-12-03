@@ -1,4 +1,5 @@
 import BannerCard from "@/components/layout/banner-card";
+import PhilpenAnalyticsRoute from "@/components/reports/PhilpenAnalyticsRoute";
 import { requireAdmin } from "@/lib/utils/ProfileCache";
 import { FileBarChart } from "lucide-react";
 import { Suspense } from "react";
@@ -21,7 +22,7 @@ async function AdminContent() {
         footerClassName="text-lg"
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 md:grid-rows-2 gap-6 mt-4">
         <div className="bg-white border border-gray-300 rounded-xl p-5 shadow-sm">
           <h3 className="font-semibold text-gray-700">
             Philpen - Risk Assessment
@@ -79,6 +80,8 @@ async function AdminContent() {
             </form>
           </div>
         </div>
+
+        <PhilpenAnalyticsRoute />
       </div>
     </div>
   );

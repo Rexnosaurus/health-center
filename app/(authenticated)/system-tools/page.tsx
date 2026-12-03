@@ -24,7 +24,7 @@ const ADMIN_TOOLS = [
     header: "Audit Logs",
     main: "View or export system change logs",
     buttonText: "View Logs",
-    buttonHref: "/accountmanagement",
+    buttonHref: "system-tools/logs",
     buttonClassName: "bg-green-300 text-green-800",
     icon: <Logs className="stroke-1 stroke-green-800" />,
     colorTabClassName: "",

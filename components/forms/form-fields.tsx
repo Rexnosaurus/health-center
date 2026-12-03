@@ -2,79 +2,129 @@
 
 import React from "react";
 
-type Option = {
+/* ------------------------------------------------------------------ */
+/* Shared types & styles                                               */
+/* ------------------------------------------------------------------ */
+
+export type Option = {
   value: string;
   label: string;
 };
 
+const ROOT = "flex min-w-0 flex-col gap-1.5";
+
+const LABEL = "text-xs font-medium uppercase leading-relaxed text-black/70";
+
+const CONTROL = `
+  box-border w-full min-w-0 max-w-full
+  rounded-lg border bg-white
+  text-sm text-slate-900
+  outline-none transition-colors
+  placeholder:text-slate-400
+  hover:border-slate-400
+  focus:ring-2
+  disabled:cursor-not-allowed disabled:bg-slate-100
+`;
+
+const CONTROL_OK = "border-slate-300 focus:border-blue-500 focus:ring-blue-100";
+const CONTROL_ERR = "border-red-500 focus:border-red-500 focus:ring-red-100";
+
+const DISABLED_DIM =
+  "pointer-events-none cursor-not-allowed select-none opacity-50";
+
+// Full class names (not template-built) so Tailwind can see them.
+const ACCENTS = {
+  blue: {
+    option:
+      "hover:border-blue-400 hover:bg-blue-50 peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white peer-focus-visible:ring-blue-300",
+  },
+  pink: {
+    option:
+      "hover:border-pink-400 hover:bg-pink-50 peer-checked:border-pink-600 peer-checked:bg-pink-600 peer-checked:text-white peer-focus-visible:ring-pink-300",
+  },
+} as const;
+
+export type Accent = keyof typeof ACCENTS;
+
+/* ------------------------------------------------------------------ */
+/* Field: text / number / date / … input with optional inline error    */
+/* ------------------------------------------------------------------ */
+
+// Replaces the old `Field`, `ValidatedField`, `DateField` and the
+// commented-out `Fields`. For dates just pass `type="date"` (and `max`/`min`).
+// `label` is optional so a field can sit inside a <FieldGroup>, which supplies
+// the shared label; pass `aria-label` in that case.
 export function Field({
   label,
   className = "",
   inputClassName = "",
+  error,
   ...props
 }: {
-  label: string;
+  label?: string;
   className?: string;
   inputClassName?: string;
+  error?: string;
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "className">) {
   return (
-    <label className={`flex min-w-0 w-full flex-col gap-1.5 ${className}`}>
-      <span className="text-xs font-medium uppercase leading-relaxed text-black/70">
-        {label}
-      </span>
+    <label className={`${ROOT} ${className}`}>
+      {label && <span className={LABEL}>{label}</span>}
 
       <input
         {...props}
-        className={`
-                    box-border h-10 w-full min-w-0 max-w-full
-                    rounded-lg border border-slate-300 bg-white
-                    px-3 text-sm text-slate-900
-                    outline-none transition-colors
-                    placeholder:text-slate-400
-                    hover:border-slate-400
-                    focus:border-blue-500 focus:ring-2 focus:ring-blue-100
-                    disabled:cursor-not-allowed disabled:bg-slate-100
-                    ${inputClassName}
-                `}
+        aria-invalid={error ? true : undefined}
+        className={`${CONTROL} h-10 px-3 ${error ? CONTROL_ERR : CONTROL_OK} ${inputClassName}`}
       />
+
+      {error && (
+        <span role="alert" className="text-xs normal-case text-red-600">
+          {error}
+        </span>
+      )}
     </label>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* AreaField: multi-line text                                          */
+/* ------------------------------------------------------------------ */
 
 export function AreaField({
   label,
   className = "",
   inputClassName = "",
+  error,
   ...props
 }: {
-  label: string;
+  label?: string;
   className?: string;
   inputClassName?: string;
+  error?: string;
 } & Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "className">) {
   return (
-    <label className={`flex min-w-0 w-full flex-col gap-1.5 ${className}`}>
-      <span className="text-xs font-medium uppercase leading-relaxed text-black/70">
-        {label}
-      </span>
+    <label className={`${ROOT} ${className}`}>
+      {label && <span className={LABEL}>{label}</span>}
 
       <textarea
         {...props}
-        className={`
-                    box-border w-full min-w-0 max-w-full
-                    resize-y rounded-lg border border-slate-300 bg-white
-                    px-3 py-2 text-sm text-slate-900
-                    outline-none transition-colors
-                    placeholder:text-slate-400
-                    hover:border-slate-400
-                    focus:border-blue-500 focus:ring-2 focus:ring-blue-100
-                    disabled:cursor-not-allowed disabled:bg-slate-100
-                    ${inputClassName}
-                `}
+        aria-invalid={error ? true : undefined}
+        className={`${CONTROL} resize-y px-3 py-2 ${error ? CONTROL_ERR : CONTROL_OK} ${inputClassName}`}
       />
+
+      {error && (
+        <span role="alert" className="text-xs normal-case text-red-600">
+          {error}
+        </span>
+      )}
     </label>
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* SelectField                                                         */
+/* ------------------------------------------------------------------ */
+
+// Replaces both `SelectField` and `Select_Field`.
 export function SelectField({
   label,
   className = "",
@@ -82,67 +132,86 @@ export function SelectField({
   options,
   ...props
 }: {
-  label: string;
+  label?: string;
   className?: string;
   selectClassName?: string;
   options: Option[];
 } & Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "className">) {
   return (
-    <label className={`flex min-w-0 w-full flex-col gap-1.5 ${className}`}>
-      <span className="text-xs font-medium uppercase leading-relaxed text-black/70">
-        {label}
-      </span>
+    <label className={`${ROOT} ${className}`}>
+      {label && <span className={LABEL}>{label}</span>}
 
-      <select
-        {...props}
-        className={`
-                    box-border h-10 w-full min-w-0 max-w-full
-                    rounded-lg border border-slate-300 bg-white
-                    px-3 text-sm text-slate-900
-                    outline-none transition-colors
-                    hover:border-slate-400
-                    focus:border-blue-500 focus:ring-2 focus:ring-blue-100
-                    disabled:cursor-not-allowed disabled:bg-slate-100
-                    ${selectClassName}
-                `}
-      >
-        <option disabled hidden value="">
-          --
-        </option>
-
-        {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
+      {/* Native arrow is hidden and redrawn so it can sit inset from the edge. */}
+      <div className="relative">
+        <select
+          {...props}
+          className={`${CONTROL} ${CONTROL_OK} h-10 appearance-none pl-3 pr-10 ${selectClassName}`}
+        >
+          <option disabled hidden value="">
+            --
           </option>
-        ))}
-      </select>
+
+          {options.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={`pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 ${props.disabled ? "text-slate-400" : "text-slate-600"}`}
+        >
+          <path d="M5 8l5 5 5-5" />
+        </svg>
+      </div>
     </label>
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* RadioField                                                          */
+/* ------------------------------------------------------------------ */
+
+// Replaces both `RadioField` and `Radio_Field`. The selected colour is the
+// only difference between the two pages: `accent="blue"` (default, PhilPEN)
+// or `accent="pink"` (maternal).
 export function RadioField({
   label,
   className = "",
   optionClassName = "",
+  labelClassName = "",
+  accent = "blue",
   options,
   value,
   ...props
 }: {
-  label: string;
+  label?: string;
   className?: string;
   optionClassName?: string;
+  labelClassName?: string;
+  accent?: Accent;
   options: Option[];
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "className">) {
+  const labelId = React.useId();
+
   return (
-    <fieldset
-      className={`
-                flex min-w-0 w-full flex-col gap-2
-                ${className}
-            `}
+    <div
+      role="radiogroup"
+      aria-labelledby={label ? labelId : undefined}
+      className={`${ROOT} ${className}`}
     >
-      <legend className="w-full text-xs font-medium uppercase leading-relaxed text-black/70">
-        {label}
-      </legend>
+      {label && (
+        <span id={labelId} className={`${LABEL} ${labelClassName}`}>
+          {label}
+        </span>
+      )}
 
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         {options.map((opt) => (
@@ -160,64 +229,84 @@ export function RadioField({
 
             <span
               className={`
-                flex min-h-9 max-w-full
+                flex min-h-10 max-w-full
                 items-center justify-center
                 rounded-lg border border-slate-300
                 bg-white px-3 py-2
                 text-center text-sm font-medium
                 leading-snug text-slate-700
                 whitespace-normal break-words
-                transition-all duration-                
-                hover:border-blue-400 hover:bg-blue-                
-                peer-checked:border-blue-600
-                peer-checked:bg-blue-600
-                peer-checked:text-              
+                transition-all duration-200
                 peer-focus-visible:ring-2
-                peer-focus-visible:ring-blue-300
                 peer-focus-visible:ring-offset-2
+                peer-disabled:cursor-not-allowed peer-disabled:opacity-60
+                ${ACCENTS[accent].option}
                 ${optionClassName}
-                            `}
+              `}
             >
               {opt.label}
             </span>
           </label>
         ))}
       </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* FieldGroup: one label over several controls (e.g. Sys / Dia)        */
+/* ------------------------------------------------------------------ */
+
+// Children are laid out in a row under a single label. Put unlabeled <Field>s
+// inside (with placeholders + aria-labels). `disabled` disables every control
+// inside and dims the group.
+export function FieldGroup({
+  label,
+  className = "",
+  disabled = false,
+  children,
+}: {
+  label: string;
+  className?: string;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) {
+  const labelId = React.useId();
+
+  return (
+    <fieldset
+      disabled={disabled}
+      aria-disabled={disabled}
+      aria-labelledby={labelId}
+      className={`m-0 min-w-0 border-0 p-0 transition-opacity ${ROOT} ${disabled ? DISABLED_DIM : ""} ${className}`}
+    >
+      <span id={labelId} className={LABEL}>
+        {label}
+      </span>
+      <div className="flex min-w-0 items-center gap-2">{children}</div>
     </fieldset>
   );
 }
 
-export function DateField({
-  label,
-  className = "",
-  inputClassName = "",
-  ...props
-}: {
-  label: string;
-  className?: string;
-  inputClassName?: string;
-} & Omit<React.InputHTMLAttributes<HTMLInputElement>, "className">) {
-  return (
-    <label className={`flex min-w-0 w-full flex-col gap-1.5 ${className}`}>
-      <span className="text-xs font-medium uppercase leading-relaxed text-black/70">
-        {label}
-      </span>
+/* ------------------------------------------------------------------ */
+/* DependentGroup                                                      */
+/* ------------------------------------------------------------------ */
 
-      <input
-        {...props}
-        type="date"
-        className={`
-                    box-border h-10 w-full min-w-0 max-w-full
-                    rounded-lg border border-slate-300 bg-white
-                    px-3 text-sm text-slate-900
-                    outline-none transition-colors
-                    placeholder:text-slate-400
-                    hover:border-slate-400
-                    focus:border-blue-500 focus:ring-2 focus:ring-blue-100
-                    disabled:cursor-not-allowed disabled:bg-slate-100
-                    ${inputClassName}
-                `}
-      />
-    </label>
+// Disables every input inside it (native <fieldset disabled>) and dims it.
+export function DependentGroup({
+  disabled,
+  children,
+}: {
+  disabled: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <fieldset
+      disabled={disabled}
+      aria-disabled={disabled}
+      className={`m-0 min-w-0 border-0 p-0 transition-opacity ${disabled ? DISABLED_DIM : ""}`}
+    >
+      {children}
+    </fieldset>
   );
 }

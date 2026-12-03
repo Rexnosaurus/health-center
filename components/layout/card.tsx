@@ -40,8 +40,8 @@ export default function Card({
             <div className={`border-l min-w-2 rounded-[inherit] rounded-r-none ${colorTabClassName}`} />
 
             {/* Texts */}
-            <div className="p-5">
-                <p className="text-sm text-slate-600 text-nowrap">{header}</p>
+            <div className="py-2 px-3 md:p-5">
+                <p className="text-sm text-slate-600">{header}</p>
                 <p className="text-3xl font-semibold text-slate-900">{main}</p>
                 <a
                     href={href}

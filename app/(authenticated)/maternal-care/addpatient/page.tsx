@@ -17,6 +17,7 @@ import {
   Syringe,
   PillBottle,
 } from "lucide-react";
+import { Field, RadioField, SelectField } from "@/components/forms/form-fields";
 
 const supabase = createClient();
 const db: DatabaseInterface = new SupabaseDB(supabase);
@@ -71,96 +72,60 @@ const PARTS = [
   },
 ];
 
-function Field({
-  label,
-  className = "",
-  ...props
-}: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <label className={`flex flex-col gap-1 ${className}`}>
-      <span className="text-sm font-medium uppercase text-black/70">
-        {label}
-      </span>
-      <input
-        {...props}
-        className="h-10 rounded-lg border border-slate-400 px-2"
-      />
-    </label>
-  );
+/* ------------------------------------------------------------------ */
+/* Input validation helpers                                            */
+/* ------------------------------------------------------------------ */
+
+type Sanitized = { value: string; notice?: string };
+type Check = { message: string; soft?: boolean } | null;
+
+// Runs on every keystroke: strips characters that are never allowed.
+const sanitizeName = (raw: string): Sanitized => {
+  const value = raw.replace(/\d/g, "");
+  return value !== raw
+    ? { value, notice: "Numbers are not allowed in names." }
+    : { value };
+};
+
+// Digits with at most one decimal place (e.g. 170.5).
+const sanitizeDecimal = (raw: string): Sanitized => {
+  const cleaned = raw.replace(/[^\d.]/g, "");
+  const [intPart, ...rest] = cleaned.split(".");
+  const int = intPart.replace(/^0+(?=\d)/, "").slice(0, 3);
+  const value = rest.length ? `${int}.${rest.join("").slice(0, 1)}` : int;
+  return cleaned !== raw
+    ? { value, notice: "Numbers only (no negative values or letters)." }
+    : { value };
+};
+
+const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
+  last_name: sanitizeName,
+  first_name: sanitizeName,
+  middle_initial: sanitizeName,
+  height_cm: sanitizeDecimal,
+  weight_kg: sanitizeDecimal,
+};
+
+// Rule checks on the current value. `soft` errors only show once the user
+// leaves the field, because the value may still be on its way to being valid
+// (e.g. typing "1" on the way to "150").
+function checkField(name: string, v: string): Check {
+  if (!v) return null;
+  const n = Number(v);
+  switch (name) {
+    case "height_cm":
+      if (Number.isNaN(n)) return { message: "Enter a valid height.", soft: true };
+      if (n > 270) return { message: "Height must be between 81 and 270 cm." };
+      if (n < 81) return { message: "Height must be between 81 and 270 cm.", soft: true };
+      return null;
+    case "weight_kg":
+      if (Number.isNaN(n)) return { message: "Enter a valid weight.", soft: true };
+      if (n <= 30) return { message: "Weight must be above 30 kg.", soft: true };
+      return null;
+  }
+  return null;
 }
 
-function Select_Field({
-  label,
-  className = "",
-  options,
-  ...props
-}: {
-  label: string;
-  options: { value: string; label: string }[];
-} & React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <label className={`flex flex-col gap-1 ${className}`}>
-      <span className="text-sm font-medium uppercase">{label}</span>
-      <select
-        {...props}
-        className="h-10 rounded-lg border border-slate-400 bg-white "
-      >
-        <option disabled hidden value="">
-          --
-        </option>
-        {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-function Radio_Field({
-  label,
-  className = "",
-  options,
-  value,
-  ...props
-}: {
-  label: string;
-  options: { value: string; label: string }[];
-} & React.InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <div
-      role="radiogroup"
-      className={`relative flex flex-col gap-1 ${className}`}
-    >
-      <span className="text-sm font-medium uppercase ">{label}</span>
-      <div className="flex flex-wrap items-center gap-2">
-        {options.map((opt) => (
-          <label key={opt.value} className=" relative cursor-pointer">
-            <input
-              {...props}
-              type="radio"
-              value={opt.value}
-              checked={value === opt.value}
-              className="peer sr-only"
-            />
-            <span
-              className="
-                               flex min-h-10 h-fits items-center justify-center px-4 py-1
-                                rounded-md border border-slate-400 bg-white text-base
-                                transition-all duration-200
-                                peer-checked:border-pink-600 peer-checked:bg-pink-600 peer-checked:text-white
-                                peer-focus-visible:ring-2 peer-focus-visible:ring-pink-300
-                            "
-            >
-              {opt.label}
-            </span>
-          </label>
-        ))}
-      </div>
-    </div>
-  );
-}
 const EMPTY_FIELDS = {
   // Additional fields required for complete form binding and validation
   gravida: "",
@@ -335,14 +300,25 @@ export default function AddPatientMaternalCare() {
   const [active, setActive] = useState(1);
 
   const [form, setForm] = useState(EMPTY_FIELDS);
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
-  const [validationMessage, setValidationMessage] = useState("");
+  const [saveErrors, setSaveErrors] = useState<string[]>([]);
+  const [saveMessage, setSaveMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [notices, setNotices] = useState<Record<string, string>>({});
 
   function handleChange(
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
   ) {
-    const { name, value } = e.target;
+    const { name } = e.target;
+    let value = e.target.value;
+
+    const sanitize = SANITIZERS[name];
+    if (sanitize) {
+      const result = sanitize(value);
+      value = result.value;
+      setNotices((prev) => ({ ...prev, [name]: result.notice ?? "" }));
+    }
+
     setForm((prev) => {
       const next = { ...prev, [name]: value };
       if (name === "lmp") {
@@ -392,8 +368,21 @@ export default function AddPatientMaternalCare() {
       }
       return next;
     });
-    setValidationErrors([]);
-    setValidationMessage("");
+    setSaveErrors([]);
+    setSaveMessage("");
+  }
+
+  function handleBlur(e: React.FocusEvent<HTMLInputElement>) {
+    const { name } = e.target;
+    setTouched((prev) => ({ ...prev, [name]: true }));
+    setNotices((prev) => ({ ...prev, [name]: "" }));
+  }
+
+  function errorFor(name: keyof typeof EMPTY_FIELDS): string {
+    if (notices[name]) return notices[name];
+    const check = checkField(name, form[name]);
+    if (!check) return "";
+    return !check.soft || touched[name] ? check.message : "";
   }
 
   function handleIronRegimenChange(regimen: "ifa" | "mm") {
@@ -435,8 +424,8 @@ export default function AddPatientMaternalCare() {
             datecompleted: "",
           }),
     }));
-    setValidationErrors([]);
-    setValidationMessage("");
+    setSaveErrors([]);
+    setSaveMessage("");
   }
 
   const parseLocalDate = (value: string) => {
@@ -496,7 +485,9 @@ const calculatedAgeGroup = (() => {
   return "";
 })();
 
-  function validateForm() {
+  // Every problem with the form right now. Pure, so it can run on each render
+  // and drive the live indicator in the sidebar.
+  function collectErrors() {
     const errors: string[] = [];
     const required: [keyof typeof form, string][] = [
       ["last_name", "Last name"],
@@ -552,13 +543,9 @@ const calculatedAgeGroup = (() => {
       Number(form.parity) > Number(form.gravida)
     )
       errors.push("Parity cannot be greater than gravida.");
-    for (const [key, label] of [
-      ["height_cm", "Height"],
-      ["weight_kg", "Weight"],
-    ] as const) {
-      const value = form[key];
-      if (value && (!Number.isFinite(Number(value)) || Number(value) <= 0))
-        errors.push(`${label} must be a positive number.`);
+    for (const key of ["height_cm", "weight_kg"] as const) {
+      const check = checkField(key, form[key]);
+      if (check) errors.push(check.message);
     }
 
     const dateFields = Object.entries(form).filter(
@@ -798,25 +785,27 @@ const calculatedAgeGroup = (() => {
     }
     
 
-    setValidationErrors(errors);
-    setValidationMessage(
-      errors.length
-        ? "Please correct the following before continuing."
-        : "Validation passed. This form is ready for your database save handler.",
-    );
-    if (errors.length) {
-      const section = errors.some((e) => /postpartum/i.test(e))
-        ? 6
-        : errors.some((e) =>
-              /prenatal|blood pressure|danger sign|referral|transfer|completion/i.test(
-                e,
-              ),
-            )
-          ? 2
-          : 1;
-      setActive(section);
-    }
-    return errors.length === 0;
+    return errors;
+  }
+
+  const issues = collectErrors();
+
+  // Gate for Save: reveals inline errors and jumps to the first affected part.
+  function validateForm() {
+    const errors = collectErrors();
+    if (errors.length === 0) return true;
+    setTouched((prev) => ({ ...prev, height_cm: true, weight_kg: true }));
+    const section = errors.some((e) => /postpartum/i.test(e))
+      ? 6
+      : errors.some((e) =>
+            /prenatal|blood pressure|danger sign|referral|transfer|completion/i.test(
+              e,
+            ),
+          )
+        ? 2
+        : 1;
+    setActive(section);
+    return false;
   }
   async function getPatient() {
     const { data, error } = await (db as SupabaseDB).rpc("exists_in_patients", {
@@ -1224,13 +1213,15 @@ const calculatedAgeGroup = (() => {
   async function handleSaveEntry() {
     if (!validateForm() || isSaving) return;
     setIsSaving(true);
-    setValidationMessage("Saving Maternal Care record...");
+    setSaveMessage("Saving Maternal Care record...");
     try {
       const saved = await submitFieldData();
       if (!saved) return;
       setForm({ ...EMPTY_FIELDS });
-      setValidationErrors([]);
-      setValidationMessage("Maternal Care record saved successfully.");
+      setTouched({});
+      setNotices({});
+      setSaveErrors([]);
+      setSaveMessage("Maternal Care record saved successfully.");
       setActive(1);
     } catch (error) {
       console.error("Maternal Care save failed:", error);
@@ -1238,14 +1229,54 @@ const calculatedAgeGroup = (() => {
         error instanceof Error
           ? error.message
           : "An unexpected database error occurred.";
-      setValidationErrors([message]);
-      setValidationMessage(
+      setSaveErrors([message]);
+      setSaveMessage(
         "Unable to complete the Maternal Care save. Check the error and database records before retrying.",
       );
     } finally {
       setIsSaving(false);
     }
   }
+
+  const indicator = (
+    <>
+      {/* Live missing / invalid fields indicator */}
+      <div
+        className={`mt-3 rounded-lg border p-3 text-sm ${issues.length ? "border-red-300 bg-red-50 text-red-800" : "border-emerald-300 bg-emerald-50 text-emerald-800"}`}
+      >
+        <p className="font-semibold">
+          {issues.length
+            ? `${issues.length} field(s) missing or invalid`
+            : "All required fields complete"}
+        </p>
+        {issues.length > 0 && (
+          <ul className="no-scrollbar mt-2 max-h-[40vh] list-disc space-y-1 overflow-y-auto pl-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {issues.map((issue, i) => (
+              <li key={`${i}-${issue}`}>{issue}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* Save progress / result */}
+      {saveMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`mt-3 rounded-lg border p-3 text-sm ${saveErrors.length ? "border-red-300 bg-red-50 text-red-800" : "border-emerald-300 bg-emerald-50 text-emerald-800"}`}
+        >
+          <p className="font-semibold">{saveMessage}</p>
+          {saveErrors.length > 0 && (
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              {saveErrors.map((error, i) => (
+                <li key={`${i}-${error}`}>{error}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </>
+  );
 
   const total = PARTS.length;
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -1271,7 +1302,7 @@ const calculatedAgeGroup = (() => {
         />
       </div>
       {/* ASIDE: form parts tracker */}
-      <aside className="hidden min-h-0 overflow-y-auto md:row-start-2 md:block">
+      <aside className="no-scrollbar hidden min-h-0 overflow-y-auto [scrollbar-width:none] md:row-start-2 md:block [&::-webkit-scrollbar]:hidden">
         <nav className="rounded-2xl border border-black bg-white p-4">
           <div className="flex items-center justify-between text-xs font-medium uppercase">
             <span>Form parts</span>
@@ -1314,25 +1345,12 @@ const calculatedAgeGroup = (() => {
             })}
           </ul>
         </nav>
+        {indicator}
       </aside>
 
       <div className="flex h-full min-h-0 flex-col md:row-start-2">
-        {validationMessage && (
-          <div
-            role="status"
-            aria-live="polite"
-            className={`mb-3 rounded-lg border p-3 text-sm ${validationErrors.length ? "border-red-300 bg-red-50 text-red-800" : "border-emerald-300 bg-emerald-50 text-emerald-800"}`}
-          >
-            <p className="font-semibold">{validationMessage}</p>
-            {validationErrors.length > 0 && (
-              <ul className="mt-2 list-disc space-y-1 pl-5">
-                {validationErrors.map((error, i) => (
-                  <li key={`${i}-${error}`}>{error}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+        {/* The sidebar is hidden on small screens, so show the indicator here instead. */}
+        <div className="mb-3 md:hidden">{indicator}</div>
         <section className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto pb-6">
           {PARTS.map((p) => {
             const open = active === p.id;
@@ -1387,6 +1405,8 @@ const calculatedAgeGroup = (() => {
                             name="last_name"
                             value={form.last_name}
                             onChange={handleChange}
+                            onBlur={handleBlur}
+                            error={errorFor("last_name")}
                             required
                           />
                           <Field
@@ -1395,6 +1415,8 @@ const calculatedAgeGroup = (() => {
                             name="first_name"
                             value={form.first_name}
                             onChange={handleChange}
+                            onBlur={handleBlur}
+                            error={errorFor("first_name")}
                             required
                           />
                           <Field
@@ -1403,6 +1425,8 @@ const calculatedAgeGroup = (() => {
                             name="middle_initial"
                             value={form.middle_initial}
                             onChange={handleChange}
+                            onBlur={handleBlur}
+                            error={errorFor("middle_initial")}
                           />
                           <Field
                             label="Complete address"
@@ -1454,9 +1478,9 @@ const calculatedAgeGroup = (() => {
                             name="height_cm"
                             value={form.height_cm}
                             onChange={handleChange}
-                            type="number"
-                            min="1"
-                            step="0.1"
+                            onBlur={handleBlur}
+                            error={errorFor("height_cm")}
+                            inputMode="decimal"
                           />
                           <Field
                             label="Weight"
@@ -1465,9 +1489,9 @@ const calculatedAgeGroup = (() => {
                             name="weight_kg"
                             value={form.weight_kg}
                             onChange={handleChange}
-                            type="number"
-                            min="0.1"
-                            step="0.1"
+                            onBlur={handleBlur}
+                            error={errorFor("weight_kg")}
+                            inputMode="decimal"
                           />
                           <Field
                             label="BMI"
@@ -1800,7 +1824,7 @@ const calculatedAgeGroup = (() => {
                           </div>
                           <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
                             <div className="grid grid-cols-12 md:grid-cols-12 gap-4 divide-x divide-gray-300">
-                              <Radio_Field
+                              <RadioField accent="pink"
                                 label="COMPLETED 8ANC?"
                                 name="ANC"
                                 value={form.ANC}
@@ -1813,7 +1837,7 @@ const calculatedAgeGroup = (() => {
                                   { value: "no", label: "No" },
                                 ]}
                               />
-                              <Radio_Field
+                              <RadioField accent="pink"
                                 label="with elevated BP?"
                                 name="elevatedbp"
                                 value={form.elevatedbp}
@@ -1830,13 +1854,18 @@ const calculatedAgeGroup = (() => {
                                 ]}
                               />
 
-                              <Radio_Field
+                              <RadioField accent="pink"
                                 label="High BP & Referred?"
                                 name="HBPsigns"
                                 value={form.HBPsigns}
                                 className="col-span-6 lg:col-span-5"
                                 onChange={(e) =>
-                                  setForm({ ...form, HBPsigns: e.target.value })
+                                  setForm({
+                                    ...form,
+                                    HBPsigns: e.target.value,
+                                    HBPdate:
+                                      e.target.value === "yes" ? form.HBPdate : "",
+                                  })
                                 }
                                 options={[
                                   { value: "yes", label: "yes" },
@@ -1846,12 +1875,13 @@ const calculatedAgeGroup = (() => {
                               <Field
                                 label="Date referred"
                                 type="date"
-                                className="grid grid-rows-[1fr_auto] grid-cols-1 col-span-6 lg:col-span-3 text-base"
+                                className={`grid grid-rows-[1fr_auto] grid-cols-1 col-span-6 lg:col-span-3 text-base transition-opacity ${form.HBPsigns !== "yes" ? "pointer-events-none select-none opacity-65" : ""}`}
                                 name="HBPdate"
                                 value={form.HBPdate}
+                                disabled={form.HBPsigns !== "yes"}
                                 onChange={handleChange}
                               />
-                              <Radio_Field
+                              <RadioField accent="pink"
                                 label="WITH DANGER SIGNS?"
                                 name="Dangersigns"
                                 value={form.Dangersigns}
@@ -1871,7 +1901,7 @@ const calculatedAgeGroup = (() => {
                                   { value: "no", label: "No" },
                                 ]}
                               />
-                              <Select_Field
+                              <SelectField
                                 label="Specify danger sign"
                                 name="Dangersigns1"
                                 className={`col-span-6 lg:col-span-3 transition-opacity text-base ${
@@ -1902,7 +1932,7 @@ const calculatedAgeGroup = (() => {
                                   },
                                 ]}
                               />
-                              <Radio_Field
+                              <RadioField accent="pink"
                                 label="Residency Status"
                                 name="Residency"
                                 value={form.Residency}
@@ -1911,6 +1941,11 @@ const calculatedAgeGroup = (() => {
                                   setForm({
                                     ...form,
                                     Residency: e.target.value,
+                                    Residencydate:
+                                      e.target.value === "Trans-In" ||
+                                      e.target.value === "Trans-Out"
+                                        ? form.Residencydate
+                                        : "",
                                   })
                                 }
                                 options={[
@@ -1931,9 +1966,10 @@ const calculatedAgeGroup = (() => {
                               <Field
                                 label="Date"
                                 type="date"
-                                className="col-span-12 lg:col-span-3 text-base"
+                                className={`col-span-12 lg:col-span-3 text-base transition-opacity ${form.Residency !== "Trans-In" && form.Residency !== "Trans-Out" ? "pointer-events-none select-none opacity-65" : ""}`}
                                 name="Residencydate"
                                 value={form.Residencydate}
+                                disabled={form.Residency !== "Trans-In" && form.Residency !== "Trans-Out"}
                                 onChange={handleChange}
                               />
                               <Field
@@ -2028,13 +2064,18 @@ const calculatedAgeGroup = (() => {
                         <div className="space-y-4">
                           <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
                             <div className="grid grid-cols-12 md:grid-cols-12 gap-4">
-                              <Radio_Field
+                              <RadioField accent="pink"
                                 label="deworming tablet during 2nd trimester?"
                                 name="deworm"
                                 value={form.deworm}
                                 className="col-span-12 lg:col-span-5"
                                 onChange={(e) =>
-                                  setForm({ ...form, deworm: e.target.value })
+                                  setForm({
+                                    ...form,
+                                    deworm: e.target.value,
+                                    dategiven:
+                                      e.target.value === "yes" ? form.dategiven : "",
+                                  })
                                 }
                                 options={[
                                   { value: "yes", label: "yes" },
@@ -2044,14 +2085,15 @@ const calculatedAgeGroup = (() => {
                               <Field
                                 label="Date Given"
                                 type="date"
-                                className="col-span-12 lg:col-span-3 text-base"
+                                className={`col-span-12 lg:col-span-3 text-base transition-opacity ${form.deworm !== "yes" ? "pointer-events-none select-none opacity-65" : ""}`}
                                 name="dategiven"
                                 value={form.dategiven}
+                                disabled={form.deworm !== "yes"}
                                 onChange={handleChange}
                               />
                             </div>
                             <div className="rounded-lg border border-pink-200 bg-white p-3">
-                              <Radio_Field
+                              <RadioField accent="pink"
                                 label="Iron supplementation regimen (select one)"
                                 name="iron_regimen"
                                 value={form.iron_regimen}
@@ -2204,7 +2246,7 @@ const calculatedAgeGroup = (() => {
                                     value={form.ifa6}
                                     onChange={handleChange}
                                   />
-                                  <Radio_Field
+                                  <RadioField accent="pink"
                                     label="ifa completed?"
                                     name="ifacomplete"
                                     value={form.ifacomplete}
@@ -2369,7 +2411,7 @@ const calculatedAgeGroup = (() => {
                                     onChange={handleChange}
                                   />
 
-                                  <Radio_Field
+                                  <RadioField accent="pink"
                                     label="MM completed?"
                                     name="Micronutcomplete"
                                     value={form.Micronutcomplete}
@@ -2474,7 +2516,7 @@ const calculatedAgeGroup = (() => {
                                 onChange={handleChange}
                               />
 
-                              <Radio_Field
+                              <RadioField accent="pink"
                                 label="CC Completed?"
                                 name="Calciumcomplete"
                                 value={form.Calciumcomplete}
@@ -2531,7 +2573,7 @@ const calculatedAgeGroup = (() => {
                                   value={form.cbcdate}
                                   onChange={handleChange}
                                 />
-                                <Radio_Field
+                                <RadioField accent="pink"
                                   label="Result"
                                   name="cbcchoice"
                                   value={form.cbcchoice}
@@ -2568,7 +2610,7 @@ const calculatedAgeGroup = (() => {
                                   value={form.gestationaldate}
                                   onChange={handleChange}
                                 />
-                                <Radio_Field
+                                <RadioField accent="pink"
                                   label="Result"
                                   name="gestationalchoice"
                                   value={form.gestationalchoice}
@@ -2599,7 +2641,7 @@ const calculatedAgeGroup = (() => {
                                   value={form.hepatitisdate}
                                   onChange={handleChange}
                                 />
-                                <Radio_Field
+                                <RadioField accent="pink"
                                   label="Result"
                                   name="hepatitischoice"
                                   value={form.hepatitischoice}
@@ -2631,7 +2673,7 @@ const calculatedAgeGroup = (() => {
                                   value={form.hivdate}
                                   onChange={handleChange}
                                 />
-                                <Radio_Field
+                                <RadioField accent="pink"
                                   label="Result"
                                   name="hivchoice"
                                   value={form.hivchoice}
@@ -2667,7 +2709,7 @@ const calculatedAgeGroup = (() => {
                                   onChange={handleChange}
                                 />
 
-                                <Radio_Field
+                                <RadioField accent="pink"
                                   label="Result"
                                   name="syphilischoice"
                                   value={form.syphilischoice}
@@ -2699,7 +2741,7 @@ const calculatedAgeGroup = (() => {
                                   onChange={handleChange}
                                 />
 
-                                <Radio_Field
+                                <RadioField accent="pink"
                                   label="Result"
                                   name="confirmatorychoice"
                                   value={form.confirmatorychoice}
@@ -2722,7 +2764,7 @@ const calculatedAgeGroup = (() => {
                                   ]}
                                 />
                                 
-                                <Radio_Field
+                                <RadioField accent="pink"
                                   label="Given at least 1 dose of benzathine penicillin 2.4 mU at least 30 days prior to delivery"
                                   name="treatment"
                                   value={form.treatment}
@@ -2764,7 +2806,7 @@ const calculatedAgeGroup = (() => {
                                 <br></br>
                               </div>
                             </div>
-                              <Radio_Field
+                              <RadioField accent="pink"
                                 label="Delivery Outcome"
                                 name="delOutcome"
                                 value={form.delOutcome}
@@ -2788,7 +2830,7 @@ const calculatedAgeGroup = (() => {
                                   },
                                 ]}
                               />
-                              <Radio_Field
+                              <RadioField accent="pink"
                                 label="Delivery type"
                                 name="deltype"
                                 value={form.deltype}
@@ -2833,7 +2875,7 @@ const calculatedAgeGroup = (() => {
                                 onChange={handleChange}
                               />
 
-                              <Select_Field
+                              <SelectField
                                 label="Sex"
                                 className="col-span-6 sm:col-span-2 lg:col-span-1"
                                 name="gender"
@@ -2864,7 +2906,7 @@ const calculatedAgeGroup = (() => {
                                 readOnly
                               />
 
-                              <Select_Field
+                              <SelectField
                                 label="Place of Delivery"
                                 className="col-span-12 sm:col-span-6 lg:col-span-3"
                                 name="pDelivery"
@@ -2888,7 +2930,7 @@ const calculatedAgeGroup = (() => {
                                 ]}
                               />
 
-                              <Select_Field
+                              <SelectField
                                 label={
                                   form.pDelivery === "Non-health Facility"
                                     ? "Non-health Facility Type"
@@ -2930,7 +2972,7 @@ const calculatedAgeGroup = (() => {
                                 }
                               />
 
-                              <Select_Field
+                              <SelectField
                                 label="Birth Attendant"
                                 className="col-span-12 sm:col-span-6 lg:col-span-3"
                                 name="birthAttendant"
@@ -3136,7 +3178,7 @@ const calculatedAgeGroup = (() => {
                           </div>
                           <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
                             <div className="grid grid-cols-12 md:grid-cols-12 gap-4 divide-x divide-gray-300">
-                              <Radio_Field
+                              <RadioField accent="pink"
                                 label="COMPLETED 8ANC?"
                                 name="postANC"
                                 value={form.postANC}
@@ -3149,7 +3191,7 @@ const calculatedAgeGroup = (() => {
                                   { value: "no", label: "No" },
                                 ]}
                               />
-                              <Radio_Field
+                              <RadioField accent="pink"
                                 label="with elevated BP?"
                                 name="postelevatedbp"
                                 value={form.postelevatedbp}
@@ -3165,7 +3207,7 @@ const calculatedAgeGroup = (() => {
                                   { value: "no", label: "No" },
                                 ]}
                               />
-                              <Radio_Field
+                              <RadioField accent="pink"
                                 label="HIGH BP & REFERRED?"
                                 name="postHBPsigns"
                                 value={form.postHBPsigns}
@@ -3174,7 +3216,9 @@ const calculatedAgeGroup = (() => {
                                   setForm({
                                     ...form,
                                     postHBPsigns: e.target.value,
-                                  });
+                    postHBPdate:
+                      e.target.value === "yes" ? form.postHBPdate : "",
+                  });
                                 }}
                                 options={[
                                   { value: "yes", label: "yes" },
@@ -3184,12 +3228,13 @@ const calculatedAgeGroup = (() => {
                               <Field
                                 label="Date referred"
                                 type="date"
-                                className="grid grid-rows-[1fr_auto] grid-cols-1 col-span-6 lg:col-span-3 text-base"
+                                className={`grid grid-rows-[1fr_auto] grid-cols-1 col-span-6 lg:col-span-3 text-base transition-opacity ${form.postHBPsigns !== "yes" ? "pointer-events-none select-none opacity-65" : ""}`}
                                 name="postHBPdate"
                                 value={form.postHBPdate}
+                                disabled={form.postHBPsigns !== "yes"}
                                 onChange={handleChange}
                               />
-                              <Radio_Field
+                              <RadioField accent="pink"
                                 label="WITH DANGER SIGNS?"
                                 name="postDangersigns"
                                 value={form.postDangersigns}
@@ -3209,7 +3254,7 @@ const calculatedAgeGroup = (() => {
                                   { value: "no", label: "No" },
                                 ]}
                               />
-                              <Select_Field
+                              <SelectField
                                 label="Specify Danger Signs"
                                 name="postDangersigns1"
                                 value={form.postDangersigns1}
@@ -3240,7 +3285,7 @@ const calculatedAgeGroup = (() => {
                                   },
                                 ]}
                               />
-                              <Radio_Field
+                              <RadioField accent="pink"
                                 label="Residency Status"
                                 name="postResidency"
                                 value={form.postResidency}
@@ -3249,6 +3294,11 @@ const calculatedAgeGroup = (() => {
                                   setForm({
                                     ...form,
                                     postResidency: e.target.value,
+                                    postResidencydate:
+                                      e.target.value === "Trans-In" ||
+                                      e.target.value === "Trans-Out"
+                                        ? form.postResidencydate
+                                        : "",
                                   })
                                 }
                                 options={[
@@ -3269,9 +3319,10 @@ const calculatedAgeGroup = (() => {
                               <Field
                                 label="Date"
                                 type="date"
-                                className="col-span-12 lg:col-span-3 text-base"
+                                className={`col-span-12 lg:col-span-3 text-base transition-opacity ${form.postResidency !== "Trans-In" && form.postResidency !== "Trans-Out" ? "pointer-events-none select-none opacity-65" : ""}`}
                                 name="postResidencydate"
                                 value={form.postResidencydate}
+                                disabled={form.postResidency !== "Trans-In" && form.postResidency !== "Trans-Out"}
                                 onChange={handleChange}
                               />
                             </div>
@@ -3344,7 +3395,7 @@ const calculatedAgeGroup = (() => {
                                 value={form.postifa3}
                                 onChange={handleChange}
                               />
-                              <Radio_Field
+                              <RadioField accent="pink"
                                 label="ifa completed?"
                                 name="postifacomplete"
                                 value={form.postifacomplete}
@@ -3374,7 +3425,7 @@ const calculatedAgeGroup = (() => {
                                 disabled={form.postifacomplete !== "yes"}
                                 onChange={handleChange}
                               />
-                              <Radio_Field
+                              <RadioField accent="pink"
                                 label="Completed 200,000 I.U of Vitamin A Supplementation?"
                                 name="vitAcomplete"
                                 value={form.vitAcomplete}
@@ -3428,8 +3479,10 @@ const calculatedAgeGroup = (() => {
             className="rounded-lg border px-4 py-2 text-sm font-medium bg-pink-500 text-white hover:bg-pink-700"
             onClick={() => {
               setForm({ ...EMPTY_FIELDS });
-              setValidationErrors([]);
-              setValidationMessage("");
+              setTouched({});
+              setNotices({});
+              setSaveErrors([]);
+              setSaveMessage("");
             }}
           >
             Clear form

@@ -13,14 +13,14 @@ export default function MaternalCare() {
     <div className="bg-gradient-to-t from-pink-200 to-white inset-x-0 bottom-0 top-[48px] w-full h-full p-6">
       <BannerCard
         img={{ src: "/static/Maternalcare.png", alt: "Maternal care banner" }}
-        icon={<Baby className="h-24 w-24 stroke-1" />}
+        icon={<Baby className="size-16 md:size-20 stroke-1 size-" />}
         overlayColorClassName="bg-gradient-to-r from-pink-500 via-pink-300 via-55% to-pink-500/35"
         header="Target Client List"
-        headerClassName="text-lg"
+        headerClassName="text-sm md:text-lg"
         main="Maternal Care and Services"
-        mainClassName="text-3xl font-semibold"
+        mainClassName="text-lg leading-[1.2rem] md:text-3xl font-semibold"
         footer="Track prenatal checkups, maternal health services, and pregnancy outcomes"
-        footerClassName="text-lg"
+        footerClassName="text-xs/1 md:text-lg"
         imgClassName="top-[-8rem]"
       />
 
