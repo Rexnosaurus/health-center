@@ -19,6 +19,7 @@ import { Suspense } from "react";
 import { getProfile } from "@/lib/utils/ProfileCache";
 
 import AdminRecentActivities from "@/components/dashboard/admin-recent-activities";
+import LineSeparator from "@/components/layout/LineSeparator";
 
 async function ActivitiesPanel() {
   const profile = await getProfile();
@@ -54,7 +55,7 @@ export default function Dashboard() {
 
       <div className="grid flex-1 min-h-0 grid-cols-1 grid-rows-[1fr_1fr] md:grid-cols-[70%_minmax(0,1fr)] md:grid-rows-1 gap-4 overflow-hidden">
         <section>
-          <div className="grid min-h-0 grid-cols-2 md:grid-cols-4 content-start  md:grid-rows-1 gap-4 mb-4 rounded-[16px] p-4 bg-white border-2 border-gray-300">
+          <div className="grid min-h-0 grid-cols-2 md:grid-cols-4 content-start  md:grid-rows-1 gap-4 mb-4 bg-white p-4  rounded-lg border border-slate-200">
             <header className="flex gap-1.5 items-center col-span-2 md:col-span-4 font-bold text-xl">
               <LineChartIcon className="h-5 w-5 shrink-0" />
               <p>Quick Overview</p>
@@ -110,12 +111,12 @@ export default function Dashboard() {
               main="#"
               footer="View Reports →"
               footerClassName="text-yellow-800 text-nowrap"
-              href="/analytics"
+              href="/monthly-report"
               icon={<FileBarChart className=" stroke-1 stroke-yellow-500" />}
               colorTabClassName="bg-yellow-400 border-yellow-300"
             />
           </div>
-          <div className="grid min-h-0 gap-4 rounded-[16px] p-4 bg-white border-2 border-gray-300">
+          <div className="grid min-h-0 gap-4 bg-white p-4  rounded-lg border border-slate-200">
             <div className="flex gap-2 w-full col-span-4">
               <ListClock /> <span className="font-bold">Recent Activities</span>
             </div>
@@ -131,7 +132,7 @@ export default function Dashboard() {
           </div>
         </section>
         <aside className="space-y-4">
-          <div className="hidden md:block rounded-[16px] p-4 bg-white border-2 border-gray-300">
+          <div className="hidden md:block bg-white p-4  rounded-lg border border-slate-200">
             <h1 className="mb-2 font-bold">Quick Actions</h1>
             <div className="space-y-2 text-sm ">
               <Link
@@ -154,9 +155,14 @@ export default function Dashboard() {
               </Link>
             </div>
           </div>
-          <div className="flex min-h-0 items-center gap-2 rounded-[16px] p-4 font-bold bg-white border-2 border-gray-300">
-            <Megaphone className="h-5 w-5 shrink-0" />
-            <span>Announcements</span>
+          <div className="block min-h-0 items-center gap-2 font-bold bg-white p-4  rounded-lg border border-slate-200">
+            <div className="flex mb-2">
+              <Megaphone className="h-5 w-5 shrink-0" />
+              <span>Announcements</span>
+            </div>
+            <Suspense>
+              <AnnouncementsList />
+            </Suspense>
           </div>
         </aside>
       </div>

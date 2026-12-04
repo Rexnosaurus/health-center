@@ -83,7 +83,7 @@ function RoleBadge({ role }: { role: string }) {
   return (
     <span
       className={twMerge(
-        "inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium",
+        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium",
         isAdmin ? "bg-blue-50 text-blue-700" : "bg-rose-50 text-rose-600",
       )}
     >
@@ -97,7 +97,7 @@ function StatusBadge({ active }: { active: boolean }) {
   return (
     <span
       className={twMerge(
-        "inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium",
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
         active ? "bg-green-50 text-green-700" : "bg-slate-100 text-slate-600",
       )}
     >
@@ -362,14 +362,23 @@ export default function UsersList({
                 <td className="px-4 py-3 text-gray-700">{from + i}</td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-3">
-                    <span
-                      className={twMerge(
-                        "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-                        avatarColor(a.fullName),
-                      )}
-                    >
-                      {initials(a.fullName)}
-                    </span>
+                    {a.avatarUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={a.avatarUrl}
+                        alt=""
+                        className="h-8 w-8 shrink-0 rounded-full object-cover"
+                      />
+                    ) : (
+                      <span
+                        className={twMerge(
+                          "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
+                          avatarColor(a.fullName),
+                        )}
+                      >
+                        {initials(a.fullName)}
+                      </span>
+                    )}
                     <span className="font-medium text-gray-900">{a.fullName}</span>
                   </div>
                 </td>

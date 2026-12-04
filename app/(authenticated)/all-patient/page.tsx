@@ -6,7 +6,7 @@ import PatientTable from "@/lib/services/patients-table";
 import { useRecordSearch } from "@/lib/services/use-record-search";
 import { useEffect, useState } from "react";
 
-export default function AllPatients() {
+export default function AllPatients({ userRole }: { userRole: string }) {
   const s = useRecordSearch("patients", 10);
 
   const [pageInput, setPageInput] = useState(String(s.page));

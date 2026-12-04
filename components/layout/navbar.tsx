@@ -8,13 +8,10 @@ import {
   HeartPulse,
   Users,
   FileBarChart,
-  Bell,
   Settings,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
-import Modal from "../shared/Modal";
-import LineSeparator from "./LineSeparator";
 
 //TO DO:
 // Dropdown Menu at User-Card
@@ -23,6 +20,7 @@ import LineSeparator from "./LineSeparator";
 type NavbarProps = {
   isAdmin: boolean;
   userSlot: ReactNode;
+  notificationSlot?: ReactNode; // admin-only bell, passed in by the layout
 };
 
 const links = [
@@ -36,7 +34,7 @@ const adminLinks = [
   { href: "/monthly-report", label: "Reports", icon: FileBarChart },
   { href: "/system-tools", label: "System Tools", icon: Settings },
 ];
-export default function Navbar({ isAdmin, userSlot }: NavbarProps) {
+export default function Navbar({ isAdmin, userSlot, notificationSlot }: NavbarProps) {
   const pathname = usePathname();
   const [isOpen, setOpen] = useState(false);
 
@@ -48,8 +46,6 @@ export default function Navbar({ isAdmin, userSlot }: NavbarProps) {
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
-
-  const [notifOpened, setNotifOpened] = useState(false);
 
   return (
     <header className="sticky top-0 z-50 grid min-h-12 h-12 grid-cols-[1fr_auto_1fr] bg-[#fffbfb] px-6 shadow-md">
@@ -103,30 +99,7 @@ export default function Navbar({ isAdmin, userSlot }: NavbarProps) {
       </nav>
 
       <div className="flex min-w-0 items-center justify-end pointer-event-auto gap-x-1.5">
-        <div>
-          <button onClick={() => setNotifOpened(true)}>
-            <Bell className="stroke-1" />
-          </button>
-
-          <Modal
-          state={notifOpened}
-          stateSetter={setNotifOpened}
-          >
-            <div className="flex flex-col">
-              <header>
-                <h1 className="font-bold text-xl">
-                  Notifications
-                </h1>
-              </header>
-              
-              <LineSeparator />
-
-                <div>
-                  drring drring
-              </div>
-            </div>
-          </Modal>
-        </div>
+        {notificationSlot}
         
         {userSlot}
         <button

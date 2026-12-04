@@ -18,6 +18,7 @@ export default function PatientTable({
   loading,
   startNo,
   onArchived,
+  
 }: {
   rows: PatientRow[];
   loading: boolean;
@@ -74,6 +75,7 @@ export default function PatientTable({
                     table="patients"
                     idColumn="patient_id"
                     rowId={r.id}
+                    
                     viewCallback={() => {
                       window.location.href = `/patients/view/${r.id}`;
                     }}

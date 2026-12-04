@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Navbar from "@/components/layout/navbar";
 import UserCard from "@/components/shared/user-card-new";
+import NotificationBell from "@/components/notification/notification-bell";
 import { getProfile } from "@/lib/utils/ProfileCache";
 import SessionRefresh from "@/lib/utils/auth/SessionRefresh";
 
@@ -8,7 +9,13 @@ async function NavbarWithRole() {
   const profile = await getProfile();
   const isAdmin = profile?.role === "admin" && profile.is_active;
 
-  return <Navbar isAdmin={isAdmin} userSlot={<UserCard />} />;
+  return (
+    <Navbar
+      isAdmin={isAdmin}
+      userSlot={<UserCard />}
+      notificationSlot={isAdmin ? <NotificationBell /> : null}
+    />
+  );
 }
 
 export default function AuthenticatedLayout({ children }: { children: React.ReactNode }) {

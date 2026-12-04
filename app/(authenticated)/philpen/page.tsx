@@ -43,7 +43,6 @@ export default function PhilPEN() {
       <div className="rounded-lg border-color-blue-500 mt-4">
         <main className="bg-blue-400 rounded-lg">
           <div className="bg-blue-400">
-            <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             <SearchBar
               search={s.search}
               onSearch={s.setSearch}

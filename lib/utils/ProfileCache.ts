@@ -5,13 +5,13 @@ import { createClient } from "@/lib/supabase/server";
 import SupabaseAuth from "./auth/SupabaseAuth";
 
 export const getProfile = cache(async () => {
-    const auth = new SupabaseAuth(await createClient());
-    return auth.getProfileData();
+  const auth = new SupabaseAuth(await createClient());
+  return auth.getProfileData();
 });
 
 export async function requireAdmin() {
-    const profile = await getProfile();
-    if (!profile) redirect("/login");
-    if (!profile.is_active || profile.role !== "admin") notFound();
-    return profile;
-}   
+  const profile = await getProfile();
+  if (!profile) redirect("/login");
+  if (!profile.is_active || profile.role !== "admin") notFound(); // ← midwife → 404
+  return profile;
+}

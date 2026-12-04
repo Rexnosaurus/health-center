@@ -23,7 +23,7 @@ async function AdminContent() {
       />
 
       <div className="grid grid-cols-1 md:grid-cols-2 md:grid-rows-2 gap-6 mt-4">
-        <div className="bg-white border border-gray-300 rounded-xl p-5 shadow-sm">
+        <div className="bg-white p-4  rounded-lg border border-slate-200 shadow-sm">
           <h3 className="font-semibold text-gray-700">
             Philpen - Risk Assessment
           </h3>
@@ -52,7 +52,7 @@ async function AdminContent() {
           </div>
         </div>
 
-        <div className="bg-white border border-gray-300 rounded-xl p-5 shadow-sm">
+        <div className="bg-white p-4  rounded-lg border border-slate-200 shadow-sm">
           <h3 className="font-semibold text-gray-700">
             Maternal Care
           </h3>
@@ -81,7 +81,6 @@ async function AdminContent() {
           </div>
         </div>
 
-        <PhilpenAnalyticsRoute />
       </div>
     </div>
   );

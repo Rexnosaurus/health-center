@@ -11,14 +11,13 @@ async function AdminContent() {
   return (
   <div className="w-full bg-gradient-to-t from-blue-200 to-white min-h-[calc(100vh-34px)] flex flex-col p-6 gap-4 overflow-hidden">
     <BannerCard
-      img={{ src: "/static/Maternalcare.png", alt: "Maternal care banner" }}
       icon={<Megaphone className="h-24 w-24 stroke-1" />}
       overlayColorClassName="bg-gradient-to-r from-blue-500 via-blue-300 via-55% to-blue-500/35"
       header="Admin Tools"
       headerClassName="text-lg"
       main="Announcement"
       mainClassName="text-3xl font-semibold"
-      footer="Create and manage important announcements for all users"
+      footer="Create and post announcement"
       footerClassName="text-lg"
     />
 
@@ -26,7 +25,7 @@ async function AdminContent() {
       {/* Recent Announcements */}
       <section
         aria-labelledby="recent-announcements-heading"
-        className="flex flex-col min-h-0 rounded-[16px] p-4 bg-white border-2 border-gray-300 overflow-hidden"
+        className="flex flex-col min-h-0 p-4 bg-white rounded-lg border border-slate-200 overflow-hidden"
       >
         <header className="flex items-center gap-1.5 border-b pb-3 shrink-0">
           <Megaphone />
@@ -43,7 +42,7 @@ async function AdminContent() {
       </section>
 
       {/* Create Announcement */}
-      <aside className="flex flex-col min-h-0 rounded-[16px] p-4 bg-white border-2 border-gray-300 overflow-y-auto">
+      <aside className="flex flex-col min-h-0 p-4 bg-white  rounded-lg border border-slate-200 overflow-y-auto">
         <header className="flex items-center gap-1.5 border-b pb-3 shrink-0">
           <Pen />
           <h2 className="font-bold text-nowrap">Create Announcement</h2>
