@@ -5,7 +5,8 @@ import { createClient } from "@/lib/supabase/client";
 import SupabaseDB from "@/lib/utils/db/SupabaseDB";
 import type DatabaseInterface from "@/lib/utils/db/DatabaseInterface";
 
-const db: DatabaseInterface = new SupabaseDB(createClient());
+const supabase = createClient();
+const db: DatabaseInterface = new SupabaseDB(supabase);
 
 // Keep in sync with the public.user_role enum and the server actions
 export const ACCOUNT_ROLES = ["admin", "midwife"] as const;
@@ -19,6 +20,7 @@ interface AccountDbRow {
   email: string;
   role: AccountRole;
   is_active: boolean;
+  avatar_url: string | null; // path in the private "avatars" bucket
   last_sign_in_at: string | null;
   total_count: number;
 }
@@ -29,17 +31,57 @@ export interface AccountRow {
   email: string;
   role: AccountRole;
   isActive: boolean;
+  avatarUrl: string | null; // signed URL, null when the user has no photo
   lastSignIn: string | null;
 }
 
-const toRow = (r: AccountDbRow): AccountRow => ({
+const toRow = (r: AccountDbRow, avatars: Map<string, string>): AccountRow => ({
   id: r.id,
   fullName: r.full_name,
   email: r.email,
   role: r.role,
   isActive: r.is_active,
+  avatarUrl: r.avatar_url ? (avatars.get(r.avatar_url) ?? null) : null,
   lastSignIn: r.last_sign_in_at,
 });
+
+// Photos live in a private bucket, so each stored path is exchanged for a signed URL.
+// Results are cached so searching and paging don't re-sign (or reload) the same photo.
+const AVATAR_TTL_S = 3600;
+const avatarCache = new Map<string, { url: string; expiresAt: number }>();
+
+async function signAvatars(paths: string[]): Promise<Map<string, string>> {
+  const now = Date.now();
+  const urls = new Map<string, string>();
+  const missing: string[] = [];
+
+  for (const path of [...new Set(paths)]) {
+    const hit = avatarCache.get(path);
+    if (hit && hit.expiresAt > now) urls.set(path, hit.url);
+    else missing.push(path);
+  }
+
+  if (missing.length > 0) {
+    try {
+      const { data } = await supabase.storage
+        .from("avatars")
+        .createSignedUrls(missing, AVATAR_TTL_S);
+      for (const item of data ?? []) {
+        if (item.path && item.signedUrl && !item.error) {
+          urls.set(item.path, item.signedUrl);
+          avatarCache.set(item.path, {
+            url: item.signedUrl,
+            expiresAt: now + (AVATAR_TTL_S - 300) * 1000,
+          });
+        }
+      }
+    } catch {
+      // can't sign: those rows fall back to initials
+    }
+  }
+
+  return urls;
+}
 
 async function fetchAccounts(params: {
   search: string;
@@ -59,8 +101,11 @@ async function fetchAccounts(params: {
   if (result.error) throw result.error;
 
   const data = (result.data ?? []) as AccountDbRow[];
+  const avatars = await signAvatars(
+    data.map((r) => r.avatar_url).filter((p): p is string => !!p),
+  );
   return {
-    rows: data.map(toRow),
+    rows: data.map((r) => toRow(r, avatars)),
     total: data.length > 0 ? Number(data[0].total_count) : 0,
   };
 }

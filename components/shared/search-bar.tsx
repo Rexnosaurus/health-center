@@ -25,10 +25,8 @@ export default function SearchBar({
   children?: ReactNode;
 }) {
     return (
-    // Changed to flex-row, no wrap, and aligned to stretch
     <div className="mx-2 flex flex-row items-center justify-center gap-3 py-3">
       
-      {/* flex-1 allows it to grow but share space */}
       <div className="relative flex-1 min-w-[300px]">
         <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
         <input
@@ -37,8 +35,7 @@ export default function SearchBar({
           onChange={(e) => onSearch(e.target.value)}
           placeholder={placeholder}
           aria-label="Search records"
-          // Matches the white background you have in the screenshot
-          className="w-full rounded-md border border-slate-300 bg-white py-1.5 pl-8 pr-8 text-sm outline-none focus:border-pink-500 focus:ring-1 focus:ring-pink-500"
+          className="w-full rounded-md border border-slate-300 bg-white py-1.5 pl-8 pr-8 text-sm outline-none focus:border-black-500 focus:ring-1 focus:ring-black-500"
         />
         {loading && (
           <span
@@ -55,7 +52,7 @@ export default function SearchBar({
           value={date}
           onChange={(e) => onDate(e.target.value)}
           aria-label="Filter by date"
-          className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-700 outline-none focus:border-pink-500"
+          className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-700 outline-none focus:border-black"
         />
 
         {showClear && (

@@ -5,7 +5,7 @@ interface ToolsCardProps {
   header: ReactNode;
   main: string;
   buttonText: string;
-  buttonHref: string; // ← new required prop
+  buttonHref: string;
   buttonClassName?: string;
   onButtonClick?: () => void;
   icon: ReactNode;
@@ -22,13 +22,13 @@ export default function ToolsCard({
   buttonClassName = "",
   onButtonClick,
   icon,
-  iconClassName = "h-24 w-24 opacity-20",
+  iconClassName = "h-16 w-16 opacity-20", // Scaled down icon from h-24 w-24
   className = "",
   colorTabClassName = "",
 }: ToolsCardProps) {
   return (
     <div
-      className={`relative isolate flex flex-row overflow-hidden rounded-xl h-full ${className}`}
+      className={`relative isolate flex flex-row overflow-hidden rounded-md h-full ${className}`}
     >
       {icon && (
         <div
@@ -40,17 +40,17 @@ export default function ToolsCard({
       )}
 
       <div
-        className={`border-l min-w-2 rounded-[inherit] rounded-r-none ${colorTabClassName}`}
+        className={`border-l min-w-1.5 rounded-[inherit] rounded-r-none ${colorTabClassName}`}
       />
 
-      <div className="max-w-[80%] h-fit p-5">
-        <div className="text-3xl font-semibold text-slate-900">{header}</div>
-        <p className="text-sm text-slate-600">{main}</p>
+      <div className="flex flex-col flex-1 max-w-[80%] p-3.5">
+        <div className="text-xl font-semibold text-slate-900">{header}</div>
+        <p className="text-xs text-slate-600 mt-1 mb-3">{main}</p>
 
         <Link
           href={buttonHref}
           onClick={onButtonClick}
-          className={`inline-block w-fit h-fit px-3 py-1 rounded-3xl mt-2 hover:ring-1 hover:ring-black cursor-pointer text-s underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${buttonClassName}`}
+          className={`inline-block w-fit h-fit px-2.5 py-1 rounded mt-auto hover:ring-1 hover:ring-black cursor-pointer text-xs underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${buttonClassName}`}
         >
           {buttonText}
         </Link>

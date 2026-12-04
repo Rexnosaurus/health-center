@@ -38,9 +38,9 @@ export default function AnnouncementForm() {
             key={state.ok ? "saved" : "form"}
             className="flex flex-col gap-4"
         >
-            <Field label="Title" name="title" required maxLength={120} />
+            <Field label="Title" name="title" required maxLength={120} className="text-sm" inputClassName="w-full rounded-md border border-slate-300 font-normal"/>
 
-            <AreaField label="Content" name="content" required maxLength={2000} rows={4} />
+            <AreaField label="Content" name="content" required maxLength={2000} rows={4}  className="text-sm" inputClassName="w-full rounded-md border border-slate-300 font-normal" />
 
             <SelectField
                 label="Type"

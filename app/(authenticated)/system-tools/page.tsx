@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/utils/ProfileCache";
-import { Users, Logs, ShieldCheck, Settings, Megaphone } from "lucide-react";
+import { Users, Logs, ShieldCheck, Settings, Megaphone, Archive } from "lucide-react";
 import ToolsCard from "@/components/shared/tools-card";
 import BannerCard from "@/components/layout/banner-card";
 
@@ -17,18 +17,18 @@ const ADMIN_TOOLS = [
     icon: <Users className="stroke-1 stroke-blue-600" />,
     colorTabClassName: "",
   },
-  {
-    id: "auditlogs",
-    href: "/system-tools/logs",
-    className: "m-h-10 h-full w-full bg-green-100 border-green-300 border",
-    header: "Audit Logs",
-    main: "View or export system change logs",
-    buttonText: "View Logs",
-    buttonHref: "system-tools/logs",
-    buttonClassName: "bg-green-300 text-green-800",
-    icon: <Logs className="stroke-1 stroke-green-800" />,
-    colorTabClassName: "",
-  },
+  // {
+  //   id: "auditlogs",
+  //   href: "/system-tools/logs",
+  //   className: "m-h-10 h-full w-full bg-green-100 border-green-300 border",
+  //   header: "Audit Logs",
+  //   main: "View or export system change logs",
+  //   buttonText: "View Logs",
+  //   buttonHref: "system-tools/logs",
+  //   buttonClassName: "bg-green-300 text-green-800",
+  //   icon: <Logs className="stroke-1 stroke-green-800" />,
+  //   colorTabClassName: "",
+  // },
   {
     id: "announement",
     className: "w-full bg-red-100 border-red-300 border",
@@ -42,13 +42,13 @@ const ADMIN_TOOLS = [
   },
   {
     id: "archive",
-    className: "w-full bg-red-100 border-red-300 border",
+    className: "w-full bg-green-100 border-green-300 border",
     header: "Archive",
-    main: "View and restore archived announcements",
+    main: "View and restore archived data",
     buttonText: "View Archive",
     buttonHref: "/system-tools/archive",
-    buttonClassName: "bg-red-300 text-red-800",
-    icon: <Megaphone className="stroke-1 stroke-red-800" />,
+    buttonClassName: "bg-green-300 text-green-800",
+    icon: <Archive className="stroke-1 stroke-green-800" />,
     colorTabClassName: "",
   },
 ];

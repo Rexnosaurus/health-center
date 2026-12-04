@@ -10,7 +10,6 @@ async function AdminContent() {
   return (
     <div className="flex flex-col gap-4 p-6 px-6 w-full h-fit">
       <BannerCard
-        img={{ src: "/static/maderan-card.png", alt: "Admin banner" }}
         icon={<Settings className="h-24 w-24 stroke-1" />}
         header="System Tools"
         headerClassName="text-lg"

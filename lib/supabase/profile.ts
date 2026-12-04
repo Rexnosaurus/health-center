@@ -9,7 +9,7 @@ export async function getProfile() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("full_name, role, avatar_url")
+    .select("full_name, role, avatar_url, is_active")
     .eq("id", user.id)
     .single();
 
@@ -26,5 +26,6 @@ export async function getProfile() {
     fullName: (profile.full_name ?? "") as string,
     role: profile.role as string,
     avatarSrc,
+    is_active: profile.is_active as string,
     };
 }
