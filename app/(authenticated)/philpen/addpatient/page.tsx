@@ -288,18 +288,15 @@ const blockNegativeKeys = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (["-", "+", "e", "E"].includes(e.key)) e.preventDefault();
 };
 
-// "Both" when the share provided by the facility is 60% or more of the total
-// (PBF + out of pocket). Empty when there is nothing to compare yet.
-// With `requireOop`, an empty out-of-pocket value always gives "" (not Both).
+// "Both" (facility + out of pocket) only when Out of Pocket has a non-zero value AND
+// the share provided by the facility is 60% or more of the total (PBF + OOP).
 const PBF_BOTH_THRESHOLD = 0.6;
 
-function computePbfBoth(pbf: string, oop: string, requireOop = false): "Both" | "" {
-    if (requireOop && oop.trim() === "") return "";
+function computePbfBoth(pbf: string, oop: string): "Both" | "" {
     const p = toNumber(pbf) ?? 0;
     const o = toNumber(oop) ?? 0;
-    const total = p + o;
-    if (p < 0 || o < 0 || total <= 0) return "";
-    return p / total >= PBF_BOTH_THRESHOLD ? "Both" : "";
+    if (p < 0 || o <= 0) return "";
+    return p / (p + o) >= PBF_BOTH_THRESHOLD ? "Both" : "";
 }
 
 // Average BP from the reading(s). Known Hypertensive has only the 1st reading, so that
@@ -506,7 +503,6 @@ function MedicationRows({
     onChange,
     onAdd,
     onRemove,
-    bothRequiresOop = false,
 }: {
     section: string;
     medLabel: string;
@@ -514,8 +510,6 @@ function MedicationRows({
     onChange: (id: number, patch: Partial<MedRow>) => void;
     onAdd: () => void;
     onRemove: (id: number) => void;
-    // When true, "Both" is only calculated once Out of Pocket has a value.
-    bothRequiresOop?: boolean;
 }) {
     const usedMonths = new Set(rows.map((r) => r.month).filter(Boolean));
     const allMonthsUsed = rows.length >= MONTH_OPTIONS.length;
@@ -588,7 +582,7 @@ function MedicationRows({
                         label="If PBF is 60% or above"
                         name={`${section}_both_${row.id}`}
                         className="col-span-12 sm:col-span-6 lg:col-span-3"
-                        value={computePbfBoth(row.pbf, row.oop, bothRequiresOop)}
+                        value={computePbfBoth(row.pbf, row.oop)}
                         disabled
                         options={[{ value: "Both", label: "Both" }]}
                     />
@@ -996,9 +990,10 @@ export default function AddPatientPhilPEN() {
         }
 
         const testDate = () => {
-            if (form.htn_status === "Newly Diagnosed") return form.htn_dx_date2;
-            else if (form.htn_status === "Known Hypertensive") return form.htn_dx_date1;
-        }
+            if (form.htn_status === "Newly Diagnosed") return form.htn_dx_date2 || null;
+            if (form.htn_status === "Known Hypertensive") return form.htn_dx_date1 || null;
+            return null;
+        };
 
         const { error: htnErr } = await db.insert(
             "lab_results",
@@ -1034,40 +1029,24 @@ export default function AddPatientPhilPEN() {
             return false;
         }
 
-        const bps = () => {
-            if (form.htn_status === "Newly Diagnosed") {
-                return [{
-                    reading_no: 1,
-                    systolic: form.htn_sys1,
-                    diastolic: form.htn_dia1,
-                    assessment_id: assessment_id,
-                    created_by: assessed_by
-                },
-                {
-                    reading_no: 2,
-                    systolic: form.htn_sys2,
-                    diastolic: form.htn_dia2,
-                    assessment_id: assessment_id,
-                    created_by: assessed_by
-                }];
-            }
-            return {
-                reading_no: 1,
-                systolic: form.htn_sys1,
-                diastolic: form.htn_dia1,
-                assessment_id: assessment_id,
-                created_by: assessed_by
-            };
-        };
+        // Always an array: one row for Known Hypertensive, two for Newly Diagnosed.
+        const bpReadings = [
+            { reading_no: 1, systolic: form.htn_sys1, diastolic: form.htn_dia1 },
+            ...(form.htn_status === "Newly Diagnosed"
+                ? [{ reading_no: 2, systolic: form.htn_sys2, diastolic: form.htn_dia2 }]
+                : []),
+        ].map((reading) => ({
+            ...reading,
+            assessment_id: assessment_id,
+            created_by: assessed_by,
+        }));
 
-        console.log(bps());
+        const { error: bpError } = await db.insert("bp_readings", bpReadings);
 
-        const { error: bpError } = await db.insert(
-            "bp_readings",
-            bps()
-        );
-
-        bpError && console.log(bpError);
+        if (bpError) {
+            console.log(bpError);
+            return false;
+        }
 
         return true
     }
@@ -1857,7 +1836,6 @@ export default function AddPatientPhilPEN() {
                                                                 onChange={(id, patch) => updateMedRow(setHtnMeds, id, patch)}
                                                                 onAdd={() => addMedRow(setHtnMeds)}
                                                                 onRemove={(id) => removeMedRow(setHtnMeds, id)}
-                                                                bothRequiresOop
                                                             />
                                                         </div>
 
