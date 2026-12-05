@@ -138,11 +138,75 @@ type Sanitized = { value: string; notice?: string };
 type Check = { message: string; soft?: boolean } | null;
 
 // Runs on every keystroke: strips characters that are never allowed.
+const NAME_MAX_LENGTH = 50;
+
+// Names: letters (accented ones too, e.g. ñ), spaces, hyphens, apostrophes and periods.
+// Digits, brackets and other symbols are removed as they are typed.
 const sanitizeName = (raw: string): Sanitized => {
-    const value = raw.replace(/\d/g, "");
-    return value !== raw
-        ? { value, notice: "Numbers are not allowed in names." }
-        : { value };
+    const value = raw
+        .replace(/[^\p{L}\p{M} .'’-]/gu, "")
+        .replace(/^[\s.'’-]+/, "") // cannot start with a space or punctuation
+        .replace(/\s{2,}/g, " ") // single spaces only
+        .replace(/([.'’-])\1+/g, "$1") // no doubled punctuation ("--", "..", "''")
+        .slice(0, NAME_MAX_LENGTH);
+    if (/[^\p{L}\p{M} .'’-]/u.test(raw))
+        return {
+            value,
+            notice:
+                "Only letters, spaces, hyphens, apostrophes and periods are allowed in names.",
+        };
+    if (raw.length > NAME_MAX_LENGTH)
+        return { value, notice: `Names are limited to ${NAME_MAX_LENGTH} characters.` };
+    return { value };
+};
+
+// Addresses: letters, numbers, spaces and , . - ' # / ( ) & : ;
+const ADDRESS_MAX_LENGTH = 200;
+const ADDRESS_ILLEGAL = /[^\p{L}\p{M}\p{N} ,.'’#/()&:;-]/u;
+const sanitizeAddress = (raw: string): Sanitized => {
+    const value = raw
+        .replace(/[^\p{L}\p{M}\p{N} ,.'’#/()&:;-]/gu, "")
+        .replace(/^\s+/, "")
+        .replace(/\s{2,}/g, " ")
+        .slice(0, ADDRESS_MAX_LENGTH);
+    if (ADDRESS_ILLEGAL.test(raw))
+        return {
+            value,
+            notice: "Addresses cannot contain symbols such as [ ] { } < > | \\ ^ ~ @ $ % *.",
+        };
+    if (raw.length > ADDRESS_MAX_LENGTH)
+        return { value, notice: `Addresses are limited to ${ADDRESS_MAX_LENGTH} characters.` };
+    return { value };
+};
+
+// Name rules shared by every name field (shown once the user leaves the field).
+const checkName = (v: string, label: string): Check => {
+    if (!/\p{L}/u.test(v))
+        return { message: `${label} must contain at least one letter.`, soft: true };
+    if (/[-'’]$/.test(v.trim()))
+        return { message: `${label} cannot end with a hyphen or apostrophe.`, soft: true };
+    return null;
+};
+
+const checkAddress = (v: string): Check => {
+    if (!/\p{L}/u.test(v))
+        return { message: "Address must contain letters, not just numbers or symbols.", soft: true };
+    if (v.trim().length < 5)
+        return { message: "Enter the complete address.", soft: true };
+    return null;
+};
+
+// Suffix (Jr., Sr., III ...): letters, spaces and periods only.
+const sanitizeSuffix = (raw: string): Sanitized => {
+    const value = raw
+        .replace(/[^\p{L} .]/gu, "")
+        .replace(/^[\s.]+/, "")
+        .replace(/\s{2,}/g, " ")
+        .replace(/\.{2,}/g, ".")
+        .slice(0, 10);
+    if (/[^\p{L} .]/u.test(raw))
+        return { value, notice: "Only letters, spaces and periods are allowed in a suffix." };
+    return { value };
 };
 
 const sanitizeContact = (raw: string): Sanitized => {
@@ -169,23 +233,24 @@ const sanitizeWeight = (raw: string): Sanitized => {
     return { value };
 };
 
-// Whole, non-negative numbers (BP readings): digits only, no leading zeros.
-const sanitizeWholeNumber = (raw: string): Sanitized => ({
-    value: raw.replace(/\D/g, "").replace(/^0+(?=\d)/, ""),
+// Whole, non-negative numbers (BP readings): digits only, no leading zeros, at most 3 digits.
+const sanitizeWholeNumber = (raw: string, maxLength = 3): Sanitized => ({
+    value: raw.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, maxLength),
 });
 
-// Non-negative decimals (blood sugar): digits and at most one ".".
+// Non-negative decimals (blood sugar): digits and at most one ".", up to 3 whole and 2 decimal digits.
 const sanitizeDecimal = (raw: string): Sanitized => {
     const [intPart, ...rest] = raw.replace(/[^\d.]/g, "").split(".");
-    const int = intPart.replace(/^0+(?=\d)/, "");
-    return { value: rest.length ? `${int}.${rest.join("")}` : int };
+    const int = intPart.replace(/^0+(?=\d)/, "").slice(0, 3) || (rest.length ? "0" : "");
+    return { value: rest.length ? `${int}.${rest.join("").slice(0, 2)}` : int };
 };
 
 const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
     last_name: sanitizeName,
     first_name: sanitizeName,
     middle_name: sanitizeName,
-    suffix: sanitizeName,
+    suffix: sanitizeSuffix,
+    address: sanitizeAddress,
     contact_number: sanitizeContact,
     height_cm: sanitizeHeight,
     weight_kg: sanitizeWeight,
@@ -197,12 +262,32 @@ const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
     bs2_value: sanitizeDecimal,
 };
 
+// Free-text fields get their leading/trailing spaces trimmed when the user leaves them.
+const TRIM_ON_BLUR = new Set<string>(["last_name", "first_name", "middle_name", "suffix", "address"]);
+
 // Rule checks on the current value. `soft` errors only show once the user
 // leaves the field, because the value may still be on its way to being valid
 // (e.g. typing "1" on the way to "150").
-function checkField(name: string, v: string): Check {
+const BLOOD_SUGAR_RANGE: Record<string, { min: number; max: number; unit: string }> = {
+    "mg/dL": { min: 20, max: 600, unit: "mg/dL" },
+    "mmol/L": { min: 1, max: 33, unit: "mmol/L" },
+    HbA1c: { min: 3, max: 20, unit: "%" },
+};
+
+function checkField(name: string, v: string, ctx?: Record<string, string>): Check {
     if (!v) return null;
     switch (name) {
+        case "last_name":
+            return checkName(v, "Last name");
+        case "first_name":
+            return checkName(v, "First name");
+        case "middle_name":
+            return checkName(v, "Middle name");
+        case "suffix":
+            if (!/\p{L}/u.test(v)) return { message: "Suffix must contain at least one letter.", soft: true };
+            return null;
+        case "address":
+            return checkAddress(v);
         case "contact_number":
             if (!"09".startsWith(v.slice(0, 2))) return { message: "Contact number must start with 09." };
             if (v.length < 11) return { message: "Contact number must be exactly 11 digits.", soft: true };
@@ -216,14 +301,57 @@ function checkField(name: string, v: string): Check {
         case "weight_kg": {
             const n = Number(v);
             if (Number.isNaN(n)) return { message: "Enter a valid number.", soft: true };
+            if (n > 300) return { message: "Weight must be between 30 and 300 kg." };
             if (n <= 30) return { message: "Weight must be above 30 kg.", soft: true };
+            return null;
+        }
+        case "htn_sys1":
+        case "htn_sys2": {
+            const n = Number(v);
+            if (n > 300) return { message: "Must be 50 to 300 mmHg." };
+            if (n < 50) return { message: "Must be 50 to 300 mmHg.", soft: true };
+            return null;
+        }
+        case "htn_dia1":
+        case "htn_dia2": {
+            const n = Number(v);
+            if (n > 200) return { message: "Must be 30 to 200 mmHg." };
+            if (n < 30) return { message: "Must be 30 to 200 mmHg.", soft: true };
+            const sys = Number(ctx?.[name.replace("dia", "sys")]);
+            if (sys && n >= sys) return { message: "Must be lower than systolic.", soft: true };
+            return null;
+        }
+        case "bs1_value":
+        case "bs2_value": {
+            const range = ctx?.bs_unit ? BLOOD_SUGAR_RANGE[ctx.bs_unit] : undefined;
+            if (!range) return null;
+            const n = Number(v);
+            if (Number.isNaN(n)) return { message: "Enter a valid number.", soft: true };
+            const message = `Must be ${range.min} to ${range.max} ${range.unit}.`;
+            if (n > range.max) return { message };
+            if (n < range.min) return { message, soft: true };
             return null;
         }
     }
     return null;
 }
 
-const CHECKED_FIELDS = ["contact_number", "height_cm", "weight_kg"] as const;
+const CHECKED_FIELDS = [
+    "last_name",
+    "first_name",
+    "middle_name",
+    "suffix",
+    "address",
+    "contact_number",
+    "height_cm",
+    "weight_kg",
+    "htn_sys1",
+    "htn_dia1",
+    "htn_sys2",
+    "htn_dia2",
+    "bs1_value",
+    "bs2_value",
+] as const;
 
 /* ------------------------------------------------------------------ */
 /* Screening: auto-calculated results                                  */
@@ -276,7 +404,7 @@ const getTodayISO = () => {
 };
 
 // Quantity inputs accept whole numbers only: strip "-", ".", "e", etc.
-const digitsOnly = (v: string) => v.replace(/\D/g, "");
+const digitsOnly = (v: string) => v.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 7);
 
 // Stops the keys a number input would otherwise accept (negative sign, exponent, decimals).
 const blockNonDigitKeys = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -436,11 +564,15 @@ function BloodSugarReading({
     label,
     form,
     onChange,
+    onBlur,
+    errorFor,
 }: {
     n: 1 | 2;
     label: string;
     form: typeof EMPTY_FIELDS;
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
+    onBlur: (e: React.FocusEvent<HTMLInputElement>) => void;
+    errorFor: (name: keyof typeof EMPTY_FIELDS) => string;
 }) {
     const key = (suffix: string) => `bs${n}_${suffix}` as keyof typeof EMPTY_FIELDS;
     const unit = form.bs_unit;
@@ -456,8 +588,9 @@ function BloodSugarReading({
                 name={key("value")}
                 value={value}
                 onChange={onChange}
+                onBlur={onBlur}
                 onKeyDown={blockNegativeKeys}
-                error={positiveError(value)}
+                error={positiveError(value) || errorFor(key("value"))}
                 type="number"
                 min="0"
                 step="any"
@@ -670,6 +803,8 @@ export default function AddPatientPhilPEN() {
             setNotices((prev) => ({ ...prev, [name]: result.notice ?? "" }));
         }
 
+        if (name === "birth_date" && value > getTodayISO()) value = getTodayISO();
+
         setForm((prev) => {
             const next = { ...prev, [name]: value };
 
@@ -727,11 +862,15 @@ export default function AddPatientPhilPEN() {
         const { name } = e.target;
         setTouched((prev) => ({ ...prev, [name]: true }));
         setNotices((prev) => ({ ...prev, [name]: "" }));
+        if (TRIM_ON_BLUR.has(name)) {
+            const trimmed = e.target.value.trim();
+            if (trimmed !== e.target.value) setForm((prev) => ({ ...prev, [name]: trimmed }));
+        }
     }
 
     function errorFor(name: keyof typeof EMPTY_FIELDS): string {
         if (notices[name]) return notices[name];
-        const check = checkField(name, form[name]);
+        const check = checkField(name, form[name], form);
         if (!check) return "";
         return !check.soft || touched[name] ? check.message : "";
     }
@@ -754,9 +893,22 @@ export default function AddPatientPhilPEN() {
             message: `${FIELD_LABELS[key] ?? key} is required.`,
         }));
         for (const name of CHECKED_FIELDS) {
-            const check = checkField(name, form[name]);
-            if (check) issues.push({ part: 1, message: check.message });
+            // The 2nd BP reading only applies to newly diagnosed patients, and the repeat
+            // blood sugar only after a positive 1st reading.
+            if ((name === "htn_sys2" || name === "htn_dia2") && form.htn_status !== "Newly Diagnosed") continue;
+            if (name === "bs2_value" && diabReadingStatus(form.bs_unit, form.bs1_type, form.bs1_value, form.bs_symptoms) !== "pos") continue;
+            const check = checkField(name, form[name], form);
+            if (!check) continue;
+            // Screening checks have short messages, so name the reading they belong to.
+            const message = /^(htn_|bs)/.test(name)
+                ? `${FIELD_LABELS[name] ?? name} - ${check.message.charAt(0).toLowerCase()}${check.message.slice(1)}`
+                : check.message;
+            issues.push({ part: PART_2_FIELDS.has(name) ? 2 : 1, message });
         }
+        // Age: PhilPEN covers adults (the date picker already stops at 20 years ago), but a typed date skips that.
+        if (form.birth_date && age === "") issues.push({ part: 1, message: "Date of birth is invalid or in the future." });
+        if (age !== "" && Number(age) < 20) issues.push({ part: 1, message: "Client must be at least 20 years old." });
+        if (age !== "" && Number(age) > 110) issues.push({ part: 1, message: "Date of birth is not plausible (age over 110)." });
         // A medication row with an amount but no month would be dropped on save.
         const monthlessRows = (label: string, rows: MedRow[]) =>
             rows.forEach((row, i) => {
@@ -1164,6 +1316,13 @@ export default function AddPatientPhilPEN() {
         ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
         : undefined;
 
+    const birthDateMax = () => {
+        if(!d) return;
+        const dCopy = new Date(d);
+        dCopy?.setFullYear(dCopy.getFullYear() - 20);
+        return `${dCopy.getFullYear()}-${String(dCopy.getMonth() + 1).padStart(2, "0")}-${String(dCopy.getDate()).padStart(2, "0")}`
+    }
+
     return (
         <div className="fixed inset-x-0 bottom-0 top-[48px] grid w-full grid-cols-1 grid-rows-[auto_1fr] gap-6 overflow-hidden bg-gradient-to-t from-blue-200 to-white p-6 md:grid-cols-[260px_1fr]">
             <div className="col-span-full">
@@ -1314,7 +1473,7 @@ export default function AddPatientPhilPEN() {
                                                         name="birth_date"
                                                         value={form.birth_date}
                                                         onChange={handleChange}
-                                                        max={todayISO}
+                                                        max={birthDateMax()}
                                                     />
 
                                                     <Field
@@ -1340,6 +1499,8 @@ export default function AddPatientPhilPEN() {
                                                         label="Complete address"
                                                         className="col-span-2 sm:col-span-2 lg:col-span-12"
                                                         name="address"
+                                                        onBlur={handleBlur}
+                                                        error={errorFor("address")}
                                                         value={form.address}
                                                         onChange={handleChange}
                                                     />
@@ -1708,6 +1869,8 @@ export default function AddPatientPhilPEN() {
                                                                         placeholder="Sys"
                                                                         className="w-full"
                                                                         name="htn_sys1"
+                                                                        onBlur={handleBlur}
+                                                                        error={errorFor("htn_sys1")}
                                                                         value={form.htn_sys1}
                                                                         onChange={handleChange}
                                                                         onKeyDown={blockNonDigitKeys}
@@ -1721,6 +1884,8 @@ export default function AddPatientPhilPEN() {
                                                                         placeholder="Dia"
                                                                         className="w-full"
                                                                         name="htn_dia1"
+                                                                        onBlur={handleBlur}
+                                                                        error={errorFor("htn_dia1")}
                                                                         value={form.htn_dia1}
                                                                         onChange={handleChange}
                                                                         onKeyDown={blockNonDigitKeys}
@@ -1753,6 +1918,8 @@ export default function AddPatientPhilPEN() {
                                                                                 placeholder="Sys"
                                                                                 className="w-full"
                                                                                 name="htn_sys2"
+                                                                                onBlur={handleBlur}
+                                                                                error={errorFor("htn_sys2")}
                                                                                 value={form.htn_sys2}
                                                                                 onChange={handleChange}
                                                                                 onKeyDown={blockNonDigitKeys}
@@ -1766,6 +1933,8 @@ export default function AddPatientPhilPEN() {
                                                                                 placeholder="Dia"
                                                                                 className="w-full"
                                                                                 name="htn_dia2"
+                                                                                onBlur={handleBlur}
+                                                                                error={errorFor("htn_dia2")}
                                                                                 value={form.htn_dia2}
                                                                                 onChange={handleChange}
                                                                                 onKeyDown={blockNonDigitKeys}
@@ -1853,8 +2022,8 @@ export default function AddPatientPhilPEN() {
 
                                                             {/* Blood sugar readings, stacked */}
                                                             <div className="col-span-12 lg:col-span-8 grid grid-cols-1 gap-4">
-                                                                <BloodSugarReading n={1} label="1st Reading" form={form} onChange={handleChange} />
-                                                                <BloodSugarReading n={2} label="Confirmatory Repeat" form={form} onChange={handleChange} />
+                                                                <BloodSugarReading n={1} label="1st Reading" form={form} onChange={handleChange} onBlur={handleBlur} errorFor={errorFor} />
+                                                                <BloodSugarReading n={2} label="Confirmatory Repeat" form={form} onChange={handleChange} onBlur={handleBlur} errorFor={errorFor} />
                                                             </div>
 
                                                             {/* Only relevant (and shown) when the unit is mg/dL or mmol/L. */}
