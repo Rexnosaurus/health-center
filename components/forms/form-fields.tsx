@@ -30,12 +30,13 @@ const CONTROL_OK = "border-slate-300 focus:border-blue-500 focus:ring-blue-100";
 const CONTROL_ERR = "border-red-500 focus:border-red-500 focus:ring-red-100";
 
 // Inline error that floats just under the control (out of the layout flow), so
-// showing it doesn't make the field taller or shift its neighbours.
+// showing it doesn't make the field taller or shift its neighbours. It wraps within
+// the field's width, so it can never run past the edge of the card and get clipped.
 function FieldError({ children }: { children: React.ReactNode }) {
   return (
     <span
       role="alert"
-      className="pointer-events-none absolute left-0 top-full z-10 mt-0.5 whitespace-nowrap text-xs normal-case leading-none text-red-600"
+      className="pointer-events-none absolute left-0 top-full z-10 mt-0.5 w-max max-w-full whitespace-normal break-words text-xs normal-case leading-tight text-red-600"
     >
       {children}
     </span>
@@ -355,7 +356,7 @@ export function ComputedField({
 
       <output
         aria-live="off"
-        className={`box-border flex h-10 w-full min-w-0 max-w-full items-center rounded-lg border border-dashed border-slate-300 bg-slate-100 px-3 text-sm font-medium normal-case ${text ? "text-slate-700" : "text-slate-400"}`}
+        className={`box-border flex min-h-10 w-full min-w-0 max-w-full items-center rounded-lg border border-dashed border-slate-300 bg-slate-100 px-3 py-1.5 text-sm leading-snug font-medium normal-case ${text ? "text-slate-700" : "text-slate-400"}`}
       >
         {text || placeholder}
       </output>
