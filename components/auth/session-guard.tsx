@@ -9,7 +9,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-const CHECK_EVERY_MS = 30_000;
+const CHECK_EVERY_MS = 120_000;
 
 /**
  * Mount ONCE in the layout shared by all logged-in pages (dashboard,

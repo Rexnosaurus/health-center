@@ -1,27 +1,15 @@
 "use client";
 
-import { Announcement, AnnouncementType } from "@/lib/services/announcements";
+import { Announcement } from "@/lib/services/announcements";
 import DeleteAnnouncementButton from "./announcement-delete-button";
 import Modal from "../shared/Modal";
-import LineSeparator from "../layout/LineSeparator";
+import AnnouncementDetails, { TYPE_STYLES } from "./announcement-details";
 import { useState } from "react";
 
 const formatter = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
   timeZone: "Asia/Manila",
 });
-
-const dateTimeFormatter = new Intl.DateTimeFormat("en-PH", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "Asia/Manila",
-});
-
-const TYPE_STYLES: Record<AnnouncementType, string> = {
-  general: "bg-green-100 text-gray-700",
-  advisory: "bg-amber-100 text-amber-800",
-  reminder: "bg-blue-100 text-blue-800",
-};
 
 export default function AnnouncementCard({
   a,
@@ -56,36 +44,13 @@ export default function AnnouncementCard({
         stateSetter={setAnnCardOpen}
         modalWindowClassName="min-w-[40%] justify-start items-start"
       >
-        <div className="flex flex-col w-full">
-          <header className="flex flex-row gap-0.5">
-            <div className="flex flex-row gap-2 w-full">
-              <h2 className="flex font-bold text-lg text-center justify-center items-center">{a.title}</h2>
-              <span
-                className={`flex rounded-full px-2 py-0.5 justify-center items-center ${TYPE_STYLES[a.type]}`}
-              >
-                <p className="text-xs font-medium capitalize text-center">
-                  {a.type}
-                </p>
-              </span>
-              <div className="flex flex-col lg:flex-row w-fit gap-1 ml-auto text-sm justify-start  text-nowrap">
-                { a.startsAt &&
-                    <p>{`Starts at: ${formatter.format(a.startsAt)}`}</p>
-                }
-                { a.endsAt &&
-                    <p>{`until ${formatter.format(a.endsAt)}`}</p>
-                }
-              </div>
-            </div>
-          </header>
-
-          <LineSeparator />
-
-          <div className="flex flex-col gap-4">
-            <div>
-              <p className="text-sm">{a.content}</p>
-            </div>
-          </div>
-        </div>
+        <AnnouncementDetails
+          title={a.title}
+          type={a.type}
+          content={a.content}
+          startsAt={a.startsAt ?? null}
+          endsAt={a.endsAt ?? null}
+        />
       </Modal>
 
       <h3 className="mt-2 font-semibold">{a.title}</h3>
