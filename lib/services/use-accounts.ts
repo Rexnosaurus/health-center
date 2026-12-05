@@ -9,7 +9,7 @@ const supabase = createClient();
 const db: DatabaseInterface = new SupabaseDB(supabase);
 
 // Keep in sync with the public.user_role enum and the server actions
-export const ACCOUNT_ROLES = ["admin", "midwife"] as const;
+export const ACCOUNT_ROLES = ["admin", "midwife" , "bhw"] as const;
 export type AccountRole = (typeof ACCOUNT_ROLES)[number];
 export type RoleFilter = AccountRole | "all";
 export type StatusFilter = "active" | "inactive" | "all";

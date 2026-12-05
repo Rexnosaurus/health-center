@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
 // Keep in sync with the public.user_role enum
-const ROLES = ["admin", "midwife"] as const;
+const ROLES = ["admin", "midwife", "bhw"] as const;
 type Role = (typeof ROLES)[number];
 
 // ~100 years: Supabase has no permanent ban, so this is the usual "forever"

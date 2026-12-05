@@ -79,16 +79,24 @@ function pageWindow(page: number, pages: number) {
 }
 
 function RoleBadge({ role }: { role: string }) {
-  const isAdmin = role === "admin";
+  const config =
+    role === "admin"
+      ? { label: "Admin", Icon: Shield, tone: "bg-blue-50 text-blue-700" }
+      : role === "bhw"
+        ? { label: "BHW", Icon: Users, tone: "bg-emerald-50 text-green-700" }
+        : { label: "Midwife", Icon: Heart, tone: "bg-rose-50 text-rose-600" };
+
+  const { label, Icon, tone } = config;
+
   return (
     <span
       className={twMerge(
         "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium",
-        isAdmin ? "bg-blue-50 text-blue-700" : "bg-rose-50 text-rose-600",
+        tone,
       )}
     >
-      {isAdmin ? <Shield className="h-3.5 w-3.5" /> : <Heart className="h-3.5 w-3.5" />}
-      {isAdmin ? "Admin" : "Midwife"}
+      <Icon className="h-3.5 w-3.5" />
+      {label}
     </span>
   );
 }
@@ -112,8 +120,6 @@ function StatusBadge({ active }: { active: boolean }) {
   );
 }
 
-// The menu is positioned with `fixed` so the table's horizontal scroll
-// container doesn't clip it on the last rows.
 function RowMenu({
   account,
   disabled,
@@ -134,7 +140,8 @@ function RowMenu({
     const close = () => setPos(null);
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (!menuRef.current?.contains(t) && !buttonRef.current?.contains(t)) close();
+      if (!menuRef.current?.contains(t) && !buttonRef.current?.contains(t))
+        close();
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
@@ -187,11 +194,21 @@ function RowMenu({
           style={{ top: pos.top, right: pos.right }}
           className="fixed z-50 w-52 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
         >
-          <button type="button" role="menuitem" className={item} onClick={choose(onToggleActive)}>
+          <button
+            type="button"
+            role="menuitem"
+            className={item}
+            onClick={choose(onToggleActive)}
+          >
             <Power className="h-4 w-4 text-gray-500" />
             {account.isActive ? "Deactivate" : "Activate"}
           </button>
-          <button type="button" role="menuitem" className={item} onClick={choose(onPasswordReset)}>
+          <button
+            type="button"
+            role="menuitem"
+            className={item}
+            onClick={choose(onPasswordReset)}
+          >
             <KeyRound className="h-4 w-4 text-gray-500" />
             Send password reset
           </button>
@@ -211,9 +228,23 @@ export default function UsersList({
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const {
-    search, setSearch, role, setRole, status, setStatus,
-    page, setPage, pages, rows, total, from, to,
-    loading, typing, error, refresh,
+    search,
+    setSearch,
+    role,
+    setRole,
+    status,
+    setStatus,
+    page,
+    setPage,
+    pages,
+    rows,
+    total,
+    from,
+    to,
+    loading,
+    typing,
+    error,
+    refresh,
   } = accounts;
 
   useEffect(() => {
@@ -222,7 +253,11 @@ export default function UsersList({
     return () => clearTimeout(t);
   }, [notice]);
 
-  const run = async (id: string, fn: () => Promise<ActionResult>, okText: string) => {
+  const run = async (
+    id: string,
+    fn: () => Promise<ActionResult>,
+    okText: string,
+  ) => {
     setNotice(null);
     setBusyId(id);
     try {
@@ -234,14 +269,22 @@ export default function UsersList({
         setNotice({ kind: "error", text: result.error });
       }
     } catch {
-      setNotice({ kind: "error", text: "Something went wrong. Please try again." });
+      setNotice({
+        kind: "error",
+        text: "Something went wrong. Please try again.",
+      });
     } finally {
       setBusyId(null);
     }
   };
 
   const toggleActive = (a: AccountRow) => {
-    if (a.isActive && !window.confirm(`Deactivate ${a.fullName}? They won't be able to sign in.`)) {
+    if (
+      a.isActive &&
+      !window.confirm(
+        `Deactivate ${a.fullName}? They won't be able to sign in.`,
+      )
+    ) {
       return;
     }
     run(
@@ -252,7 +295,11 @@ export default function UsersList({
   };
 
   const resetPassword = (a: AccountRow) =>
-    run(a.id, () => sendPasswordReset(a.id), `Password reset email sent to ${a.email}.`);
+    run(
+      a.id,
+      () => sendPasswordReset(a.id),
+      `Password reset email sent to ${a.email}.`,
+    );
 
   const showSkeleton = loading && rows.length === 0;
 
@@ -285,6 +332,7 @@ export default function UsersList({
             <option value="all">All Roles</option>
             <option value="admin">Admin</option>
             <option value="midwife">Midwife</option>
+            <option value="bhw">BHW</option>
           </select>
 
           <select
@@ -305,7 +353,9 @@ export default function UsersList({
           role="status"
           className={twMerge(
             "mb-3 rounded-md px-3 py-2 text-sm",
-            notice.kind === "ok" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-600",
+            notice.kind === "ok"
+              ? "bg-green-50 text-green-700"
+              : "bg-red-50 text-red-600",
           )}
         >
           {notice.text}
@@ -315,7 +365,11 @@ export default function UsersList({
       {error && (
         <p className="mb-3 flex items-center justify-between gap-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-600">
           {error}
-          <button type="button" onClick={refresh} className="font-medium underline">
+          <button
+            type="button"
+            onClick={refresh}
+            className="font-medium underline"
+          >
             Try again
           </button>
         </p>
@@ -343,7 +397,10 @@ export default function UsersList({
           >
             {showSkeleton && (
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-gray-500">
+                <td
+                  colSpan={7}
+                  className="px-4 py-10 text-center text-gray-500"
+                >
                   Loading users...
                 </td>
               </tr>
@@ -351,8 +408,12 @@ export default function UsersList({
 
             {!loading && rows.length === 0 && !error && (
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-gray-500">
-                  No users match your search. Clear the search or filters to see everyone.
+                <td
+                  colSpan={7}
+                  className="px-4 py-10 text-center text-gray-500"
+                >
+                  No users match your search. Clear the search or filters to see
+                  everyone.
                 </td>
               </tr>
             )}
@@ -379,7 +440,9 @@ export default function UsersList({
                         {initials(a.fullName)}
                       </span>
                     )}
-                    <span className="font-medium text-gray-900">{a.fullName}</span>
+                    <span className="font-medium text-gray-900">
+                      {a.fullName}
+                    </span>
                   </div>
                 </td>
                 <td className="px-4 py-3 text-gray-700">{a.email}</td>

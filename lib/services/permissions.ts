@@ -1,24 +1,19 @@
-// lib/services/permissions.ts
-export type Role = "admin" | "midwife";
+export type Role = "admin" | "midwife" | "bhw";
 
 export type TableAction = "view" | "edit" | "delete";
 
 const MATRIX: Record<Role, ReadonlySet<TableAction>> = {
   admin:   new Set(["view", "edit", "delete"]),
   midwife: new Set(["view"]),
+  bhw: new Set (["view"])
 };
 
-/**
- * Fail-safe permission check.
- * - Known roles are looked up in the matrix.
- * - Unknown / null role falls back to view-only (never elevated, never throws).
- */
 export function can(
   role: string | null | undefined,
   action: TableAction,
 ): boolean {
   const allowed =
-    role === "admin" || role === "midwife" ? MATRIX[role] : null;
+    role === "admin" || role === "midwife" || role === "bhw" ? MATRIX[role] : null;
 
   if (allowed) return allowed.has(action);
 

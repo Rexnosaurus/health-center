@@ -11,11 +11,11 @@ import {
 } from "@/lib/actions/profile";
 import type { Profile } from "@/lib/services/profile";
 
-const ROLE_LABEL: Record<string, string> = { admin: "Administrator", midwife: "Midwife" };
+const ROLE_LABEL: Record<string, string> = { admin: "Administrator", midwife: "Midwife", bhw: "Barangay Health Worker" };
 
 const INPUT = "w-full rounded-lg border px-3 py-2 text-sm text-gray-900 outline-none";
-const INPUT_VIEW = "border-transparent bg-violet-50/70";
-const INPUT_EDIT = "border-slate-300 bg-white focus:border-violet-500";
+const INPUT_VIEW = "border-transparent bg-blue-50/70";
+const INPUT_EDIT = "border-slate-300 bg-white focus:border-blue-500";
 
 const NAV = [
   { id: "profile", label: "Profile & Settings", icon: User },
@@ -73,7 +73,7 @@ function Avatar({ name, url, className }: { name: string; url: string | null; cl
       <img
         src={url}
         alt={`${name}'s photo`}
-        className={twMerge("rounded-full bg-violet-100 object-cover", className)}
+        className={twMerge("rounded-full bg-blue-100 object-cover", className)}
       />
     );
   }
@@ -81,7 +81,7 @@ function Avatar({ name, url, className }: { name: string; url: string | null; cl
     <span
       aria-hidden
       className={twMerge(
-        "flex items-center justify-center rounded-full bg-violet-100 font-semibold text-violet-700",
+        "flex items-center justify-center rounded-full bg-blue-100 font-semibold text-blue-700",
         className,
       )}
     >
@@ -244,7 +244,7 @@ export default function ProfileView({ profile: initial }: { profile: Profile }) 
             </button>
           </div>
           <p className="text-lg font-bold text-gray-900">{profile.fullName}</p>
-          <span className="rounded-full bg-violet-100 px-3 py-1 text-xs font-semibold text-violet-700">
+          <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">
             {ROLE_LABEL[profile.role] ?? profile.role}
           </span>
         </div>
@@ -259,7 +259,7 @@ export default function ProfileView({ profile: initial }: { profile: Profile }) 
               className={twMerge(
                 "flex items-center gap-3 rounded-lg border-l-4 px-3 py-2.5 text-left text-sm font-medium",
                 active === id
-                  ? "border-violet-600 bg-violet-50 text-violet-700"
+                  ? "border-blue-600 bg-blue-50 text-blue-700"
                   : "border-transparent text-gray-700 hover:bg-slate-50",
               )}
             >
@@ -272,7 +272,7 @@ export default function ProfileView({ profile: initial }: { profile: Profile }) 
 
       <div className="flex min-w-0 flex-col gap-6">
         {/* Banner */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-500 px-8 py-7 text-white">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-500 via-indigo-500 to-blue-500 px-8 py-7 text-white">
           <div className="relative z-10 flex items-center gap-5">
             <Settings className="h-14 w-14 shrink-0" strokeWidth={1.5} />
             <div>
@@ -290,7 +290,7 @@ export default function ProfileView({ profile: initial }: { profile: Profile }) 
         <section id="profile" className="scroll-mt-4 rounded-2xl border border-slate-200 bg-white p-6">
           <div className="mb-5 flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-lg font-bold text-gray-900">
-              <User className="h-5 w-5 text-violet-600" />
+              <User className="h-5 w-5 text-blue-600" />
               Basic Information
             </h2>
             {!editing && (
@@ -313,7 +313,7 @@ export default function ProfileView({ profile: initial }: { profile: Profile }) 
                   type="button"
                   onClick={pickPhoto}
                   disabled={photoBusy}
-                  className="rounded-full bg-violet-100 px-4 py-1.5 text-sm font-medium text-violet-700 hover:bg-violet-200 disabled:opacity-50"
+                  className="rounded-full bg-blue-100 px-4 py-1.5 text-sm font-medium text-blue-700 hover:bg-blue-200 disabled:opacity-50"
                 >
                   {photoBusy ? "Uploading..." : "Change Photo"}
                 </button>
@@ -364,7 +364,7 @@ export default function ProfileView({ profile: initial }: { profile: Profile }) 
                 </Field>
 
                 <Field label="Role">
-                  <span className="inline-flex w-fit rounded-full bg-violet-100 px-3 py-1.5 text-sm font-medium text-violet-700">
+                  <span className="inline-flex w-fit rounded-full bg-blue-100 px-3 py-1.5 text-sm font-medium text-blue-700">
                     {ROLE_LABEL[profile.role] ?? profile.role}
                   </span>
                 </Field>
@@ -399,14 +399,14 @@ export default function ProfileView({ profile: initial }: { profile: Profile }) 
                     type="button"
                     onClick={() => setEditing(false)}
                     disabled={saving}
-                    className="rounded-full border border-violet-500 px-5 py-2 text-sm font-medium text-violet-700 hover:bg-violet-50 disabled:opacity-50"
+                    className="rounded-full border border-blue-500 px-5 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={saving}
-                    className="rounded-full bg-violet-600 px-5 py-2 text-sm font-medium text-white hover:bg-violet-700 disabled:opacity-50"
+                    className="rounded-full bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
                   >
                     {saving ? "Saving..." : "Save Changes"}
                   </button>
@@ -419,7 +419,7 @@ export default function ProfileView({ profile: initial }: { profile: Profile }) 
         {/* Change password */}
         <section id="password" className="scroll-mt-4 rounded-2xl border border-slate-200 bg-white p-6">
           <h2 className="flex items-center gap-2 text-lg font-bold text-gray-900">
-            <Lock className="h-5 w-5 text-violet-600" />
+            <Lock className="h-5 w-5 text-blue-600" />
             Change Password
           </h2>
           <p className="mt-1 text-sm text-gray-600">
@@ -430,7 +430,7 @@ export default function ProfileView({ profile: initial }: { profile: Profile }) 
             type="button"
             onClick={onRequestPassword}
             disabled={requesting || pending}
-            className="mt-4 inline-flex items-center gap-2 rounded-full bg-violet-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-violet-700 disabled:opacity-60"
+            className="mt-4 inline-flex items-center gap-2 rounded-full bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
           >
             {pending ? <Check className="h-4 w-4" /> : <Send className="h-4 w-4" />}
             {requesting ? "Sending request..." : pending ? "Request sent" : "Request Password Change"}

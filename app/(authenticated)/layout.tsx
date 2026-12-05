@@ -4,6 +4,7 @@ import UserCard from "@/components/shared/user-card-new";
 import NotificationBell from "@/components/notification/notification-bell";
 import { getProfile } from "@/lib/utils/ProfileCache";
 import SessionRefresh from "@/lib/utils/auth/SessionRefresh";
+import { SessionGuard } from "@/components/auth/session-guard";
 
 async function NavbarWithRole() {
   const profile = await getProfile();
@@ -22,6 +23,7 @@ export default function AuthenticatedLayout({ children }: { children: React.Reac
   return (
     <div className="flex w-screen h-screen flex-col bg-gray-100">
       <SessionRefresh />
+      <SessionGuard />
       <Suspense fallback={<div className="sticky top-0 z-50 min-h-12 h-12 shrink-0 bg-[#fffbfb] shadow-md" />}>
         <NavbarWithRole />
       </Suspense>

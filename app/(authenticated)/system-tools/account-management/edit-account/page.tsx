@@ -10,7 +10,7 @@ const FIELD =
   "flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 focus-within:border-blue-500";
 const INPUT = "w-full bg-transparent text-sm outline-none";
 const LABEL = "flex flex-col gap-1 text-xs font-semibold uppercase text-gray-700";
-const ROLE_LABEL: Record<string, string> = { admin: "Admin", midwife: "Midwife" };
+const ROLE_LABEL: Record<string, string> = { admin: "Admin", midwife: "Midwife" , bhw: "Barangay Health Workers" };
 
 export default function EditAccountDialog({
   account,

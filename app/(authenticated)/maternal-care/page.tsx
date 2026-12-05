@@ -26,7 +26,7 @@ export default function MaternalCare() {
   };
 
   return (
-    <div className="bg-gradient-to-t from-pink-200 to-white inset-x-0 bottom-0 top-[48px] w-full h-fit p-6">
+    <div className="bg-gradient-to-t from-pink-200 to-white inset-x-0 bottom-0 top-[48px] w-full h-full p-6">
       <BannerCard
         img={{ src: "/static/Maternalcare.png", alt: "Maternal care banner" }}
         icon={<Baby className="size-16 md:size-20 stroke-1 size-" />}
