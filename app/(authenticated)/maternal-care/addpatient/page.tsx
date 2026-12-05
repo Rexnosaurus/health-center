@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { startTransition, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import DatabaseInterface, { Data } from "@/lib/utils/db/DatabaseInterface";
 import SupabaseDB from "@/lib/utils/db/SupabaseDB";
@@ -78,53 +78,350 @@ const PARTS = [
 
 type Sanitized = { value: string; notice?: string };
 type Check = { message: string; soft?: boolean } | null;
+type Issue = { part: number; message: string };
+
+const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
 // Runs on every keystroke: strips characters that are never allowed.
+const NAME_MAX_LENGTH = 50;
+
+// Names: letters (accented ones too, e.g. ñ), spaces, hyphens, apostrophes and periods.
+// Digits, brackets and other symbols are removed as they are typed.
 const sanitizeName = (raw: string): Sanitized => {
-  const value = raw.replace(/\d/g, "");
-  return value !== raw
-    ? { value, notice: "Numbers are not allowed in names." }
-    : { value };
+  const value = raw
+    .replace(/[^\p{L}\p{M} '’-]/gu, "")
+    .replace(/^[\s.'’-]+/, "") // cannot start with a space or punctuation
+    .replace(/\s{2,}/g, " ") // single spaces only
+    .replace(/([.'’-])\1+/g, "$1") // no doubled punctuation ("--", "..", "''")
+    .slice(0, NAME_MAX_LENGTH);
+  if (/[^\p{L}\p{M} .'’-]/u.test(raw))
+    return {
+      value,
+      notice:
+        "Only letters, spaces, hyphens, apostrophes and periods are allowed in names.",
+    };
+  if (raw.length > NAME_MAX_LENGTH)
+    return { value, notice: `Names are limited to ${NAME_MAX_LENGTH} characters.` };
+  return { value };
 };
 
-// Digits with at most one decimal place (e.g. 170.5).
-const sanitizeDecimal = (raw: string): Sanitized => {
+// Addresses: letters, numbers, spaces and , . - ' # / ( ) & : ;
+const ADDRESS_MAX_LENGTH = 200;
+const ADDRESS_ILLEGAL = /[^\p{L}\p{M}\p{N} ,.'’#/()&:;-]/u;
+const sanitizeAddress = (raw: string): Sanitized => {
+  const value = raw
+    .replace(/[^\p{L}\p{M}\p{N} ,.'’#/()&:;-]/gu, "")
+    .replace(/^\s+/, "")
+    .replace(/\s{2,}/g, " ")
+    .slice(0, ADDRESS_MAX_LENGTH);
+  if (ADDRESS_ILLEGAL.test(raw))
+    return {
+      value,
+      notice: "Addresses cannot contain symbols such as [ ] { } < > | \\ ^ ~ @ $ % *.",
+    };
+  if (raw.length > ADDRESS_MAX_LENGTH)
+    return { value, notice: `Addresses are limited to ${ADDRESS_MAX_LENGTH} characters.` };
+  return { value };
+};
+
+// Name rules shared by every name field (shown once the user leaves the field).
+const checkName = (v: string, label: string): Check => {
+  if (!/\p{L}/u.test(v))
+    return { message: `${label} must contain at least one letter.`, soft: true };
+  if (/[-'’]$/.test(v.trim()))
+    return { message: `${label} cannot end with a hyphen or apostrophe.`, soft: true };
+  return null;
+};
+
+const checkAddress = (v: string): Check => {
+  if (!/\p{L}/u.test(v))
+    return { message: "Address must contain letters, not just numbers or symbols.", soft: true };
+  if (v.trim().length < 5)
+    return { message: "Enter the complete address.", soft: true };
+  return null;
+};
+
+// Gravida counts the current pregnancy, so it starts at 1: 0 is clamped up to 1.
+const sanitizeGravida = (raw: string): Sanitized => {
+  const digits = raw.replace(/\D/g, "").slice(0, 2);
+  if (digits === "") return { value: "" };
+  const n = Number(digits);
+  if (n < 1)
+    return { value: "1", notice: "Gravida starts at 1 (it includes the current pregnancy)." };
+  return { value: String(n) };
+};
+
+// Parity can be 0 (no previous birth past viability).
+const sanitizeParity = (raw: string): Sanitized => {
+  const digits = raw.replace(/\D/g, "").slice(0, 2);
+  return { value: digits === "" ? "" : String(Number(digits)) };
+};
+
+// Free-text remarks: no markup or bracket characters, no control characters.
+const REMARKS_MAX_LENGTH = 500;
+const sanitizeRemarks = (raw: string): Sanitized => {
+  const value = raw
+    .replace(/[<>{}[\]\\|^~`\u0000-\u001F]/g, "")
+    .replace(/^\s+/, "")
+    .replace(/\s{2,}/g, " ")
+    .slice(0, REMARKS_MAX_LENGTH);
+  if (/[<>{}[\]\\|^~`]/.test(raw))
+    return { value, notice: "Remarks cannot contain < > { } [ ] \\ | ^ ~ or `." };
+  if (raw.length > REMARKS_MAX_LENGTH)
+    return { value, notice: `Remarks are limited to ${REMARKS_MAX_LENGTH} characters.` };
+  return { value };
+};
+
+const sanitizeHeight = (raw: string): Sanitized => {
+  const digits = raw.replace(/\D/g, "");
+  const value = digits.replace(/^0+/, "").slice(0, 3);
+  if (digits !== raw)
+    return { value, notice: "Numbers only (no negative values or symbols)." };
+  return { value };
+};
+
+// Digits with at most one decimal place (e.g. 62.5).
+const sanitizeWeight = (raw: string): Sanitized => {
   const cleaned = raw.replace(/[^\d.]/g, "");
   const [intPart, ...rest] = cleaned.split(".");
   const int = intPart.replace(/^0+(?=\d)/, "").slice(0, 3);
   const value = rest.length ? `${int}.${rest.join("").slice(0, 1)}` : int;
-  return cleaned !== raw
-    ? { value, notice: "Numbers only (no negative values or letters)." }
-    : { value };
+  if (cleaned !== raw)
+    return { value, notice: "Numbers only (no negative values or letters)." };
+  return { value };
 };
+
+// Whole, non-negative numbers (BP readings, tablet counts, gravida, parity,
+// birth weight): digits only, no leading zeros.
+const sanitizeWholeNumber = (raw: string, maxLength = 3): Sanitized => ({
+  value: raw.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, maxLength),
+});
+
+// Calcium Carbonate starts at the 2nd prenatal visit, so its fields are named after the
+// visit they belong to (calcium_visit2_date ... calcium_visit4_date).
+const CALCIUM_VISITS = [2, 3, 4];
+
+const WHOLE_NUMBER_FIELDS = [
+  "newborn_weight_g",
+  ...range(8).flatMap((n) => [`prenatal_visit${n}_systolic`, `prenatal_visit${n}_diastolic`]),
+  ...range(4).flatMap((n) => [`postpartum_visit${n}_systolic`, `postpartum_visit${n}_diastolic`]),
+  ...range(6).map((n) => `ifa_visit${n}_tabs`),
+  ...range(6).map((n) => `mm_visit${n}_tabs`),
+  ...CALCIUM_VISITS.map((n) => `calcium_visit${n}_tabs`),
+  ...range(3).map((n) => `postpartum_ifa_visit${n}_tabs`),
+];
 
 const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
   last_name: sanitizeName,
   first_name: sanitizeName,
   middle_initial: sanitizeName,
-  height_cm: sanitizeDecimal,
-  weight_kg: sanitizeDecimal,
+  address: sanitizeAddress,
+  height_cm: sanitizeHeight,
+  weight_kg: sanitizeWeight,
+  gravida: sanitizeGravida,
+  parity: sanitizeParity,
+  // Birth weight is at most 4 digits (grams); BP readings and tablet counts at most 3.
+  ...Object.fromEntries(
+    WHOLE_NUMBER_FIELDS.map((name) => [
+      name,
+      (raw: string) =>
+        sanitizeWholeNumber(raw, name === "newborn_weight_g" ? 4 : 3),
+    ]),
+  ),
+  ...Object.fromEntries(
+    [
+      "prenatal_remarks",
+      "lab_remarks",
+      "delivery_remarks",
+      "postpartum_remarks",
+    ].map((name) => [name, sanitizeRemarks]),
+  ),
 };
+
+// Free-text fields get their leading/trailing spaces trimmed when the user leaves them.
+const TRIM_ON_BLUR = new Set<string>([
+  "last_name",
+  "first_name",
+  "middle_initial",
+  "address",
+  "prenatal_remarks",
+  "lab_remarks",
+  "delivery_remarks",
+  "postpartum_remarks",
+]);
 
 // Rule checks on the current value. `soft` errors only show once the user
 // leaves the field, because the value may still be on its way to being valid
 // (e.g. typing "1" on the way to "150").
-function checkField(name: string, v: string): Check {
+function checkField(
+  name: string,
+  v: string,
+  ctx?: Record<string, string>,
+): Check {
   if (!v) return null;
-  const n = Number(v);
   switch (name) {
-    case "height_cm":
-      if (Number.isNaN(n)) return { message: "Enter a valid height.", soft: true };
+    case "last_name":
+      return checkName(v, "Last name");
+    case "first_name":
+      return checkName(v, "First name");
+    case "middle_initial":
+      return checkName(v, "Middle name");
+    case "address":
+      return checkAddress(v);
+    case "height_cm": {
+      const n = Number(v);
       if (n > 270) return { message: "Height must be between 81 and 270 cm." };
-      if (n < 81) return { message: "Height must be between 81 and 270 cm.", soft: true };
+      if (n < 81)
+        return { message: "Height must be between 81 and 270 cm.", soft: true };
       return null;
-    case "weight_kg":
-      if (Number.isNaN(n)) return { message: "Enter a valid weight.", soft: true };
-      if (n <= 30) return { message: "Weight must be above 30 kg.", soft: true };
+    }
+    case "weight_kg": {
+      const n = Number(v);
+      if (Number.isNaN(n))
+        return { message: "Enter a valid number.", soft: true };
+      if (n > 300) return { message: "Weight must be between 30 and 300 kg." };
+      if (n <= 30)
+        return { message: "Weight must be above 30 kg.", soft: true };
       return null;
+    }
+    case "gravida": {
+      const n = Number(v);
+      if (n < 1) return { message: "Gravida must be at least 1." };
+      if (n > 20) return { message: "Gravida cannot be greater than 20." };
+      return null;
+    }
+    case "parity": {
+      const n = Number(v);
+      if (n > 20) return { message: "Parity cannot be greater than 20." };
+      if (ctx?.gravida && n > Number(ctx.gravida))
+        return { message: "Parity cannot be greater than gravida.", soft: true };
+      return null;
+    }
+    case "newborn_weight_g": {
+      const n = Number(v);
+      if (n > 8000)
+        return { message: "Birth weight must be 100 to 8,000 g." };
+      if (n < 100)
+        return { message: "Birth weight must be 100 to 8,000 g.", soft: true };
+      return null;
+    }
+  }
+  // Blood pressure readings (prenatal and postpartum visits).
+  if (name.endsWith("_systolic")) {
+    const n = Number(v);
+    if (n > 300) return { message: "Systolic must be 50 to 300 mmHg." };
+    if (n < 50) return { message: "Systolic must be 50 to 300 mmHg.", soft: true };
+    return null;
+  }
+  if (name.endsWith("_diastolic")) {
+    const n = Number(v);
+    if (n > 200) return { message: "Diastolic must be 30 to 200 mmHg." };
+    if (n < 30) return { message: "Diastolic must be 30 to 200 mmHg.", soft: true };
+    const sys = Number(ctx?.[name.replace("_diastolic", "_systolic")]);
+    if (sys && n >= sys)
+      return { message: "Diastolic must be lower than systolic.", soft: true };
+    return null;
   }
   return null;
 }
+
+const CHECKED_FIELDS = [
+  "last_name",
+  "first_name",
+  "middle_initial",
+  "address",
+  "height_cm",
+  "weight_kg",
+] as const;
+
+// Inline error for "number must be greater than 0" fields.
+const positiveError = (v: string) =>
+  v !== "" && !(Number(v) > 0) ? "Must be greater than 0." : "";
+
+// Today as YYYY-MM-DD in the user's local time (for date `max` and clamping).
+const getTodayISO = () => {
+  const d = new Date();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
+};
+
+// Stops the keys a number input would otherwise accept (negative sign, exponent, decimals).
+const blockNonDigitKeys = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  if (["-", "+", "e", "E", ".", ","].includes(e.key)) e.preventDefault();
+};
+
+// Date inputs that record something that already happened, so they can't be in
+// the future. `edd` is left out: it is calculated and is normally ahead of today.
+const PAST_DATE_FIELDS = new Set<string>([
+  "assessment_date",
+  "birth_date",
+  "lmp",
+  ...range(8).map((n) => `prenatal_visit${n}_date`),
+  "prenatal_date_referred",
+  "prenatal_residency_date",
+  ...range(5).map((n) => `td${n}_date`),
+  "deworming_date_given",
+  ...range(6).map((n) => `ifa_visit${n}_date`),
+  "ifa_date_completed",
+  ...range(6).map((n) => `mm_visit${n}_date`),
+  "mm_date_completed",
+  ...CALCIUM_VISITS.map((n) => `calcium_visit${n}_date`),
+  "calcium_date_completed",
+  "cbc_date_screened",
+  "gestational_diabetes_date_screened",
+  "hepatitis_b_date_screened",
+  "hiv_date_screened",
+  "syphilis_date_screened",
+  "syphilis_confirmatory_date",
+  "date_of_delivery",
+  ...range(4).map((n) => `postpartum_visit${n}_date`),
+  "postpartum_date_referred",
+  "postpartum_residency_date",
+  ...range(3).map((n) => `postpartum_ifa_visit${n}_date`),
+  "postpartum_ifa_date_completed",
+  "vitamin_a_date_completed",
+]);
+
+// Fields that live in parts 2-6; everything else is part 1 (client information).
+const PART_FIELDS: Record<number, string[]> = {
+  2: [
+    ...range(8).flatMap((n) => [`prenatal_visit${n}_date`, `prenatal_visit${n}_systolic`, `prenatal_visit${n}_diastolic`]),
+    "prenatal_date_referred",
+    "prenatal_residency_date",
+    ...range(5).map((n) => `td${n}_date`),
+  ],
+  3: [
+    "deworming_date_given",
+    ...range(6).flatMap((n) => [`ifa_visit${n}_date`, `ifa_visit${n}_tabs`, `mm_visit${n}_date`, `mm_visit${n}_tabs`]),
+    ...CALCIUM_VISITS.flatMap((n) => [`calcium_visit${n}_date`, `calcium_visit${n}_tabs`]),
+    "ifa_date_completed",
+    "mm_date_completed",
+    "calcium_date_completed",
+  ],
+  4: [
+    "cbc_date_screened",
+    "gestational_diabetes_date_screened",
+    "hepatitis_b_date_screened",
+    "hiv_date_screened",
+    "syphilis_date_screened",
+    "syphilis_confirmatory_date",
+  ],
+  5: ["date_of_delivery", "newborn_weight_g"],
+  6: [
+    ...range(4).flatMap((n) => [`postpartum_visit${n}_date`, `postpartum_visit${n}_systolic`, `postpartum_visit${n}_diastolic`]),
+    ...range(3).flatMap((n) => [`postpartum_ifa_visit${n}_date`, `postpartum_ifa_visit${n}_tabs`]),
+    "postpartum_date_referred",
+    "postpartum_residency_date",
+    "postpartum_ifa_date_completed",
+    "vitamin_a_date_completed",
+  ],
+};
+
+const partOf = (key: string): number =>
+  Number(
+    Object.entries(PART_FIELDS).find(([, keys]) => keys.includes(key))?.[0] ?? 1,
+  );
 
 const EMPTY_FIELDS = {
   // Additional fields required for complete form binding and validation
@@ -133,53 +430,53 @@ const EMPTY_FIELDS = {
   age: "",
   bmi: "",
   iron_regimen: "",
-  systolic1: "",
-  diastolic1: "",
-  systolic2: "",
-  diastolic2: "",
-  systolic3: "",
-  diastolic3: "",
-  systolic4: "",
-  diastolic4: "",
-  systolic5: "",
-  diastolic5: "",
-  systolic6: "",
-  diastolic6: "",
-  systolic7: "",
-  diastolic7: "",
-  systolic8: "",
-  diastolic8: "",
+  prenatal_visit1_systolic: "",
+  prenatal_visit1_diastolic: "",
+  prenatal_visit2_systolic: "",
+  prenatal_visit2_diastolic: "",
+  prenatal_visit3_systolic: "",
+  prenatal_visit3_diastolic: "",
+  prenatal_visit4_systolic: "",
+  prenatal_visit4_diastolic: "",
+  prenatal_visit5_systolic: "",
+  prenatal_visit5_diastolic: "",
+  prenatal_visit6_systolic: "",
+  prenatal_visit6_diastolic: "",
+  prenatal_visit7_systolic: "",
+  prenatal_visit7_diastolic: "",
+  prenatal_visit8_systolic: "",
+  prenatal_visit8_diastolic: "",
   prenatal_weight: "",
   prenatal_bmi: "",
   prenatal_remarks: "",
-  ifa_tabs1: "",
-  ifa_tabs2: "",
-  ifa_tabs3: "",
-  ifa_tabs4: "",
-  ifa_tabs5: "",
-  ifa_tabs6: "",
-  mm_tabs1: "",
-  mm_tabs2: "",
-  mm_tabs3: "",
-  mm_tabs4: "",
-  mm_tabs5: "",
-  mm_tabs6: "",
-  calcium_tabs1: "",
-  calcium_tabs2: "",
-  calcium_tabs3: "",
-  weight_class: "",
+  ifa_visit1_tabs: "",
+  ifa_visit2_tabs: "",
+  ifa_visit3_tabs: "",
+  ifa_visit4_tabs: "",
+  ifa_visit5_tabs: "",
+  ifa_visit6_tabs: "",
+  mm_visit1_tabs: "",
+  mm_visit2_tabs: "",
+  mm_visit3_tabs: "",
+  mm_visit4_tabs: "",
+  mm_visit5_tabs: "",
+  mm_visit6_tabs: "",
+  calcium_visit2_tabs: "",
+  calcium_visit3_tabs: "",
+  calcium_visit4_tabs: "",
+  birth_weight_category: "",
   delivery_remarks: "",
-  post_systolic1: "",
-  post_diastolic1: "",
-  post_systolic2: "",
-  post_diastolic2: "",
-  post_systolic3: "",
-  post_diastolic3: "",
-  post_systolic4: "",
-  post_diastolic4: "",
-  post_ifa_tabs1: "",
-  post_ifa_tabs2: "",
-  post_ifa_tabs3: "",
+  postpartum_visit1_systolic: "",
+  postpartum_visit1_diastolic: "",
+  postpartum_visit2_systolic: "",
+  postpartum_visit2_diastolic: "",
+  postpartum_visit3_systolic: "",
+  postpartum_visit3_diastolic: "",
+  postpartum_visit4_systolic: "",
+  postpartum_visit4_diastolic: "",
+  postpartum_ifa_visit1_tabs: "",
+  postpartum_ifa_visit2_tabs: "",
+  postpartum_ifa_visit3_tabs: "",
   postpartum_remarks: "",
   //patient info
   patient_no: "",
@@ -198,113 +495,155 @@ const EMPTY_FIELDS = {
 
   //prenatalpart1
   assessment_date: "",
-  visit_date1: "",
-  visit_date2: "",
-  visit_date3: "",
-  visit_date4: "",
-  visit_date5: "",
-  visit_date6: "",
-  visit_date7: "",
-  visit_date8: "",
-  ANC: "",
+  prenatal_visit1_date: "",
+  prenatal_visit2_date: "",
+  prenatal_visit3_date: "",
+  prenatal_visit4_date: "",
+  prenatal_visit5_date: "",
+  prenatal_visit6_date: "",
+  prenatal_visit7_date: "",
+  prenatal_visit8_date: "",
+  prenatal_completed_8anc: "",
   BPsigns: "",
-  HBPsigns: "",
-  HBPdate: "",
-  elevatedbp: "",
-  Dangersigns: "",
-  Dangersigns1: "",
-  Residency: "",
-  Residencydate: "",
-  td1: "",
-  td2: "",
-  td3: "",
-  td4: "",
-  td5: "",
+  prenatal_high_bp_referred: "",
+  prenatal_date_referred: "",
+  prenatal_with_elevated_bp: "",
+  prenatal_with_danger_signs: "",
+  prenatal_specify_danger_sign: "",
+  prenatal_residency_status: "",
+  prenatal_residency_date: "",
+  td1_date: "",
+  td2_date: "",
+  td3_date: "",
+  td4_date: "",
+  td5_date: "",
 
   //prenatalpart2
-  deworm: "",
-  dategiven: "",
-  ifa1: "",
-  ifa2: "",
-  ifa3: "",
-  ifa4: "",
-  ifa5: "",
-  ifa6: "",
-  ifacomplete: "",
-  datecompleted: "",
-  micronut1: "",
-  micronut2: "",
-  micronut3: "",
-  micronut4: "",
-  micronut5: "",
-  micronut6: "",
-  Micronutcomplete: "",
-  datecompleted1: "",
-  calcium1: "",
-  calcium2: "",
-  calcium3: "",
-  Calciumcomplete: "",
-  datecompleted2: "",
+  deworming_tablet_2nd_trimester: "",
+  deworming_date_given: "",
+  ifa_visit1_date: "",
+  ifa_visit2_date: "",
+  ifa_visit3_date: "",
+  ifa_visit4_date: "",
+  ifa_visit5_date: "",
+  ifa_visit6_date: "",
+  ifa_completed: "",
+  ifa_date_completed: "",
+  mm_visit1_date: "",
+  mm_visit2_date: "",
+  mm_visit3_date: "",
+  mm_visit4_date: "",
+  mm_visit5_date: "",
+  mm_visit6_date: "",
+  mm_completed: "",
+  mm_date_completed: "",
+  calcium_visit2_date: "",
+  calcium_visit3_date: "",
+  calcium_visit4_date: "",
+  calcium_completed: "",
+  calcium_date_completed: "",
 
   //laboratoryscreenings
-  cbcdate: "",
-  cbcchoice: "",
-  gestationaldate: "",
-  gestationalchoice: "",
-  hepatitisdate: "",
-  hepatitischoice: "",
-  hivdate: "",
-  hivchoice: "",
-  syphilisdate: "",
-  syphilischoice: "",
-  confirmatory_date: "",
-  confirmatorychoice: "",
-  treatment: "",
+  cbc_date_screened: "",
+  cbc_result: "",
+  gestational_diabetes_date_screened: "",
+  gestational_diabetes_result: "",
+  hepatitis_b_date_screened: "",
+  hepatitis_b_result: "",
+  hiv_date_screened: "",
+  hiv_result: "",
+  syphilis_date_screened: "",
+  syphilis_result: "",
+  syphilis_confirmatory_date: "",
+  syphilis_confirmatory_result: "",
+  benzathine_penicillin_given: "",
+  lab_remarks: "",
 
   //intrapartum
   deliverydate: "",
-  delOutcome: "",
-  deltype: "",
-  dateofdel: "",
-  timeofdel: "",
-  birthweight: "",
-  pDelivery: "",
-  pDeliveryType: "",
-  gender: "",
-  birthAttendant: "",
-  Otherfield: "",
+  delivery_outcome: "",
+  delivery_type: "",
+  date_of_delivery: "",
+  time_of_delivery: "",
+  newborn_weight_g: "",
+  place_of_delivery: "",
+  facility_type: "",
+  newborn_sex: "",
+  birth_attendant: "",
+  other_birth_attendant: "",
 
   //postnatal
-  postvisit_date1: "",
-  postvisit_date2: "",
-  postvisit_date3: "",
-  postvisit_date4: "",
-  postANC: "",
-  postelevatedbp: "",
-  postHBPsigns: "",
-  postHBPdate: "",
-  postDangersigns: "",
-  postDangersigns1: "",
-  postResidency: "",
-  postResidencydate: "",
-  postifa1: "",
-  postifa2: "",
-  postifa3: "",
-  postifacomplete: "",
-  postdatecompleted: "",
-  vitAcomplete: "",
-  vitAdatecompleted: "",
+  postpartum_visit1_date: "",
+  postpartum_visit2_date: "",
+  postpartum_visit3_date: "",
+  postpartum_visit4_date: "",
+  postpartum_completed_8anc: "",
+  postpartum_with_elevated_bp: "",
+  postpartum_high_bp_referred: "",
+  postpartum_date_referred: "",
+  postpartum_with_danger_signs: "",
+  postpartum_specify_danger_sign: "",
+  postpartum_residency_status: "",
+  postpartum_residency_date: "",
+  postpartum_ifa_visit1_date: "",
+  postpartum_ifa_visit2_date: "",
+  postpartum_ifa_visit3_date: "",
+  postpartum_ifa_completed: "",
+  postpartum_ifa_date_completed: "",
+  vitamin_a_completed: "",
+  vitamin_a_date_completed: "",
+};
+
+// Today in Manila as YYYY-MM-DD. Asia/Manila is pinned so the server and the browser
+// agree (no hydration mismatch) whatever timezone either one runs in.
+const getTodayManila = () =>
+  new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+
+// Starting values for a new entry: Date of Assessment defaults to today.
+const getInitialFields = (): typeof EMPTY_FIELDS => ({
+  ...EMPTY_FIELDS,
+  assessment_date: getTodayManila(),
+});
+
+const FIELD_LABELS: Partial<Record<keyof typeof EMPTY_FIELDS, string>> = {
+  last_name: "Last Name",
+  first_name: "First Name",
+  address: "Complete Address",
+  birth_date: "Date of Birth",
+  prenatal_residency_status: "Prenatal Residency Status",
+  iron_regimen: "Iron Regimen"
 };
 
 export default function AddPatientMaternalCare() {
   const [active, setActive] = useState(1);
 
-  const [form, setForm] = useState(EMPTY_FIELDS);
+  const [form, setForm] = useState(getInitialFields);
   const [saveErrors, setSaveErrors] = useState<string[]>([]);
   const [saveMessage, setSaveMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [notices, setNotices] = useState<Record<string, string>>({});
+
+  // Set after mount so server and client render the same markup.
+  const [d, setD] = useState<Date>();
+
+  useEffect(() => {
+    const now = new Date();
+    startTransition(() => {
+      setD(now);
+    });
+  }, []);
+
+  const todayISO = d
+    ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+    : undefined;
+
+  const birthDateMax = () => {
+    if(!d) return;
+        const dCopy = new Date(d);
+        dCopy?.setFullYear(dCopy.getFullYear() - 10);
+        return `${dCopy.getFullYear()}-${String(dCopy.getMonth() + 1).padStart(2, "0")}-${String(dCopy.getDate()).padStart(2, "0")}`
+    }
 
   function handleChange(
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
@@ -318,6 +657,10 @@ export default function AddPatientMaternalCare() {
       value = result.value;
       setNotices((prev) => ({ ...prev, [name]: result.notice ?? "" }));
     }
+
+    // Dates that record something that already happened can't be in the future.
+    // Clamped before the derived values below (EDD, age) are worked out.
+    if (PAST_DATE_FIELDS.has(name) && value > getTodayISO()) value = getTodayISO();
 
     setForm((prev) => {
       const next = { ...prev, [name]: value };
@@ -376,13 +719,26 @@ export default function AddPatientMaternalCare() {
     const { name } = e.target;
     setTouched((prev) => ({ ...prev, [name]: true }));
     setNotices((prev) => ({ ...prev, [name]: "" }));
+    if (TRIM_ON_BLUR.has(name)) {
+      const trimmed = e.target.value.trim();
+      if (trimmed !== e.target.value)
+        setForm((prev) => ({ ...prev, [name]: trimmed }));
+    }
   }
 
   function errorFor(name: keyof typeof EMPTY_FIELDS): string {
     if (notices[name]) return notices[name];
-    const check = checkField(name, form[name]);
+    const check = checkField(name, form[name], form);
     if (!check) return "";
     return !check.soft || touched[name] ? check.message : "";
+  }
+
+  function resetForm() {
+    setForm(getInitialFields());
+    setTouched({});
+    setNotices({});
+    setSaveErrors([]);
+    setSaveMessage("");
   }
 
   function handleIronRegimenChange(regimen: "ifa" | "mm") {
@@ -392,37 +748,37 @@ export default function AddPatientMaternalCare() {
       // Clear the inactive regimen so it cannot be accidentally submitted.
       ...(regimen === "ifa"
         ? {
-            micronut1: "",
-            micronut2: "",
-            micronut3: "",
-            micronut4: "",
-            micronut5: "",
-            micronut6: "",
-            mm_tabs1: "",
-            mm_tabs2: "",
-            mm_tabs3: "",
-            mm_tabs4: "",
-            mm_tabs5: "",
-            mm_tabs6: "",
-            Micronutcomplete: "",
-            datecompleted1: "",
-          }
+          mm_visit1_date: "",
+          mm_visit2_date: "",
+          mm_visit3_date: "",
+          mm_visit4_date: "",
+          mm_visit5_date: "",
+          mm_visit6_date: "",
+          mm_visit1_tabs: "",
+          mm_visit2_tabs: "",
+          mm_visit3_tabs: "",
+          mm_visit4_tabs: "",
+          mm_visit5_tabs: "",
+          mm_visit6_tabs: "",
+          mm_completed: "",
+          mm_date_completed: "",
+        }
         : {
-            ifa1: "",
-            ifa2: "",
-            ifa3: "",
-            ifa4: "",
-            ifa5: "",
-            ifa6: "",
-            ifa_tabs1: "",
-            ifa_tabs2: "",
-            ifa_tabs3: "",
-            ifa_tabs4: "",
-            ifa_tabs5: "",
-            ifa_tabs6: "",
-            ifacomplete: "",
-            datecompleted: "",
-          }),
+          ifa_visit1_date: "",
+          ifa_visit2_date: "",
+          ifa_visit3_date: "",
+          ifa_visit4_date: "",
+          ifa_visit5_date: "",
+          ifa_visit6_date: "",
+          ifa_visit1_tabs: "",
+          ifa_visit2_tabs: "",
+          ifa_visit3_tabs: "",
+          ifa_visit4_tabs: "",
+          ifa_visit5_tabs: "",
+          ifa_visit6_tabs: "",
+          ifa_completed: "",
+          ifa_date_completed: "",
+        }),
     }));
     setSaveErrors([]);
     setSaveMessage("");
@@ -434,31 +790,31 @@ export default function AddPatientMaternalCare() {
     return Number.isNaN(date.getTime()) ? null : date;
   };
   const calculatedAge = (() => {
-  const dob = parseLocalDate(form.birth_date);
-  if (!dob) return "";
+    const dob = parseLocalDate(form.birth_date);
+    if (!dob) return "";
 
-  const now = new Date();
-  let age = now.getFullYear() - dob.getFullYear();
-  const hasHadBirthdayThisYear =
-    now.getMonth() > dob.getMonth() ||
-    (now.getMonth() === dob.getMonth() && now.getDate() >= dob.getDate());
+    const now = new Date();
+    let age = now.getFullYear() - dob.getFullYear();
+    const hasHadBirthdayThisYear =
+      now.getMonth() > dob.getMonth() ||
+      (now.getMonth() === dob.getMonth() && now.getDate() >= dob.getDate());
 
-  if (!hasHadBirthdayThisYear) {
-    age--;
-  }
+    if (!hasHadBirthdayThisYear) {
+      age--;
+    }
 
-  return age >= 0 ? String(age) : "";
-})();
+    return age >= 0 ? String(age) : "";
+  })();
 
-const calculatedAgeGroup = (() => {
-  if (!calculatedAge) return "";
-  const age = Number(calculatedAge);
-  if (Number.isNaN(age)) return "";
-  if (age >= 10 && age <= 14) return "A: 10 - 14";
-  if (age >= 15 && age <= 19) return "B: 15 - 19";
-  if (age >= 20 && age <= 49) return "C: 20 - 49";
-  return "";
-})();
+  const calculatedAgeGroup = (() => {
+    if (!calculatedAge) return "";
+    const age = Number(calculatedAge);
+    if (Number.isNaN(age)) return "";
+    if (age >= 10 && age <= 14) return "A: 10 - 14";
+    if (age >= 15 && age <= 19) return "B: 15 - 19";
+    if (age >= 20 && age <= 49) return "C: 20 - 49";
+    return "";
+  })();
   const calculatedBmi = (() => {
     const height = Number(form.height_cm);
     const weight = Number(form.weight_kg);
@@ -466,188 +822,153 @@ const calculatedAgeGroup = (() => {
     return (weight / (height / 100) ** 2).toFixed(1);
   })();
   const nutritional_status = (() => {
-  const height = Number(form.height_cm);
-  const weight = Number(form.weight_kg);
-  if (!height || !weight || height <= 0 || weight <= 0) return "";
+    const height = Number(form.height_cm);
+    const weight = Number(form.weight_kg);
+    if (!height || !weight || height <= 0 || weight <= 0) return "";
 
-  const bmi = weight / (height / 100) ** 2;
-  if (bmi < 18.5) return "Low";
-  if (bmi >= 23) return "High";
-  return "Normal";
-})();
+    const bmi = weight / (height / 100) ** 2;
+    if (bmi < 18.5) return "Low";
+    if (bmi >= 23) return "High";
+    return "Normal";
+  })();
   const calculatedBirthWeight = (() => {
-  const raw = String(form.birthweight ?? "").trim();
-  if (!raw) return "C - Unknown";
+    const raw = String(form.newborn_weight_g ?? "").trim();
+    if (!raw) return "C - Unknown";
 
-  const birthweight = Number(raw);
-  if (birthweight >= 2500) return "A - Normal";
-  if (birthweight < 2500) return "B - Low";
-  return "";
-})();
+    const birthweight = Number(raw);
+    if (birthweight >= 2500) return "A - Normal";
+    if (birthweight < 2500) return "B - Low";
+    return "";
+  })();
 
-  // Every problem with the form right now. Pure, so it can run on each render
-  // and drive the live indicator in the sidebar.
-  function collectErrors() {
-    const errors: string[] = [];
-    const required: [keyof typeof form, string][] = [
-      ["last_name", "Last name"],
-      ["first_name", "First name"],
-      ["address", "Complete address"],
-      ["birth_date", "Date of birth"],
-      ["sex", "Sex"],
+  function getMissingFields() {
+    const required: (keyof typeof EMPTY_FIELDS)[] = [
+      "last_name",
+      "first_name",
+      "address",
+      "birth_date",
+      "prenatal_residency_status",
+      "iron_regimen"
     ];
-    required.forEach(([key, label]) => {
-      if (!String(form[key] ?? "").trim()) errors.push(`${label} is required.`);
-    });
+    return required.filter((key) => form[key].trim() === "");
+  }
+
+  // Blocking problems: the required Client Information fields, plus values that are
+  // present but invalid (out of range, impossible dates, wrong order). Missing or
+  // incomplete data outside Client Information never blocks a save; it is reported
+  // by collectWarnings() instead. Each issue carries the part it belongs to, so Save
+  // can jump straight to the first part with a problem.
+  function collectIssues() {
+    const issues: Issue[] = getMissingFields().map((key) => ({
+      part: partOf(key),
+      message: `${FIELD_LABELS[key] ?? key} is required.`,
+    }));
+    const add = (part: number, message: string) =>
+      issues.push({ part, message });
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const dob = parseLocalDate(form.birth_date);
-    if (dob && dob > today)
-      errors.push("Date of birth cannot be in the future.");
-    if (dob && !calculatedAge) errors.push("Date of birth is invalid.");
+    if (dob && dob > today) add(1, "Date of birth cannot be in the future.");
+    if (dob && !calculatedAge) add(1, "Date of birth is invalid.");
+    if (calculatedAge && Number(calculatedAge) < 10)
+      add(1, "Client must be at least 10 years old.");
+    if (calculatedAge && Number(calculatedAge) > 110)
+      add(1, "Date of birth is not plausible (age over 110).");
     const lmpDate = parseLocalDate(form.lmp);
     const eddDate = parseLocalDate(form.edd);
-    if (lmpDate && lmpDate > today) errors.push("LMP cannot be in the future.");
-    if (form.lmp && !lmpDate) errors.push("LMP must be a valid date.");
-    if (form.edd && !eddDate) errors.push("EDD must be a valid date.");
+    if (lmpDate && lmpDate > today) add(1, "LMP cannot be in the future.");
+    if (form.lmp && !lmpDate) add(1, "LMP must be a valid date.");
+    if (form.edd && !eddDate) add(1, "EDD must be a valid date.");
     if (lmpDate && eddDate && eddDate <= lmpDate)
-      errors.push("EDD must be later than LMP.");
+      add(1, "EDD must be later than LMP.");
     if (lmpDate && eddDate) {
       const expectedEdd = new Date(lmpDate);
       expectedEdd.setDate(expectedEdd.getDate() + 280);
       const expectedEddValue = `${expectedEdd.getFullYear()}-${String(expectedEdd.getMonth() + 1).padStart(2, "0")}-${String(expectedEdd.getDate()).padStart(2, "0")}`;
       if (expectedEddValue !== form.edd)
-        errors.push(
-          "EDD should be 280 days after LMP. Update LMP to recalculate EDD.",
-        );
+        add(1, "EDD should be 280 days after LMP. Update LMP to recalculate EDD.");
     }
 
     const wholeNumber = (value: string) => /^\d+$/.test(value);
-    for (const [key, label] of [
-      ["gravida", "Gravida"],
-      ["parity", "Parity"],
+    for (const [key, label, min] of [
+      ["gravida", "Gravida", 1],
+      ["parity", "Parity", 0],
     ] as const) {
       const value = form[key];
-      if (
-        value &&
-        (!wholeNumber(value) || Number(value) < (key === "gravida" ? 1 : 0))
-      )
-        errors.push(
-          `${label} must be a ${key === "gravida" ? "positive" : "non-negative"} whole number.`,
-        );
+      if (!value) continue;
+      if (!wholeNumber(value) || Number(value) < min)
+        add(1, `${label} must be a whole number of ${min} or more.`);
+      else if (Number(value) > 20)
+        add(1, `${label} cannot be greater than 20.`);
     }
     if (
       form.gravida &&
       form.parity &&
       Number(form.parity) > Number(form.gravida)
     )
-      errors.push("Parity cannot be greater than gravida.");
-    for (const key of ["height_cm", "weight_kg"] as const) {
-      const check = checkField(key, form[key]);
-      if (check) errors.push(check.message);
+      add(1, "Parity cannot be greater than gravida.");
+    for (const name of CHECKED_FIELDS) {
+      const check = checkField(name, form[name], form);
+      if (check) add(1, check.message);
     }
 
-    const dateFields = Object.entries(form).filter(
-      ([key, value]) => /date|visit_date|td[1-5]/i.test(key) && value,
-    );
-    dateFields.forEach(([key, value]) => {
-      const d = parseLocalDate(String(value));
-      if (!d) errors.push(`${key.replaceAll("_", " ")} must be a valid date.`);
-      else if (d > today)
-        errors.push(`${key.replaceAll("_", " ")} cannot be in the future.`);
-    });
+    // birth_date and lmp have their own messages above.
+    Object.entries(form)
+      .filter(
+        ([key, value]) =>
+          PAST_DATE_FIELDS.has(key) &&
+          key !== "birth_date" &&
+          key !== "lmp" &&
+          value,
+      )
+      .forEach(([key, value]) => {
+        const d = parseLocalDate(String(value));
+        if (!d)
+          add(partOf(key), `${key.replaceAll("_", " ")} must be a valid date.`);
+        else if (d > today)
+          add(partOf(key), `${key.replaceAll("_", " ")} cannot be in the future.`);
+      });
 
-    const checkBp = (
+    // A BP reading that is entered has to be a plausible one.
+    const checkBpRange = (
       sysKey: keyof typeof form,
       diaKey: keyof typeof form,
       label: string,
+      part: number,
     ) => {
-      const sys = String(form[sysKey] ?? ""),
-        dia = String(form[diaKey] ?? "");
-      if (!!sys !== !!dia)
-        errors.push(
-          `${label}: enter both systolic and diastolic blood pressure.`,
-        );
       for (const [v, n, min, max] of [
-        [sys, "systolic", 50, 300],
-        [dia, "diastolic", 30, 200],
+        [String(form[sysKey] ?? ""), "systolic", 50, 300],
+        [String(form[diaKey] ?? ""), "diastolic", 30, 200],
       ] as const) {
         if (v && (!wholeNumber(v) || Number(v) < min || Number(v) > max))
-          errors.push(
+          add(
+            part,
             `${label}: ${n} must be a whole number from ${min} to ${max}.`,
           );
       }
+      const sysValue = Number(form[sysKey]);
+      const diaValue = Number(form[diaKey]);
+      if (form[sysKey] && form[diaKey] && diaValue >= sysValue)
+        add(part, `${label}: diastolic must be lower than systolic.`);
     };
     for (let i = 1; i <= 8; i++)
-      checkBp(
-        `systolic${i}` as keyof typeof form,
-        `diastolic${i}` as keyof typeof form,
+      checkBpRange(
+        `prenatal_visit${i}_systolic` as keyof typeof form,
+        `prenatal_visit${i}_diastolic` as keyof typeof form,
         `Prenatal visit ${i}`,
+        2,
       );
     for (let i = 1; i <= 4; i++)
-      checkBp(
-        `post_systolic${i}` as keyof typeof form,
-        `post_diastolic${i}` as keyof typeof form,
+      checkBpRange(
+        `postpartum_visit${i}_systolic` as keyof typeof form,
+        `postpartum_visit${i}_diastolic` as keyof typeof form,
         `Postpartum visit ${i}`,
+        6,
       );
-
-    const conditionalDate = (answer: string, date: string, label: string) => {
-      if (answer === "yes" && !date)
-        errors.push(`${label}: provide the date when Yes is selected.`);
-    };
-    conditionalDate(form.deworm, form.dategiven, "Deworming");
-    conditionalDate(form.HBPsigns, form.HBPdate, "Prenatal high-BP referral");
-    conditionalDate(
-      form.Residency === "B. Trans-In" || form.Residency === "C. Trans-Out"
-        ? "yes"
-        : "no",
-      form.Residencydate,
-      "Prenatal transfer",
-    );
-    conditionalDate(
-      form.postHBPsigns,
-      form.postHBPdate,
-      "Postpartum high-BP referral",
-    );
-    conditionalDate(
-      form.postResidency === "B. Trans-In" ||
-        form.postResidency === "C. Trans-Out"
-        ? "yes"
-        : "no",
-      form.postResidencydate,
-      "Postpartum transfer",
-    );
-    if (form.iron_regimen === "ifa")
-      conditionalDate(form.ifacomplete, form.datecompleted, "IFA completion");
-    if (form.iron_regimen === "mm")
-      conditionalDate(
-        form.Micronutcomplete,
-        form.datecompleted1,
-        "MM completion",
-      );
-    conditionalDate(
-      form.Calciumcomplete,
-      form.datecompleted2,
-      "Calcium completion",
-    );
-    conditionalDate(
-      form.postifacomplete,
-      form.postdatecompleted,
-      "Postpartum IFA completion",
-    );
-    conditionalDate(
-      form.vitAcomplete,
-      form.vitAdatecompleted,
-      "Vitamin A completion",
-    );
-    if (form.Dangersigns === "yes" && !form.Dangersigns1)
-      errors.push("Select at least one prenatal danger sign.");
-    if (form.postDangersigns === "yes" && !form.postDangersigns1)
-      errors.push("Select at least one postpartum danger sign.");
 
     // Visit dates must be entered in chronological order when multiple visits are recorded.
-    const checkChronological = (keys: string[], label: string) => {
+    const checkChronological = (keys: string[], label: string, part: number) => {
       const entered = keys
         .map((key) => ({
           key,
@@ -656,157 +977,285 @@ const calculatedAgeGroup = (() => {
         .filter((item): item is { key: string; date: Date } => !!item.date);
       for (let i = 1; i < entered.length; i++) {
         if (entered[i].date < entered[i - 1].date) {
-          errors.push(
+          add(
+            part,
             `${label} dates must be in chronological order (${entered[i - 1].key.replaceAll("_", " ")} before ${entered[i].key.replaceAll("_", " ")}).`,
           );
         }
       }
     };
     checkChronological(
-      Array.from({ length: 8 }, (_, i) => `visit_date${i + 1}`),
+      range(8).map((n) => `prenatal_visit${n}_date`),
       "Prenatal visit",
+      2,
     );
     checkChronological(
-      Array.from({ length: 4 }, (_, i) => `postvisit_date${i + 1}`),
+      range(4).map((n) => `postpartum_visit${n}_date`),
       "Postpartum visit",
+      6,
     );
-    checkChronological(["td1", "td2", "td3", "td4", "td5"], "TD vaccine");
+    checkChronological(range(5).map((n) => `td${n}_date`), "TD vaccine", 2);
 
-    // A screening result and its screening date are a pair.
-    const labPairs = [
-      ["cbcdate", "cbcchoice", "CBC / Hgb & Hct"],
-      ["gestationaldate", "gestationalchoice", "Gestational diabetes"],
-      ["hepatitisdate", "hepatitischoice", "Hepatitis B"],
-      ["hivdate", "hivchoice", "HIV"],
-      ["syphilisdate", "syphilischoice", "Syphilis"],
-      ["confirmatory_date", "confirmatorychoice", "Syphilis confirmatory test"],
-    ] as const;
-    for (const [dateKey, resultKey, label] of labPairs) {
-      const hasDate = !!form[dateKey],
-        hasResult = !!form[resultKey];
-      if (hasDate !== hasResult)
-        errors.push(`${label}: enter both the screening date and result.`);
-    }
-    if (form.confirmatory_date && !form.syphilisdate)
-      errors.push(
-        "Enter the initial syphilis screening date before the confirmatory test.",
-      );
-    if (form.treatment === "yes" && !form.syphilischoice)
-      errors.push(
-        "Record the syphilis screening result before recording treatment.",
-      );
-
-    // Validate supplement tablet counts without imposing a clinical target quantity.
+    // Supplement tablet counts: validated when entered, with no clinical target quantity.
     const ironQuantityKeys =
-      form.iron_regimen === "ifa"
-        ? ([
-            "ifa_tabs1",
-            "ifa_tabs2",
-            "ifa_tabs3",
-            "ifa_tabs4",
-            "ifa_tabs5",
-            "ifa_tabs6",
-          ] as const)
-        : form.iron_regimen === "mm"
-          ? ([
-              "mm_tabs1",
-              "mm_tabs2",
-              "mm_tabs3",
-              "mm_tabs4",
-              "mm_tabs5",
-              "mm_tabs6",
-            ] as const)
-          : ([] as const);
+      form.iron_regimen === "ifa" || form.iron_regimen === "mm"
+        ? range(6).map((n) => `${form.iron_regimen}_visit${n}_tabs`)
+        : [];
     const quantityKeys = [
       ...ironQuantityKeys,
-      "calcium_tabs1",
-      "calcium_tabs2",
-      "calcium_tabs3",
-      "post_ifa_tabs1",
-      "post_ifa_tabs2",
-      "post_ifa_tabs3",
-    ] as const;
+      ...CALCIUM_VISITS.map((n) => `calcium_visit${n}_tabs`),
+      ...range(3).map((n) => `postpartum_ifa_visit${n}_tabs`),
+    ];
     for (const key of quantityKeys) {
-      const value = form[key];
+      const value = String(form[key as keyof typeof form] ?? "");
       if (value && (!wholeNumber(value) || Number(value) <= 0))
-        errors.push(
+        add(
+          partOf(key),
           `${key.replaceAll("_", " ")} must be a positive whole number.`,
         );
     }
 
-    // Delivery is optional while the client is still pregnant. Once any delivery data is entered,
-    // require the related details so a partial delivery record is not silently accepted.
-    const deliveryKeys = [
-      form.delOutcome,
-      form.deltype,
-      form.dateofdel,
-      form.timeofdel,
-      form.gender,
-      form.birthweight,
-      form.pDelivery,
-      form.pDeliveryType,
-      form.birthAttendant,
-    ];
-    if (deliveryKeys.some(Boolean)) {
-      const deliveryRequired: [string, string][] = [
-        [form.delOutcome, "Delivery outcome"],
-        [form.deltype, "Delivery type"],
-        [form.dateofdel, "Date of delivery"],
-        [form.timeofdel, "Time of delivery"],
-        [form.gender, "Newborn sex"],
-        [form.birthweight, "Birth weight"],
-        [form.pDelivery, "Place of delivery"],
-        [form.pDeliveryType, "Facility type"],
-        [form.birthAttendant, "Birth attendant"],
-      ];
-      deliveryRequired.forEach(([value, label]) => {
-        if (!value)
-          errors.push(
-            `${label} is required when delivery information is entered.`,
-          );
-      });
-      if (
-        form.birthweight &&
-        (!/^\d+$/.test(form.birthweight) ||
-          Number(form.birthweight) < 100 ||
-          Number(form.birthweight) > 8000)
-      )
-        errors.push(
-          "Birth weight must be a whole number from 100 to 8,000 grams.",
-        );
-      if (form.birthAttendant === "Others" && !form.Otherfield.trim())
-        errors.push("Specify the other birth attendant.");
-      const deliveryDate = parseLocalDate(form.dateofdel);
-      if (deliveryDate && form.assessment_date) {
-        const assessmentDate = parseLocalDate(form.assessment_date);
-        if (assessmentDate && deliveryDate < assessmentDate)
-          errors.push("Date of delivery cannot be before the assessment date.");
-      }
-    }
-    
+    // Delivery values, when entered.
+    if (
+      form.newborn_weight_g &&
+      (!/^\d+$/.test(form.newborn_weight_g) ||
+        Number(form.newborn_weight_g) < 100 ||
+        Number(form.newborn_weight_g) > 8000)
+    )
+      add(5, "Birth weight must be a whole number from 100 to 8,000 grams.");
 
-    return errors;
+    // Non-nullable database columns. A row is only saved when its date (and, for labs,
+    // the test) is known, and a BP reading needs both numbers, so anything entered
+    // without them would be dropped or rejected. These therefore block the save.
+    const val = (key: string) => String(form[key as keyof typeof form] ?? "").trim();
+
+    // maternal_visits.visit_date and bp_readings.systolic / diastolic
+    for (const [phase, count, part, label] of [
+      ["prenatal", 8, 2, "Prenatal"],
+      ["postpartum", 4, 6, "Postpartum"],
+    ] as const) {
+      for (const i of range(count)) {
+        const sys = val(`${phase}_visit${i}_systolic`);
+        const dia = val(`${phase}_visit${i}_diastolic`);
+        if ((sys || dia) && !val(`${phase}_visit${i}_date`))
+          add(part, `${label} visit ${i}: visit date is required when blood pressure is entered.`);
+        if (!!sys !== !!dia)
+          add(part, `${label} visit ${i}: enter both systolic and diastolic blood pressure.`);
+      }
+      // Elevated BP, danger signs and referral are stored on the first visit row.
+      const anyVisit = range(count).some((i) => val(`${phase}_visit${i}_date`));
+      if (
+        !anyVisit &&
+        (val(`${phase}_with_elevated_bp`) === "yes" ||
+          val(`${phase}_with_danger_signs`) === "yes" ||
+          val(`${phase}_high_bp_referred`) === "yes")
+      )
+        add(part, `${label}: enter at least one visit date to save the BP, danger-sign and referral details.`);
+    }
+
+    // maternal_supplements.date_given
+    const tabsNeedDate: [string, string, string][] = [
+      ...(form.iron_regimen === "ifa" || form.iron_regimen === "mm"
+        ? range(6).map((n): [string, string, string] => [
+          `${form.iron_regimen}_visit${n}_tabs`,
+          `${form.iron_regimen}_visit${n}_date`,
+          `${form.iron_regimen.toUpperCase()} visit ${n}`,
+        ])
+        : []),
+      ...CALCIUM_VISITS.map((n): [string, string, string] => [
+        `calcium_visit${n}_tabs`,
+        `calcium_visit${n}_date`,
+        `Calcium visit ${n}`,
+      ]),
+      ...range(3).map((n): [string, string, string] => [
+        `postpartum_ifa_visit${n}_tabs`,
+        `postpartum_ifa_visit${n}_date`,
+        `Postpartum IFA visit ${n}`,
+      ]),
+    ];
+    for (const [tabsKey, dateKey, label] of tabsNeedDate)
+      if (val(tabsKey) && !val(dateKey))
+        add(partOf(tabsKey), `${label}: date given is required when tablets are entered.`);
+    if (form.deworming_tablet_2nd_trimester === "yes" && !val("deworming_date_given"))
+      add(3, "Deworming: date given is required when Yes is selected.");
+
+    // prenatal_labs.test + date_screened
+    for (const [dateKey, resultKey, label] of [
+      ["cbc_date_screened", "cbc_result", "CBC / Hgb & Hct"],
+      ["gestational_diabetes_date_screened", "gestational_diabetes_result", "Gestational diabetes"],
+      ["hepatitis_b_date_screened", "hepatitis_b_result", "Hepatitis B"],
+      ["hiv_date_screened", "hiv_result", "HIV"],
+      ["syphilis_date_screened", "syphilis_result", "Syphilis"],
+    ] as const)
+      if (val(resultKey) && !val(dateKey))
+        add(4, `${label}: screening date is required when a result is entered.`);
+    // The confirmatory test and treatment are columns on the syphilis row.
+    if (
+      !val("syphilis_date_screened") &&
+      (val("syphilis_confirmatory_date") ||
+        val("syphilis_confirmatory_result") ||
+        val("benzathine_penicillin_given"))
+    )
+      add(4, "Syphilis: enter the initial screening date before the confirmatory test or treatment.");
+
+    return issues;
   }
 
-  const issues = collectErrors();
+  // Non-blocking: missing or incomplete data outside Client Information. Listed in the
+  // sidebar under the required fields, and never stops a save.
+  function collectWarnings() {
+    const warnings: Issue[] = [];
+    const warn = (part: number, message: string) =>
+      warnings.push({ part, message });
 
-  // Gate for Save: reveals inline errors and jumps to the first affected part.
+    // 8 ANC: a visit counts as done once its date is entered.
+    const missingVisits = range(8).filter(
+      (n) => !form[`prenatal_visit${n}_date` as keyof typeof form],
+    );
+    if (missingVisits.length > 0)
+      warn(
+        2,
+        `8 ANC incomplete: ${missingVisits.map((n) => `Visit ${n}`).join(", ")}`,
+      );
+
+    const conditionalDate = (
+      answer: string,
+      date: string,
+      label: string,
+      part: number,
+    ) => {
+      if (answer === "yes" && !date)
+        warn(part, `${label}: provide the date when Yes is selected.`);
+    };
+    const isTransfer = (value: string) =>
+      value === "Trans-In" || value === "Trans-Out";
+    conditionalDate(form.prenatal_high_bp_referred, form.prenatal_date_referred, "Prenatal high-BP referral", 2);
+    conditionalDate(
+      isTransfer(form.prenatal_residency_status) ? "yes" : "no",
+      form.prenatal_residency_date,
+      "Prenatal transfer",
+      2,
+    );
+    conditionalDate(
+      form.postpartum_high_bp_referred,
+      form.postpartum_date_referred,
+      "Postpartum high-BP referral",
+      6,
+    );
+    conditionalDate(
+      isTransfer(form.postpartum_residency_status) ? "yes" : "no",
+      form.postpartum_residency_date,
+      "Postpartum transfer",
+      6,
+    );
+    if (form.iron_regimen === "ifa")
+      conditionalDate(form.ifa_completed, form.ifa_date_completed, "IFA completion", 3);
+    if (form.iron_regimen === "mm")
+      conditionalDate(form.mm_completed, form.mm_date_completed, "MM completion", 3);
+    conditionalDate(form.calcium_completed, form.calcium_date_completed, "Calcium completion", 3);
+    conditionalDate(
+      form.postpartum_ifa_completed,
+      form.postpartum_ifa_date_completed,
+      "Postpartum IFA completion",
+      6,
+    );
+    conditionalDate(
+      form.vitamin_a_completed,
+      form.vitamin_a_date_completed,
+      "Vitamin A completion",
+      6,
+    );
+    if (form.prenatal_with_danger_signs === "yes" && !form.prenatal_specify_danger_sign)
+      warn(2, "Select at least one prenatal danger sign.");
+    if (form.postpartum_with_danger_signs === "yes" && !form.postpartum_specify_danger_sign)
+      warn(6, "Select at least one postpartum danger sign.");
+
+    // A screening result and its screening date are a pair.
+    const labPairs = [
+      ["cbc_date_screened", "cbc_result", "CBC / Hgb & Hct"],
+      ["gestational_diabetes_date_screened", "gestational_diabetes_result", "Gestational diabetes"],
+      ["hepatitis_b_date_screened", "hepatitis_b_result", "Hepatitis B"],
+      ["hiv_date_screened", "hiv_result", "HIV"],
+      ["syphilis_date_screened", "syphilis_result", "Syphilis"],
+      ["syphilis_confirmatory_date", "syphilis_confirmatory_result", "Syphilis confirmatory test"],
+    ] as const;
+    for (const [dateKey, resultKey, label] of labPairs) {
+      // A result without a date blocks the save (see collectIssues); the reverse is only a warning.
+      if (form[dateKey] && !form[resultKey])
+        warn(4, `${label}: screening date entered but no result.`);
+    }
+    if (form.benzathine_penicillin_given === "yes" && !form.syphilis_result)
+      warn(4, "Record the syphilis screening result before recording treatment.");
+
+    // Delivery is optional while the client is still pregnant. Once any delivery
+    // detail is entered, flag the ones still blank.
+    const deliveryDetails: [string, string][] = [
+      [form.delivery_outcome, "Delivery outcome"],
+      [form.delivery_type, "Delivery type"],
+      [form.date_of_delivery, "Date of delivery"],
+      [form.time_of_delivery, "Time of delivery"],
+      [form.newborn_sex, "Newborn sex"],
+      [form.newborn_weight_g, "Birth weight"],
+      [form.place_of_delivery, "Place of delivery"],
+      [form.facility_type, "Facility type"],
+      [form.birth_attendant, "Birth attendant"],
+    ];
+    if (deliveryDetails.some(([value]) => value))
+      deliveryDetails.forEach(([value, label]) => {
+        if (!value) warn(5, `Delivery incomplete: ${label} not entered.`);
+      });
+    if (form.birth_attendant === "Others" && !form.other_birth_attendant.trim())
+      warn(5, "Specify the other birth attendant.");
+
+    // Date of Assessment now starts as today, so a delivery that already happened will
+    // usually be earlier than it. Worth a look, but not a reason to block the save.
+    const deliveryDate = parseLocalDate(form.date_of_delivery);
+    const assessmentDate = parseLocalDate(form.assessment_date);
+    if (deliveryDate && assessmentDate && deliveryDate < assessmentDate)
+      warn(5, "Date of delivery is before the assessment date.");
+
+    // Age outside the Target Client List age groups (A: 10-14, B: 15-19, C: 20-49).
+    if (calculatedAge && Number(calculatedAge) > 49)
+      warn(1, `Age ${calculatedAge} is outside the 10-49 age groups of the Target Client List.`);
+
+    // Dates that can't be right relative to the LMP / delivery date.
+    const lmpForOrder = parseLocalDate(form.lmp);
+    if (lmpForOrder) {
+      range(8).forEach((n) => {
+        const visit = parseLocalDate(form[`prenatal_visit${n}_date` as keyof typeof form]);
+        if (visit && visit < lmpForOrder)
+          warn(2, `Prenatal visit ${n} is dated before the LMP.`);
+      });
+      if (deliveryDate && deliveryDate <= lmpForOrder)
+        warn(5, "Date of delivery is not after the LMP.");
+    }
+    if (deliveryDate) {
+      range(4).forEach((n) => {
+        const visit = parseLocalDate(form[`postpartum_visit${n}_date` as keyof typeof form]);
+        if (visit && visit < deliveryDate)
+          warn(6, `Postpartum visit ${n} is dated before the date of delivery.`);
+      });
+    }
+
+    return warnings.sort((a, b) => a.part - b.part);
+  }
+
+  const issues = collectIssues();
+  const warnings = collectWarnings();
+
+  // Gate for Save: reveals inline errors and jumps to the first part with a problem.
+  // Warnings never block.
   function validateForm() {
-    const errors = collectErrors();
-    if (errors.length === 0) return true;
-    setTouched((prev) => ({ ...prev, height_cm: true, weight_kg: true }));
-    const section = errors.some((e) => /postpartum/i.test(e))
-      ? 6
-      : errors.some((e) =>
-            /prenatal|blood pressure|danger sign|referral|transfer|completion/i.test(
-              e,
-            ),
-          )
-        ? 2
-        : 1;
-    setActive(section);
+    const found = collectIssues();
+    if (found.length === 0) return true;
+    setTouched((prev) => ({
+      ...prev,
+      ...Object.fromEntries(CHECKED_FIELDS.map((n) => [n, true])),
+    }));
+    setActive(Math.min(...found.map((i) => i.part)));
     return false;
   }
+
   async function getPatient() {
     const { data, error } = await (db as SupabaseDB).rpc("exists_in_patients", {
       p_first_name: form.first_name.trim(),
@@ -843,7 +1292,7 @@ const calculatedAgeGroup = (() => {
       p_middle_name: form.middle_initial.trim() || null,
       p_birth_date: form.birth_date,
       p_suffix: null,
-      p_sex: form.sex,
+      p_sex: "Female",
       p_contact_number: null,
       p_address: form.address.trim(),
     });
@@ -896,26 +1345,25 @@ const calculatedAgeGroup = (() => {
       value.startsWith("B.") ? "B" : value.startsWith("C.") ? "C" : "A";
     // IFA and MM are mutually exclusive; the form stores the selected regimen.
 
-    let patientId: number;
-    if (await getPatient())
-      patientId = getScalarId(await getPatientWithId(), "patient_id");
-    else patientId = getScalarId(await insertPatient(), "patient_id");
+    let patientId;
+    if ((await getPatient())) {
+      patientId = await getPatientWithId();
+    }
+    else {
 
-    const auth: AuthenticationInterface = new SupabaseAuth(supabase);
-    const userId = await (auth as SupabaseAuth).getUserId();
-    if (!userId)
-      throw new Error("You must be signed in to save a Maternal Care record.");
+      patientId = await insertPatient();
+    }
 
     const deliveryEntered = Boolean(
-      form.delOutcome ||
-      form.deltype ||
-      form.dateofdel ||
-      form.timeofdel ||
-      form.birthweight,
+      form.delivery_outcome ||
+      form.delivery_type ||
+      form.date_of_delivery ||
+      form.time_of_delivery ||
+      form.newborn_weight_g,
     );
     const deliveredAt =
-      deliveryEntered && form.dateofdel && form.timeofdel
-        ? new Date(`${form.dateofdel}T${form.timeofdel}:00+08:00`).toISOString()
+      deliveryEntered && form.date_of_delivery && form.time_of_delivery
+        ? new Date(`${form.date_of_delivery}T${form.time_of_delivery}:00+08:00`).toISOString()
         : null;
     const outcomeMap: Record<string, string> = {
       "Full term": "FT",
@@ -934,18 +1382,18 @@ const calculatedAgeGroup = (() => {
       Midwife: "MW",
       Others: "O",
     };
-    const placeCode = form.pDeliveryType
-      ? Number(form.pDeliveryType.slice(0, 1))
+    const placeCode = form.facility_type
+      ? Number(form.facility_type.slice(0, 1))
       : null;
     const facilityType =
-      form.pDelivery === "Health Facility" ? placeCode : null;
+      form.place_of_delivery === "Health Facility" ? placeCode : null;
     const nonFacilityPlace =
-      form.pDelivery === "Non-health Facility" ? placeCode : null;
+      form.place_of_delivery === "Non-health Facility" ? placeCode : null;
     const ironRegimen = form.iron_regimen || null;
     const ageAtRegistration = ageOnDate(
       form.birth_date,
       form.assessment_date ||
-        new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }),
+      new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }),
     );
     if (!Number.isInteger(ageAtRegistration) || ageAtRegistration <= 0)
       throw new Error(
@@ -953,7 +1401,7 @@ const calculatedAgeGroup = (() => {
       );
 
     const mainResult = await insertChecked("maternal_care", {
-      patient_id: patientId,
+      patient_id: (patientId as [1])[0],
       ...(form.assessment_date
         ? { date_registered: form.assessment_date }
         : {}),
@@ -963,154 +1411,104 @@ const calculatedAgeGroup = (() => {
       gravida: asNumberOrNull(form.gravida),
       parity: asNumberOrNull(form.parity),
       bmi: calculatedBmi ? Number(calculatedBmi) : null,
-      prenatal_residency: residencyCode(form.Residency),
-      prenatal_transfer_date: orNull(form.Residencydate),
-      postpartum_residency: residencyCode(form.postResidency),
-      postpartum_transfer_date: orNull(form.postResidencydate),
-      status: deliveryEntered ? "delivered" : "active",
-      remarks:
-        [
-          form.prenatal_remarks && `Prenatal: ${form.prenatal_remarks}`,
-          form.postpartum_remarks && `Postpartum: ${form.postpartum_remarks}`,
-        ]
-          .filter(Boolean)
-          .join("\n") || null,
-      iron_regimen: ironRegimen,
-      iron_completed_on:
-        ironRegimen === "ifa"
-          ? orNull(form.datecompleted)
-          : ironRegimen === "mm"
-            ? orNull(form.datecompleted1)
-            : null,
-      calcium_completed_on: orNull(form.datecompleted2),
-      pnc_ifa_completed_on: orNull(form.postdatecompleted),
-      vitamin_a_completed_on: orNull(form.vitAdatecompleted),
-      delivered_at: deliveredAt,
-      delivery_outcome: deliveredAt
-        ? (outcomeMap[form.delOutcome] ?? null)
-        : null,
-      delivery_type: deliveredAt
-        ? (deliveryTypeMap[form.deltype] ?? null)
-        : null,
-      baby_sex: deliveredAt
-        ? form.gender === "Male"
-          ? "M"
-          : form.gender === "Female"
-            ? "F"
-            : null
-        : null,
-      birth_weight_g: deliveredAt ? Number(form.birthweight) : null,
-      facility_type: deliveredAt ? facilityType : null,
-      non_facility_place: deliveredAt ? nonFacilityPlace : null,
-      birth_attendant: deliveredAt
-        ? (attendantMap[form.birthAttendant] ?? null)
-        : null,
-      birth_attendant_other:
-        deliveredAt && form.birthAttendant === "Others"
-          ? orNull(form.Otherfield)
-          : null,
-      delivery_remarks: orNull(form.delivery_remarks),
+      prenatal_residency: form.prenatal_residency_status,
+      prenatal_transfer_date: (form.prenatal_residency_status === "Trans-In" || form.prenatal_residency_status === "Trans-Out") ? form.prenatal_residency_date : null,
+      postpartum_residency: form.postpartum_residency_status,
+      postpartum_transfer_date: (form.postpartum_residency_status === "Trans-In" || form.postpartum_residency_status === "Trans-Out") ? form.postpartum_residency_date : null,
+
+      remarks: form.prenatal_remarks,
+      delivery_remarks: form.delivery_remarks,
+      lab_remark: form.lab_remarks,
+      postpartum_remark: form.postpartum_remarks,
+      iron_regimen: form.iron_regimen,
+      iron_completed_on: form.ifa_completed === "yes" ? form.ifa_date_completed : null,
+      calcium_completed_on: form.calcium_completed === "yes" ? form.calcium_date_completed : null,
+      mm_completed_on: form.mm_completed === "yes" ? form.mm_date_completed : null,
+      vitamin_a_completed_on: form.vitamin_a_completed === "yes" ? form.vitamin_a_date_completed : null,
+
+      
     });
     const maternalCareId = getScalarId(mainResult, "maternal_care_id");
 
-    // Each entered prenatal/postpartum visit is saved as its own row.
-    const visitRows: Record<string, unknown>[] = [];
-    const firstPrenatalVisit = Array.from({ length: 8 }, (_, i) => i + 1).find(
-      (i) => Boolean(form[`visit_date${i}` as keyof typeof form]),
-    );
-    const firstPostpartumVisit = Array.from(
-      { length: 4 },
-      (_, i) => i + 1,
-    ).find((i) => Boolean(form[`postvisit_date${i}` as keyof typeof form]));
-    for (let i = 1; i <= 8; i++) {
-      const date = form[`visit_date${i}` as keyof typeof form];
-      if (date)
-        visitRows.push({
+    console.log("ID:", maternalCareId)
+
+    // Each entered prenatal/postpartum visit is saved as its own row in maternal_visits.
+    // Non-nullable columns: maternal_care_id, phase, visit_no, visit_date, danger_signs (text[]).
+    const fieldValue = (key: string) => String(form[key as keyof typeof form] ?? "");
+    const toBool = (value: string) =>
+      value === "yes" ? true : value === "no" ? false : null;
+    // Trimester from LMP: weeks 0-13 = 1, 14-27 = 2, 28+ = 3 (null when LMP is unknown).
+    const trimesterOn = (visitDate: string) => {
+      const lmpDate = parseLocalDate(form.lmp);
+      const on = parseLocalDate(visitDate);
+      if (!lmpDate || !on) return null;
+      const weeks = Math.floor((on.getTime() - lmpDate.getTime()) / (7 * 24 * 60 * 60 * 1000));
+      if (weeks < 0) return null;
+      return weeks < 14 ? 1 : weeks < 28 ? 2 : 3;
+    };
+    const buildVisitRows = (phase: "prenatal" | "postpartum", count: number) => {
+      const entered = range(count).filter((i) => fieldValue(`${phase}_visit${i}_date`));
+      const first = entered[0];
+      return entered.map((i) => {
+        const date = fieldValue(`${phase}_visit${i}_date`);
+        // The danger-sign / elevated-BP / referral answers are asked once per phase,
+        // so they are stored on the first visit that was entered.
+        const isFirst = i === first;
+        const dangerSign =
+          isFirst && fieldValue(`${phase}_with_danger_signs`) === "yes"
+            ? fieldValue(`${phase}_specify_danger_sign`)
+            : "";
+        const referred = isFirst && fieldValue(`${phase}_high_bp_referred`) === "yes";
+        return {
           maternal_care_id: maternalCareId,
-          phase: "prenatal",
+          phase,
           visit_no: i,
           visit_date: date,
-          bp_systolic: asNumberOrNull(
-            form[`systolic${i}` as keyof typeof form],
-          ),
-          bp_diastolic: asNumberOrNull(
-            form[`diastolic${i}` as keyof typeof form],
-          ),
-          referred_on: i === firstPrenatalVisit ? orNull(form.HBPdate) : null,
-          remarks:
-            i === firstPrenatalVisit
-              ? [
-                  form.Dangersigns === "yes"
-                    ? `Danger signs: ${form.Dangersigns1}`
-                    : null,
-                  form.HBPsigns === "yes"
-                    ? "High-BP danger signs; referred"
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join("; ") || null
-              : null,
-        });
-    }
-    for (let i = 1; i <= 4; i++) {
-      const date = form[`postvisit_date${i}` as keyof typeof form];
-      if (date)
-        visitRows.push({
-          maternal_care_id: maternalCareId,
-          phase: "postpartum",
-          visit_no: i,
-          visit_date: date,
-          bp_systolic: asNumberOrNull(
-            form[`post_systolic${i}` as keyof typeof form],
-          ),
-          bp_diastolic: asNumberOrNull(
-            form[`post_diastolic${i}` as keyof typeof form],
-          ),
-          referred_on:
-            i === firstPostpartumVisit ? orNull(form.postHBPdate) : null,
-          remarks:
-            i === firstPostpartumVisit
-              ? [
-                  form.postDangersigns === "yes"
-                    ? `Danger signs: ${form.postDangersigns1}`
-                    : null,
-                  form.postHBPsigns === "yes"
-                    ? "High-BP danger signs; referred"
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join("; ") || null
-              : null,
-        });
-    }
+          bp_systolic: asNumberOrNull(fieldValue(`${phase}_visit${i}_systolic`)),
+          bp_diastolic: asNumberOrNull(fieldValue(`${phase}_visit${i}_diastolic`)),
+          
+          
+          referred_on: referred ? orNull(fieldValue(`${phase}_date_referred`)) : null,
+          remarks: referred ? "High-BP danger signs; referred" : null,
+        };
+      });
+    };
+    const visitRows: Record<string, unknown>[] = [
+      ...buildVisitRows("prenatal", 8),
+      ...buildVisitRows("postpartum", 4),
+    ];
     for (const row of visitRows) await insertChecked("maternal_visits", row);
+
+    // bp_readings: one row per visit that has a full BP reading.
+    // Non-nullable columns: assessment_id, reading_no, systolic, diastolic (created_by is automatic).
+    // assessment_id is the maternal_care id; reading_no counts the readings in the order they were taken.
 
     const supplementRows: Record<string, unknown>[] = [];
     for (let i = 1; i <= 5; i++)
-      if (form[`td${i}` as keyof typeof form])
+      if (form[`td${i}_date` as keyof typeof form])
         supplementRows.push({
           maternal_care_id: maternalCareId,
           supplement: "td",
           visit_no: i,
-          date_given: form[`td${i}` as keyof typeof form],
+          date_given: form[`td${i}_date` as keyof typeof form],
         });
-    if (form.deworm === "yes" && form.dategiven)
+    if (form.deworming_tablet_2nd_trimester === "yes" && form.deworming_date_given)
       supplementRows.push({
         maternal_care_id: maternalCareId,
         supplement: "deworming",
         visit_no: 1,
-        date_given: form.dategiven,
+        date_given: form.deworming_date_given,
       });
     for (let i = 1; i <= 6; i++) {
       const date = ironRegimen
         ? form[
-            `${ironRegimen === "mm" ? "micronut" : "ifa"}${i}` as keyof typeof form
-          ]
+        `${ironRegimen}_visit${i}_date` as keyof typeof form
+        ]
         : "";
       const tablets = ironRegimen
         ? form[
-            `${ironRegimen === "mm" ? "mm_tabs" : "ifa_tabs"}${i}` as keyof typeof form
-          ]
+        `${ironRegimen}_visit${i}_tabs` as keyof typeof form
+        ]
         : "";
       if (ironRegimen && date)
         supplementRows.push({
@@ -1122,8 +1520,8 @@ const calculatedAgeGroup = (() => {
         });
     }
     for (let i = 1; i <= 3; i++) {
-      const date = form[`calcium${i}` as keyof typeof form];
-      const tablets = form[`calcium_tabs${i}` as keyof typeof form];
+      const date = form[`calcium_visit${i + 1}_date` as keyof typeof form];
+      const tablets = form[`calcium_visit${i + 1}_tabs` as keyof typeof form];
       if (date)
         supplementRows.push({
           maternal_care_id: maternalCareId,
@@ -1132,8 +1530,8 @@ const calculatedAgeGroup = (() => {
           date_given: date,
           tablets: asNumberOrNull(tablets),
         });
-      const postDate = form[`postifa${i}` as keyof typeof form];
-      const postTablets = form[`post_ifa_tabs${i}` as keyof typeof form];
+      const postDate = form[`postpartum_ifa_visit${i}_date` as keyof typeof form];
+      const postTablets = form[`postpartum_ifa_visit${i}_tabs` as keyof typeof form];
       if (postDate)
         supplementRows.push({
           maternal_care_id: maternalCareId,
@@ -1143,12 +1541,12 @@ const calculatedAgeGroup = (() => {
           tablets: asNumberOrNull(postTablets),
         });
     }
-    if (form.vitAdatecompleted)
+    if (form.vitamin_a_date_completed)
       supplementRows.push({
         maternal_care_id: maternalCareId,
         supplement: "vitamin_a",
         visit_no: 1,
-        date_given: form.vitAdatecompleted,
+        date_given: form.vitamin_a_date_completed,
       });
     for (const row of supplementRows)
       await insertChecked("maternal_supplements", row);
@@ -1171,65 +1569,65 @@ const calculatedAgeGroup = (() => {
     };
     addLab(
       "cbc",
-      form.cbcdate,
-      form.cbcchoice ? form.cbcchoice === "with anemia" : null,
+      form.cbc_date_screened,
+      form.cbc_result ? form.cbc_result === "with anemia" : null,
     );
     addLab(
       "gdm",
-      form.gestationaldate,
-      form.gestationalchoice ? form.gestationalchoice === "positive" : null,
+      form.gestational_diabetes_date_screened,
+      form.gestational_diabetes_result ? form.gestational_diabetes_result === "positive" : null,
     );
     addLab(
       "hepb",
-      form.hepatitisdate,
-      form.hepatitischoice ? form.hepatitischoice === "reactive" : null,
+      form.hepatitis_b_date_screened,
+      form.hepatitis_b_result ? form.hepatitis_b_result === "reactive" : null,
     );
     addLab(
       "hiv",
-      form.hivdate,
-      form.hivchoice ? form.hivchoice === "reactive" : null,
+      form.hiv_date_screened,
+      form.hiv_result ? form.hiv_result === "reactive" : null,
     );
     addLab(
       "syphilis",
-      form.syphilisdate,
-      form.syphilischoice ? form.syphilischoice === "reactive" : null,
+      form.syphilis_date_screened,
+      form.syphilis_result ? form.syphilis_result === "reactive" : null,
       {
-        confirmatory_date: orNull(form.confirmatory_date),
-        confirmatory_positive: form.confirmatorychoice
-          ? form.confirmatorychoice === "positive"
+        confirmatory_date: orNull(form.syphilis_confirmatory_date),
+        confirmatory_positive: form.syphilis_confirmatory_result
+          ? form.syphilis_confirmatory_result === "positive"
           : null,
-        treated_benzathine: form.treatment ? form.treatment === "yes" : null,
+        treated_benzathine: form.benzathine_penicillin_given ? form.benzathine_penicillin_given === "yes" : null,
       },
     );
     for (const row of labRows) await insertChecked("prenatal_labs", row);
 
-    console.log(
-      `Maternal Care saved for patient ${patientId}, record ${maternalCareId}.`,
-      { userId },
-    );
+  
     return true;
   }
 
   async function handleSaveEntry() {
-    if (!validateForm() || isSaving) return;
+    if (isSaving || !validateForm()) return;
     setIsSaving(true);
     setSaveMessage("Saving Maternal Care record...");
     try {
-      const saved = await submitFieldData();
-      if (!saved) return;
-      setForm({ ...EMPTY_FIELDS });
-      setTouched({});
-      setNotices({});
-      setSaveErrors([]);
-      setSaveMessage("Maternal Care record saved successfully.");
-      setActive(1);
+      const ok = await submitFieldData();
+      if (ok) {
+        resetForm();
+        setActive(1);
+        setSaveMessage("Maternal Care record saved successfully.");
+      } else {
+        setSaveErrors([
+          "The record could not be saved. Check the console and try again.",
+        ]);
+        setSaveMessage("Unable to complete the Maternal Care save.");
+      }
     } catch (error) {
       console.error("Maternal Care save failed:", error);
-      const message =
+      setSaveErrors([
         error instanceof Error
           ? error.message
-          : "An unexpected database error occurred.";
-      setSaveErrors([message]);
+          : "An unexpected database error occurred.",
+      ]);
       setSaveMessage(
         "Unable to complete the Maternal Care save. Check the error and database records before retrying.",
       );
@@ -1240,9 +1638,9 @@ const calculatedAgeGroup = (() => {
 
   const indicator = (
     <>
-      {/* Live missing / invalid fields indicator */}
+      {/* Live missing / invalid fields indicator, with non-blocking warnings underneath */}
       <div
-        className={`mt-3 rounded-lg border p-3 text-sm ${issues.length ? "border-red-300 bg-red-50 text-red-800" : "border-emerald-300 bg-emerald-50 text-emerald-800"}`}
+        className={`mt-3 rounded-lg border p-3 text-sm ${issues.length ? "border-red-300 bg-red-50 text-red-800" : warnings.length ? "border-amber-300 bg-amber-50 text-amber-800" : "border-emerald-300 bg-emerald-50 text-emerald-800"}`}
       >
         <p className="font-semibold">
           {issues.length
@@ -1252,9 +1650,23 @@ const calculatedAgeGroup = (() => {
         {issues.length > 0 && (
           <ul className="no-scrollbar mt-2 max-h-[40vh] list-disc space-y-1 overflow-y-auto pl-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {issues.map((issue, i) => (
-              <li key={`${i}-${issue}`}>{issue}</li>
+              <li key={`${i}-${issue.message}`}>{issue.message}</li>
             ))}
           </ul>
+        )}
+        {warnings.length > 0 && (
+          <div
+            className={`mt-3 border-t pt-2 ${issues.length ? "border-red-300" : "border-amber-300"}`}
+          >
+            <p className="font-semibold text-amber-800">
+              {warnings.length} warning(s)
+            </p>
+            <ul className="no-scrollbar mt-2 max-h-[40vh] list-disc space-y-1 overflow-y-auto pl-5 text-amber-800 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {warnings.map((warning, i) => (
+                <li key={`${i}-${warning.message}`}>{warning.message}</li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
 
@@ -1327,11 +1739,10 @@ const calculatedAgeGroup = (() => {
                   <button
                     type="button"
                     onClick={() => goTo(p.id)}
-                    className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm ${
-                      active === p.id
-                        ? "bg-pink-500 font-semibold text-white"
-                        : "text-slate-600 hover:bg-pink-300"
-                    }`}
+                    className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm ${active === p.id
+                      ? "bg-pink-500 font-semibold text-white"
+                      : "text-slate-600 hover:bg-pink-300"
+                      }`}
                   >
                     {IconComponent && (
                       <IconComponent className="h-4 w-4 shrink-0" />
@@ -1369,9 +1780,8 @@ const calculatedAgeGroup = (() => {
                     }`}
                 >
                   <span
-                    className={`flex h-7 w-7 items-center justify-center rounded-md px-2 text-xs font-semibold ${
-                      open ? "bg-white bg-opacity-20" : "bg-slate-300"
-                    }`}
+                    className={`flex h-7 w-7 items-center justify-center rounded-md px-2 text-xs font-semibold ${open ? "bg-white bg-opacity-20" : "bg-slate-300"
+                      }`}
                   >
                     {pad(p.id)}
                   </span>
@@ -1391,13 +1801,14 @@ const calculatedAgeGroup = (() => {
                         <div className="grid grid-cols-12 gap-4">
                           <Field
                             label="Date of Assessment"
+                            max={todayISO}
                             type="date"
                             className="col-span-12 sm:col-span-6 lg:col-span-2"
                             name="assessment_date"
                             value={form.assessment_date}
                             onChange={handleChange}
                           />
-                          
+
                           <div className="hidden lg:block lg:col-span-6" />
                           <Field
                             label="Last name"
@@ -1420,7 +1831,7 @@ const calculatedAgeGroup = (() => {
                             required
                           />
                           <Field
-                            label="M.I."
+                            label="Middle Name"
                             className="col-span-6 sm:col-span-2"
                             name="middle_initial"
                             value={form.middle_initial}
@@ -1432,12 +1843,15 @@ const calculatedAgeGroup = (() => {
                             label="Complete address"
                             className="col-span-12"
                             name="address"
+                            onBlur={handleBlur}
+                            error={errorFor("address")}
                             value={form.address}
                             onChange={handleChange}
                             required
                           />
                           <Field
                             label="Date of birth"
+                            max={birthDateMax()}
                             type="date"
                             className="col-span-12 sm:col-span-4 lg:col-span-2"
                             name="birth_date"
@@ -1448,6 +1862,7 @@ const calculatedAgeGroup = (() => {
 
                           <Field
                             label="LMP (Last Menstrual Period)"
+                            max={todayISO}
                             type="date"
                             className="col-span-12 sm:col-span-6 lg:col-span-3"
                             name="lmp"
@@ -1462,7 +1877,7 @@ const calculatedAgeGroup = (() => {
                             value={form.edd}
                             readOnly
                           />
-                          
+
                           <Field
                             label="Age"
                             className="col-span-4 sm:col-span-2 lg:col-span-1"
@@ -1470,7 +1885,7 @@ const calculatedAgeGroup = (() => {
                             value={calculatedAge}
                             readOnly
                           />
-                          
+
                           <Field
                             label="Height"
                             className="col-span-4 sm:col-span-2 lg:col-span-1"
@@ -1504,18 +1919,24 @@ const calculatedAgeGroup = (() => {
                             label="Gravida"
                             className="col-span-4 sm:col-span-2 lg:col-span-1"
                             name="gravida"
+                            onBlur={handleBlur}
+                            error={errorFor("gravida")}
                             value={form.gravida}
                             onChange={handleChange}
+                            onKeyDown={blockNonDigitKeys}
                             type="number"
-                            min="0"
+                            min="1"
                             step="1"
                           />
                           <Field
                             label="Parity"
                             className="col-span-4 sm:col-span-2 lg:col-span-1"
                             name="parity"
+                            onBlur={handleBlur}
+                            error={errorFor("parity")}
                             value={form.parity}
                             onChange={handleChange}
+                            onKeyDown={blockNonDigitKeys}
                             type="number"
                             min="0"
                             step="1"
@@ -1535,20 +1956,24 @@ const calculatedAgeGroup = (() => {
                             </div>
                             <Field
                               label="Visit 1 (1st tri)"
+                              max={todayISO}
                               type="date"
                               className="col-span-6 lg:col-span-3"
-                              name="visit_date1"
-                              value={form.visit_date1}
+                              name="prenatal_visit1_date"
+                              value={form.prenatal_visit1_date}
                               onChange={handleChange}
                             />
                             <div className="col-span-6 lg:col-span-2 flex items-end gap-1">
                               <Field
                                 label="Systolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="systolic1"
-                                value={form.systolic1}
+                                name="prenatal_visit1_systolic"
+                                onBlur={handleBlur}
+                                error={errorFor("prenatal_visit1_systolic")}
+                                value={form.prenatal_visit1_systolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -1558,11 +1983,14 @@ const calculatedAgeGroup = (() => {
                               </span>
                               <Field
                                 label="Diastolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="diastolic1"
-                                value={form.diastolic1}
+                                name="prenatal_visit1_diastolic"
+                                onBlur={handleBlur}
+                                error={errorFor("prenatal_visit1_diastolic")}
+                                value={form.prenatal_visit1_diastolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -1571,21 +1999,25 @@ const calculatedAgeGroup = (() => {
 
                             <Field
                               label="Visit 2 (2nd tri)"
+                              max={todayISO}
                               type="date"
                               className="col-span-6 lg:col-span-3"
-                              name="visit_date2"
-                              value={form.visit_date2}
+                              name="prenatal_visit2_date"
+                              value={form.prenatal_visit2_date}
                               onChange={handleChange}
                             />
 
                             <div className="col-span-6 lg:col-span-2 flex items-end gap-1">
                               <Field
                                 label="Systolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="systolic2"
-                                value={form.systolic2}
+                                name="prenatal_visit2_systolic"
+                                onBlur={handleBlur}
+                                error={errorFor("prenatal_visit2_systolic")}
+                                value={form.prenatal_visit2_systolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -1595,11 +2027,14 @@ const calculatedAgeGroup = (() => {
                               </span>
                               <Field
                                 label="Diastolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="diastolic2"
-                                value={form.diastolic2}
+                                name="prenatal_visit2_diastolic"
+                                onBlur={handleBlur}
+                                error={errorFor("prenatal_visit2_diastolic")}
+                                value={form.prenatal_visit2_diastolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -1608,20 +2043,24 @@ const calculatedAgeGroup = (() => {
 
                             <Field
                               label="Visit 3 (2nd tri)"
+                              max={todayISO}
                               type="date"
                               className="col-span-6 lg:col-span-3"
-                              name="visit_date3"
-                              value={form.visit_date3}
+                              name="prenatal_visit3_date"
+                              value={form.prenatal_visit3_date}
                               onChange={handleChange}
                             />
                             <div className="col-span-6 lg:col-span-2 flex items-end gap-1">
                               <Field
                                 label="Systolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="systolic3"
-                                value={form.systolic3}
+                                name="prenatal_visit3_systolic"
+                                onBlur={handleBlur}
+                                error={errorFor("prenatal_visit3_systolic")}
+                                value={form.prenatal_visit3_systolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -1631,11 +2070,14 @@ const calculatedAgeGroup = (() => {
                               </span>
                               <Field
                                 label="Diastolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="diastolic3"
-                                value={form.diastolic3}
+                                name="prenatal_visit3_diastolic"
+                                onBlur={handleBlur}
+                                error={errorFor("prenatal_visit3_diastolic")}
+                                value={form.prenatal_visit3_diastolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -1644,20 +2086,24 @@ const calculatedAgeGroup = (() => {
 
                             <Field
                               label="Visit 4 (3rd tri)"
+                              max={todayISO}
                               type="date"
                               className="col-span-6 lg:col-span-3"
-                              name="visit_date4"
-                              value={form.visit_date4}
+                              name="prenatal_visit4_date"
+                              value={form.prenatal_visit4_date}
                               onChange={handleChange}
                             />
                             <div className="col-span-6 lg:col-span-2 flex items-end gap-1">
                               <Field
                                 label="Systolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="systolic4"
-                                value={form.systolic4}
+                                name="prenatal_visit4_systolic"
+                                onBlur={handleBlur}
+                                error={errorFor("prenatal_visit4_systolic")}
+                                value={form.prenatal_visit4_systolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -1667,11 +2113,14 @@ const calculatedAgeGroup = (() => {
                               </span>
                               <Field
                                 label="Diastolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="diastolic4"
-                                value={form.diastolic4}
+                                name="prenatal_visit4_diastolic"
+                                onBlur={handleBlur}
+                                error={errorFor("prenatal_visit4_diastolic")}
+                                value={form.prenatal_visit4_diastolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -1680,20 +2129,24 @@ const calculatedAgeGroup = (() => {
 
                             <Field
                               label="Visit 5 (3rd tri)"
+                              max={todayISO}
                               type="date"
                               className="col-span-6 lg:col-span-3"
-                              name="visit_date5"
-                              value={form.visit_date5}
+                              name="prenatal_visit5_date"
+                              value={form.prenatal_visit5_date}
                               onChange={handleChange}
                             />
                             <div className="col-span-6 lg:col-span-2 flex items-end gap-1">
                               <Field
                                 label="Systolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="systolic5"
-                                value={form.systolic5}
+                                name="prenatal_visit5_systolic"
+                                onBlur={handleBlur}
+                                error={errorFor("prenatal_visit5_systolic")}
+                                value={form.prenatal_visit5_systolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -1703,11 +2156,14 @@ const calculatedAgeGroup = (() => {
                               </span>
                               <Field
                                 label="Diastolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="diastolic5"
-                                value={form.diastolic5}
+                                name="prenatal_visit5_diastolic"
+                                onBlur={handleBlur}
+                                error={errorFor("prenatal_visit5_diastolic")}
+                                value={form.prenatal_visit5_diastolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -1716,20 +2172,24 @@ const calculatedAgeGroup = (() => {
 
                             <Field
                               label="Visit 6 (3rd tri)"
+                              max={todayISO}
                               type="date"
                               className="col-span-6 lg:col-span-3"
-                              name="visit_date6"
-                              value={form.visit_date6}
+                              name="prenatal_visit6_date"
+                              value={form.prenatal_visit6_date}
                               onChange={handleChange}
                             />
                             <div className="col-span-6 lg:col-span-2 flex items-end gap-1">
                               <Field
                                 label="Systolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="systolic6"
-                                value={form.systolic6}
+                                name="prenatal_visit6_systolic"
+                                onBlur={handleBlur}
+                                error={errorFor("prenatal_visit6_systolic")}
+                                value={form.prenatal_visit6_systolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -1739,11 +2199,14 @@ const calculatedAgeGroup = (() => {
                               </span>
                               <Field
                                 label="Diastolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="diastolic6"
-                                value={form.diastolic6}
+                                name="prenatal_visit6_diastolic"
+                                onBlur={handleBlur}
+                                error={errorFor("prenatal_visit6_diastolic")}
+                                value={form.prenatal_visit6_diastolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -1752,20 +2215,24 @@ const calculatedAgeGroup = (() => {
 
                             <Field
                               label="Visit 7 (3rd tri)"
+                              max={todayISO}
                               type="date"
                               className="col-span-6 lg:col-span-3"
-                              name="visit_date7"
-                              value={form.visit_date7}
+                              name="prenatal_visit7_date"
+                              value={form.prenatal_visit7_date}
                               onChange={handleChange}
                             />
                             <div className="col-span-6 lg:col-span-2 flex items-end gap-1">
                               <Field
                                 label="Systolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="systolic7"
-                                value={form.systolic7}
+                                name="prenatal_visit7_systolic"
+                                onBlur={handleBlur}
+                                error={errorFor("prenatal_visit7_systolic")}
+                                value={form.prenatal_visit7_systolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -1775,11 +2242,14 @@ const calculatedAgeGroup = (() => {
                               </span>
                               <Field
                                 label="Diastolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="diastolic7"
-                                value={form.diastolic7}
+                                name="prenatal_visit7_diastolic"
+                                onBlur={handleBlur}
+                                error={errorFor("prenatal_visit7_diastolic")}
+                                value={form.prenatal_visit7_diastolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -1788,20 +2258,24 @@ const calculatedAgeGroup = (() => {
 
                             <Field
                               label="Visit 8 (3rd tri)"
+                              max={todayISO}
                               type="date"
                               className="col-span-6 lg:col-span-3"
-                              name="visit_date8"
-                              value={form.visit_date8}
+                              name="prenatal_visit8_date"
+                              value={form.prenatal_visit8_date}
                               onChange={handleChange}
                             />
                             <div className="col-span-6 lg:col-span-2 flex items-end gap-1">
                               <Field
                                 label="Systolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="systolic8"
-                                value={form.systolic8}
+                                name="prenatal_visit8_systolic"
+                                onBlur={handleBlur}
+                                error={errorFor("prenatal_visit8_systolic")}
+                                value={form.prenatal_visit8_systolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -1811,11 +2285,14 @@ const calculatedAgeGroup = (() => {
                               </span>
                               <Field
                                 label="Diastolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="diastolic8"
-                                value={form.diastolic8}
+                                name="prenatal_visit8_diastolic"
+                                onBlur={handleBlur}
+                                error={errorFor("prenatal_visit8_diastolic")}
+                                value={form.prenatal_visit8_diastolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -1826,11 +2303,11 @@ const calculatedAgeGroup = (() => {
                             <div className="grid grid-cols-12 md:grid-cols-12 gap-4 divide-x divide-gray-300">
                               <RadioField accent="pink"
                                 label="COMPLETED 8ANC?"
-                                name="ANC"
-                                value={form.ANC}
+                                name="prenatal_completed_8anc"
+                                value={form.prenatal_completed_8anc}
                                 className="col-span-6 lg:col-span-5"
                                 onChange={(e) =>
-                                  setForm({ ...form, ANC: e.target.value })
+                                  setForm({ ...form, prenatal_completed_8anc: e.target.value })
                                 }
                                 options={[
                                   { value: "yes", label: "yes" },
@@ -1839,13 +2316,13 @@ const calculatedAgeGroup = (() => {
                               />
                               <RadioField accent="pink"
                                 label="with elevated BP?"
-                                name="elevatedbp"
-                                value={form.elevatedbp}
+                                name="prenatal_with_elevated_bp"
+                                value={form.prenatal_with_elevated_bp}
                                 className="col-span-6 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
-                                    elevatedbp: e.target.value,
+                                    prenatal_with_elevated_bp: e.target.value,
                                   })
                                 }
                                 options={[
@@ -1856,15 +2333,15 @@ const calculatedAgeGroup = (() => {
 
                               <RadioField accent="pink"
                                 label="High BP & Referred?"
-                                name="HBPsigns"
-                                value={form.HBPsigns}
+                                name="prenatal_high_bp_referred"
+                                value={form.prenatal_high_bp_referred}
                                 className="col-span-6 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
-                                    HBPsigns: e.target.value,
-                                    HBPdate:
-                                      e.target.value === "yes" ? form.HBPdate : "",
+                                    prenatal_high_bp_referred: e.target.value,
+                                    prenatal_date_referred:
+                                      e.target.value === "yes" ? form.prenatal_date_referred : "",
                                   })
                                 }
                                 options={[
@@ -1874,25 +2351,26 @@ const calculatedAgeGroup = (() => {
                               />
                               <Field
                                 label="Date referred"
+                                max={todayISO}
                                 type="date"
-                                className={`grid grid-rows-[1fr_auto] grid-cols-1 col-span-6 lg:col-span-3 text-base transition-opacity ${form.HBPsigns !== "yes" ? "pointer-events-none select-none opacity-65" : ""}`}
-                                name="HBPdate"
-                                value={form.HBPdate}
-                                disabled={form.HBPsigns !== "yes"}
+                                className={`grid grid-rows-[1fr_auto] grid-cols-1 col-span-6 lg:col-span-3 text-base transition-opacity ${form.prenatal_high_bp_referred !== "yes" ? "pointer-events-none select-none opacity-65" : ""}`}
+                                name="prenatal_date_referred"
+                                value={form.prenatal_date_referred}
+                                disabled={form.prenatal_high_bp_referred !== "yes"}
                                 onChange={handleChange}
                               />
                               <RadioField accent="pink"
                                 label="WITH DANGER SIGNS?"
-                                name="Dangersigns"
-                                value={form.Dangersigns}
+                                name="prenatal_with_danger_signs"
+                                value={form.prenatal_with_danger_signs}
                                 className="col-span-6 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
-                                    Dangersigns: e.target.value,
-                                    Dangersigns1:
+                                    prenatal_with_danger_signs: e.target.value,
+                                    prenatal_specify_danger_sign:
                                       e.target.value === "yes"
-                                        ? form.Dangersigns1
+                                        ? form.prenatal_specify_danger_sign
                                         : "",
                                   })
                                 }
@@ -1903,18 +2381,17 @@ const calculatedAgeGroup = (() => {
                               />
                               <SelectField
                                 label="Specify danger sign"
-                                name="Dangersigns1"
-                                className={`col-span-6 lg:col-span-3 transition-opacity text-base ${
-                                  form.Dangersigns !== "yes"
-                                    ? "opacity-50 pointer-events-none select-none"
-                                    : ""
-                                }`}
-                                value={form.Dangersigns1}
-                                disabled={form.Dangersigns !== "yes"}
+                                name="prenatal_specify_danger_sign"
+                                className={`col-span-6 lg:col-span-3 transition-opacity text-base ${form.prenatal_with_danger_signs !== "yes"
+                                  ? "opacity-50 pointer-events-none select-none"
+                                  : ""
+                                  }`}
+                                value={form.prenatal_specify_danger_sign}
+                                disabled={form.prenatal_with_danger_signs !== "yes"}
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
-                                    Dangersigns1: e.target.value,
+                                    prenatal_specify_danger_sign: e.target.value,
                                   })
                                 }
                                 options={[
@@ -1934,42 +2411,43 @@ const calculatedAgeGroup = (() => {
                               />
                               <RadioField accent="pink"
                                 label="Residency Status"
-                                name="Residency"
-                                value={form.Residency}
+                                name="prenatal_residency_status"
+                                value={form.prenatal_residency_status}
                                 className="col-span-12 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
-                                    Residency: e.target.value,
-                                    Residencydate:
+                                    prenatal_residency_status: e.target.value,
+                                    prenatal_residency_date:
                                       e.target.value === "Trans-In" ||
-                                      e.target.value === "Trans-Out"
-                                        ? form.Residencydate
+                                        e.target.value === "Trans-Out"
+                                        ? form.prenatal_residency_date
                                         : "",
                                   })
                                 }
                                 options={[
                                   {
-                                    value: "Resident",
+                                    value: "A",
                                     label: "Resident",
                                   },
                                   {
-                                    value: "Trans-In",
+                                    value: "B",
                                     label: "Trans-In",
                                   },
                                   {
-                                    value: "Trans-Out",
+                                    value: "C",
                                     label: "Trans-Out",
                                   },
                                 ]}
                               />
                               <Field
                                 label="Date"
+                                max={todayISO}
                                 type="date"
-                                className={`col-span-12 lg:col-span-3 text-base transition-opacity ${form.Residency !== "Trans-In" && form.Residency !== "Trans-Out" ? "pointer-events-none select-none opacity-65" : ""}`}
-                                name="Residencydate"
-                                value={form.Residencydate}
-                                disabled={form.Residency !== "Trans-In" && form.Residency !== "Trans-Out"}
+                                className={`col-span-12 lg:col-span-3 text-base transition-opacity ${form.prenatal_residency_status !== "Trans-In" && form.prenatal_residency_status !== "Trans-Out" ? "pointer-events-none select-none opacity-65" : ""}`}
+                                name="prenatal_residency_date"
+                                value={form.prenatal_residency_date}
+                                disabled={form.prenatal_residency_status !== "Trans-In" && form.prenatal_residency_status !== "Trans-Out"}
                                 onChange={handleChange}
                               />
                               <Field
@@ -2010,42 +2488,47 @@ const calculatedAgeGroup = (() => {
                               <div className="grid grid-cols-12 gap-4">
                                 <Field
                                   label="TD 1"
+                                  max={todayISO}
                                   type="date"
                                   className="col-span-6 lg:col-span-2 text-base"
-                                  name="td1"
-                                  value={form.td1}
+                                  name="td1_date"
+                                  value={form.td1_date}
                                   onChange={handleChange}
                                 />
                                 <Field
                                   label="TD 2"
+                                  max={todayISO}
                                   type="date"
                                   className="col-span-6 lg:col-span-2 text-base"
-                                  name="td2"
-                                  value={form.td2}
+                                  name="td2_date"
+                                  value={form.td2_date}
                                   onChange={handleChange}
                                 />
                                 <Field
                                   label="TD 3"
+                                  max={todayISO}
                                   type="date"
                                   className="col-span-6 lg:col-span-2 text-base"
-                                  name="td3"
-                                  value={form.td3}
+                                  name="td3_date"
+                                  value={form.td3_date}
                                   onChange={handleChange}
                                 />
                                 <Field
                                   label="TD 4"
+                                  max={todayISO}
                                   type="date"
                                   className="col-span-6 lg:col-span-2 text-base"
-                                  name="td4"
-                                  value={form.td4}
+                                  name="td4_date"
+                                  value={form.td4_date}
                                   onChange={handleChange}
                                 />
                                 <Field
                                   label="TD 5"
+                                  max={todayISO}
                                   type="date"
                                   className="col-span-6 lg:col-span-2 text-base"
-                                  name="td5"
-                                  value={form.td5}
+                                  name="td5_date"
+                                  value={form.td5_date}
                                   onChange={handleChange}
                                 />
                               </div>
@@ -2053,6 +2536,8 @@ const calculatedAgeGroup = (() => {
                                 label="REMARKS/ACTION TAKEN"
                                 className="col-span-12"
                                 name="prenatal_remarks"
+                                onBlur={handleBlur}
+                                error={errorFor("prenatal_remarks")}
                                 value={form.prenatal_remarks}
                                 onChange={handleChange}
                               />
@@ -2066,15 +2551,15 @@ const calculatedAgeGroup = (() => {
                             <div className="grid grid-cols-12 md:grid-cols-12 gap-4">
                               <RadioField accent="pink"
                                 label="deworming tablet during 2nd trimester?"
-                                name="deworm"
-                                value={form.deworm}
+                                name="deworming_tablet_2nd_trimester"
+                                value={form.deworming_tablet_2nd_trimester}
                                 className="col-span-12 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
-                                    deworm: e.target.value,
-                                    dategiven:
-                                      e.target.value === "yes" ? form.dategiven : "",
+                                    deworming_tablet_2nd_trimester: e.target.value,
+                                    deworming_date_given:
+                                      e.target.value === "yes" ? form.deworming_date_given : "",
                                   })
                                 }
                                 options={[
@@ -2084,11 +2569,12 @@ const calculatedAgeGroup = (() => {
                               />
                               <Field
                                 label="Date Given"
+                                max={todayISO}
                                 type="date"
-                                className={`col-span-12 lg:col-span-3 text-base transition-opacity ${form.deworm !== "yes" ? "pointer-events-none select-none opacity-65" : ""}`}
-                                name="dategiven"
-                                value={form.dategiven}
-                                disabled={form.deworm !== "yes"}
+                                className={`col-span-12 lg:col-span-3 text-base transition-opacity ${form.deworming_tablet_2nd_trimester !== "yes" ? "pointer-events-none select-none opacity-65" : ""}`}
+                                name="deworming_date_given"
+                                value={form.deworming_date_given}
+                                disabled={form.deworming_tablet_2nd_trimester !== "yes"}
                                 onChange={handleChange}
                               />
                             </div>
@@ -2136,129 +2622,147 @@ const calculatedAgeGroup = (() => {
                                     label="tabs"
                                     placeholder="No."
                                     className="col-span-4 lg:col-span-1 text-base"
-                                    name="ifa_tabs1"
-                                    value={form.ifa_tabs1}
+                                    name="ifa_visit1_tabs"
+                                    value={form.ifa_visit1_tabs}
                                     onChange={handleChange}
+                                    onKeyDown={blockNonDigitKeys}
+                                    error={positiveError(form.ifa_visit1_tabs)}
                                     type="number"
                                     min="1"
                                     step="1"
                                   />
                                   <Field
                                     label="Visit 1 (1st tri)"
+                                    max={todayISO}
                                     type="date"
-                                    className="col-span-8 lg:col-span-3 text-base" 
-                                    name="ifa1"
-                                    value={form.ifa1}
+                                    className="col-span-8 lg:col-span-3 text-base"
+                                    name="ifa_visit1_date"
+                                    value={form.ifa_visit1_date}
                                     onChange={handleChange}
                                   />
                                   <Field
                                     label="tabs"
                                     placeholder="No."
                                     className="col-span-4 lg:col-span-1 text-base"
-                                    name="ifa_tabs2"
-                                    value={form.ifa_tabs2}
+                                    name="ifa_visit2_tabs"
+                                    value={form.ifa_visit2_tabs}
                                     onChange={handleChange}
+                                    onKeyDown={blockNonDigitKeys}
+                                    error={positiveError(form.ifa_visit2_tabs)}
                                     type="number"
                                     min="1"
                                     step="1"
                                   />
                                   <Field
                                     label="Visit 2 (2nd tri)"
+                                    max={todayISO}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
-                                    name="ifa2"
-                                    value={form.ifa2}
+                                    name="ifa_visit2_date"
+                                    value={form.ifa_visit2_date}
                                     onChange={handleChange}
                                   />
                                   <Field
                                     label="tabs"
                                     placeholder="No."
                                     className="col-span-4 lg:col-span-1 text-base"
-                                    name="ifa_tabs3"
-                                    value={form.ifa_tabs3}
+                                    name="ifa_visit3_tabs"
+                                    value={form.ifa_visit3_tabs}
                                     onChange={handleChange}
+                                    onKeyDown={blockNonDigitKeys}
+                                    error={positiveError(form.ifa_visit3_tabs)}
                                     type="number"
                                     min="1"
                                     step="1"
                                   />
                                   <Field
                                     label="Visit 3 (2rd tri)"
+                                    max={todayISO}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
-                                    name="ifa3"
-                                    value={form.ifa3}
+                                    name="ifa_visit3_date"
+                                    value={form.ifa_visit3_date}
                                     onChange={handleChange}
                                   />
                                   <Field
                                     label="tabs"
                                     placeholder="No."
                                     className="col-span-4 lg:col-span-1 text-base"
-                                    name="ifa_tabs4"
-                                    value={form.ifa_tabs4}
+                                    name="ifa_visit4_tabs"
+                                    value={form.ifa_visit4_tabs}
                                     onChange={handleChange}
+                                    onKeyDown={blockNonDigitKeys}
+                                    error={positiveError(form.ifa_visit4_tabs)}
                                     type="number"
                                     min="1"
                                     step="1"
                                   />
                                   <Field
                                     label="Visit 4 (3rd tri)"
-                                    type="date"
-                                    className="col-span-8 lg:col-span-3 text-base" 
-                                    name="ifa4"
-                                    value={form.ifa4}
-                                    onChange={handleChange}
-                                  />
-                                  <Field
-                                    label="tabs"
-                                    placeholder="No."
-                                    className="col-span-4 lg:col-span-1 text-base" 
-                                    name="ifa_tabs5"
-                                    value={form.ifa_tabs5}
-                                    onChange={handleChange}
-                                    type="number"
-                                    min="1"
-                                    step="1"
-                                  />
-                                  <Field
-                                    label="Visit 5 (3rd tri)"
+                                    max={todayISO}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
-                                    name="ifa5"
-                                    value={form.ifa5}
+                                    name="ifa_visit4_date"
+                                    value={form.ifa_visit4_date}
                                     onChange={handleChange}
                                   />
                                   <Field
                                     label="tabs"
                                     placeholder="No."
                                     className="col-span-4 lg:col-span-1 text-base"
-                                    name="ifa_tabs6"
-                                    value={form.ifa_tabs6}
+                                    name="ifa_visit5_tabs"
+                                    value={form.ifa_visit5_tabs}
                                     onChange={handleChange}
+                                    onKeyDown={blockNonDigitKeys}
+                                    error={positiveError(form.ifa_visit5_tabs)}
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                  />
+                                  <Field
+                                    label="Visit 5 (3rd tri)"
+                                    max={todayISO}
+                                    type="date"
+                                    className="col-span-8 lg:col-span-3 text-base"
+                                    name="ifa_visit5_date"
+                                    value={form.ifa_visit5_date}
+                                    onChange={handleChange}
+                                  />
+                                  <Field
+                                    label="tabs"
+                                    placeholder="No."
+                                    className="col-span-4 lg:col-span-1 text-base"
+                                    name="ifa_visit6_tabs"
+                                    value={form.ifa_visit6_tabs}
+                                    onChange={handleChange}
+                                    onKeyDown={blockNonDigitKeys}
+                                    error={positiveError(form.ifa_visit6_tabs)}
                                     type="number"
                                     min="1"
                                     step="1"
                                   />
                                   <Field
                                     label="Visit 6 (3rd tri)"
+                                    max={todayISO}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
-                                    name="ifa6"
-                                    value={form.ifa6}
+                                    name="ifa_visit6_date"
+                                    value={form.ifa_visit6_date}
                                     onChange={handleChange}
                                   />
                                   <RadioField accent="pink"
                                     label="ifa completed?"
-                                    name="ifacomplete"
-                                    value={form.ifacomplete}
+                                    name="ifa_completed"
+                                    value={form.ifa_completed}
                                     className="col-span-12 lg:col-span-5"
                                     onChange={(e) => {
                                       const val = e.target.value;
                                       setForm({
                                         ...form,
-                                        ifacomplete: val,
-                                        datecompleted:
+                                        ifa_completed: val,
+                                        ifa_date_completed:
                                           val === "yes"
-                                            ? form.datecompleted
+                                            ? form.ifa_date_completed
                                             : "",
                                       });
                                     }}
@@ -2269,11 +2773,12 @@ const calculatedAgeGroup = (() => {
                                   />{" "}
                                   <Field
                                     label="If yes, Date completed"
+                                    max={todayISO}
                                     type="date"
                                     className="col-span-12 lg:col-span-3 text-base"
-                                    name="datecompleted"
-                                    value={form.datecompleted}
-                                    disabled={form.ifacomplete !== "yes"}
+                                    name="ifa_date_completed"
+                                    value={form.ifa_date_completed}
+                                    disabled={form.ifa_completed !== "yes"}
                                     onChange={handleChange}
                                   />
                                 </div>
@@ -2294,20 +2799,23 @@ const calculatedAgeGroup = (() => {
                                   <Field
                                     label="tabs"
                                     placeholder="No."
-                                    className="col-span-4 lg:col-span-1 text-base" 
-                                    name="mm_tabs1"
-                                    value={form.mm_tabs1}
+                                    className="col-span-4 lg:col-span-1 text-base"
+                                    name="mm_visit1_tabs"
+                                    value={form.mm_visit1_tabs}
                                     onChange={handleChange}
+                                    onKeyDown={blockNonDigitKeys}
+                                    error={positiveError(form.mm_visit1_tabs)}
                                     type="number"
                                     min="1"
                                     step="1"
                                   />
                                   <Field
                                     label="Visit 1 (1st tri)"
+                                    max={todayISO}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
-                                    name="micronut1"
-                                    value={form.micronut1}
+                                    name="mm_visit1_date"
+                                    value={form.mm_visit1_date}
                                     onChange={handleChange}
                                   />
 
@@ -2315,19 +2823,22 @@ const calculatedAgeGroup = (() => {
                                     label="tabs"
                                     placeholder="No."
                                     className="col-span-4 lg:col-span-1 text-base"
-                                    name="mm_tabs2"
-                                    value={form.mm_tabs2}
+                                    name="mm_visit2_tabs"
+                                    value={form.mm_visit2_tabs}
                                     onChange={handleChange}
+                                    onKeyDown={blockNonDigitKeys}
+                                    error={positiveError(form.mm_visit2_tabs)}
                                     type="number"
                                     min="1"
                                     step="1"
                                   />
                                   <Field
                                     label="Visit 2 (2nd tri)"
+                                    max={todayISO}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
-                                    name="micronut2"
-                                    value={form.micronut2}
+                                    name="mm_visit2_date"
+                                    value={form.mm_visit2_date}
                                     onChange={handleChange}
                                   />
 
@@ -2335,19 +2846,22 @@ const calculatedAgeGroup = (() => {
                                     label="tabs"
                                     placeholder="No."
                                     className="col-span-4 lg:col-span-1 text-base"
-                                    name="mm_tabs3"
-                                    value={form.mm_tabs3}
+                                    name="mm_visit3_tabs"
+                                    value={form.mm_visit3_tabs}
                                     onChange={handleChange}
+                                    onKeyDown={blockNonDigitKeys}
+                                    error={positiveError(form.mm_visit3_tabs)}
                                     type="number"
                                     min="1"
                                     step="1"
                                   />
                                   <Field
                                     label="Visit 3 (2nd tri)"
+                                    max={todayISO}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
-                                    name="micronut3"
-                                    value={form.micronut3}
+                                    name="mm_visit3_date"
+                                    value={form.mm_visit3_date}
                                     onChange={handleChange}
                                   />
 
@@ -2355,19 +2869,22 @@ const calculatedAgeGroup = (() => {
                                     label="tabs"
                                     placeholder="No."
                                     className="col-span-4 lg:col-span-1 text-base"
-                                    name="mm_tabs4"
-                                    value={form.mm_tabs4}
+                                    name="mm_visit4_tabs"
+                                    value={form.mm_visit4_tabs}
                                     onChange={handleChange}
+                                    onKeyDown={blockNonDigitKeys}
+                                    error={positiveError(form.mm_visit4_tabs)}
                                     type="number"
                                     min="1"
                                     step="1"
                                   />
                                   <Field
                                     label="Visit 4 (3rd tri)"
+                                    max={todayISO}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
-                                    name="micronut4"
-                                    value={form.micronut4}
+                                    name="mm_visit4_date"
+                                    value={form.mm_visit4_date}
                                     onChange={handleChange}
                                   />
 
@@ -2375,19 +2892,22 @@ const calculatedAgeGroup = (() => {
                                     label="tabs"
                                     placeholder="No."
                                     className="col-span-4 lg:col-span-1 text-base"
-                                    name="mm_tabs5"
-                                    value={form.mm_tabs5}
+                                    name="mm_visit5_tabs"
+                                    value={form.mm_visit5_tabs}
                                     onChange={handleChange}
+                                    onKeyDown={blockNonDigitKeys}
+                                    error={positiveError(form.mm_visit5_tabs)}
                                     type="number"
                                     min="1"
                                     step="1"
                                   />
                                   <Field
                                     label="Visit 5 (3rd tri)"
+                                    max={todayISO}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
-                                    name="micronut5"
-                                    value={form.micronut5}
+                                    name="mm_visit5_date"
+                                    value={form.mm_visit5_date}
                                     onChange={handleChange}
                                   />
 
@@ -2395,35 +2915,38 @@ const calculatedAgeGroup = (() => {
                                     label="tabs"
                                     placeholder="No."
                                     className="col-span-4 lg:col-span-1 text-base"
-                                    name="mm_tabs6"
-                                    value={form.mm_tabs6}
+                                    name="mm_visit6_tabs"
+                                    value={form.mm_visit6_tabs}
                                     onChange={handleChange}
+                                    onKeyDown={blockNonDigitKeys}
+                                    error={positiveError(form.mm_visit6_tabs)}
                                     type="number"
                                     min="1"
                                     step="1"
                                   />
                                   <Field
                                     label="Visit 6 (3rd tri)"
+                                    max={todayISO}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
-                                    name="micronut6"
-                                    value={form.micronut6}
+                                    name="mm_visit6_date"
+                                    value={form.mm_visit6_date}
                                     onChange={handleChange}
                                   />
 
                                   <RadioField accent="pink"
                                     label="MM completed?"
-                                    name="Micronutcomplete"
-                                    value={form.Micronutcomplete}
+                                    name="mm_completed"
+                                    value={form.mm_completed}
                                     className="col-span-12 lg:col-span-5"
                                     onChange={(e) => {
                                       const val = e.target.value;
                                       setForm({
                                         ...form,
-                                        Micronutcomplete: val,
-                                        datecompleted1:
+                                        mm_completed: val,
+                                        mm_date_completed:
                                           val === "yes"
-                                            ? form.datecompleted1
+                                            ? form.mm_date_completed
                                             : "",
                                       });
                                     }}
@@ -2434,11 +2957,12 @@ const calculatedAgeGroup = (() => {
                                   />
                                   <Field
                                     label="If yes, Date completed"
+                                    max={todayISO}
                                     type="date"
                                     className="col-span-12 lg:col-span-3 text-base"
-                                    name="datecompleted1"
-                                    value={form.datecompleted1}
-                                    disabled={form.Micronutcomplete !== "yes"}
+                                    name="mm_date_completed"
+                                    value={form.mm_date_completed}
+                                    disabled={form.mm_completed !== "yes"}
                                     onChange={handleChange}
                                   />
                                 </div>
@@ -2460,39 +2984,22 @@ const calculatedAgeGroup = (() => {
                                 label="tabs"
                                 placeholder="No."
                                 className="col-span-4 lg:col-span-1 text-base"
-                                name="calcium_tabs1"
-                                value={form.calcium_tabs1}
+                                name="calcium_visit2_tabs"
+                                value={form.calcium_visit2_tabs}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
+                                error={positiveError(form.calcium_visit2_tabs)}
                                 type="number"
                                 min="1"
                                 step="1"
                               />
                               <Field
                                 label="Visit 2 (2nd tri)"
+                                max={todayISO}
                                 type="date"
                                 className="col-span-8 lg:col-span-3 text-base"
-                                name="calcium1"
-                                value={form.calcium1}
-                                onChange={handleChange}
-                              />
-
-                              <Field
-                                label="tabs"
-                                placeholder="No."
-                                className="col-span-4 lg:col-span-1 text-base" 
-                                name="calcium_tabs2"
-                                value={form.calcium_tabs2}
-                                onChange={handleChange}
-                                type="number"
-                                min="1"
-                                step="1"
-                              />
-                              <Field
-                                label="Visit 3 (2nd tri)"
-                                type="date"
-                                className="col-span-8 lg:col-span-3 text-base"
-                                name="calcium2"
-                                value={form.calcium2}
+                                name="calcium_visit2_date"
+                                value={form.calcium_visit2_date}
                                 onChange={handleChange}
                               />
 
@@ -2500,34 +3007,60 @@ const calculatedAgeGroup = (() => {
                                 label="tabs"
                                 placeholder="No."
                                 className="col-span-4 lg:col-span-1 text-base"
-                                name="calcium_tabs3"
-                                value={form.calcium_tabs3}
+                                name="calcium_visit3_tabs"
+                                value={form.calcium_visit3_tabs}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
+                                error={positiveError(form.calcium_visit3_tabs)}
+                                type="number"
+                                min="1"
+                                step="1"
+                              />
+                              <Field
+                                label="Visit 3 (2nd tri)"
+                                max={todayISO}
+                                type="date"
+                                className="col-span-8 lg:col-span-3 text-base"
+                                name="calcium_visit3_date"
+                                value={form.calcium_visit3_date}
+                                onChange={handleChange}
+                              />
+
+                              <Field
+                                label="tabs"
+                                placeholder="No."
+                                className="col-span-4 lg:col-span-1 text-base"
+                                name="calcium_visit4_tabs"
+                                value={form.calcium_visit4_tabs}
+                                onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
+                                error={positiveError(form.calcium_visit4_tabs)}
                                 type="number"
                                 min="1"
                                 step="1"
                               />
                               <Field
                                 label="Visit 4 (3rd tri)"
+                                max={todayISO}
                                 type="date"
                                 className="col-span-8 lg:col-span-3 text-base"
-                                name="calcium3"
-                                value={form.calcium3}
+                                name="calcium_visit4_date"
+                                value={form.calcium_visit4_date}
                                 onChange={handleChange}
                               />
 
                               <RadioField accent="pink"
                                 label="CC Completed?"
-                                name="Calciumcomplete"
-                                value={form.Calciumcomplete}
+                                name="calcium_completed"
+                                value={form.calcium_completed}
                                 className="col-span-6 lg:col-span-5"
                                 onChange={(e) => {
                                   const val = e.target.value;
                                   setForm({
                                     ...form,
-                                    Calciumcomplete: val,
-                                    datecompleted2:
-                                      val === "yes" ? form.datecompleted2 : "",
+                                    calcium_completed: val,
+                                    calcium_date_completed:
+                                      val === "yes" ? form.calcium_date_completed : "",
                                   });
                                 }}
                                 options={[
@@ -2537,11 +3070,12 @@ const calculatedAgeGroup = (() => {
                               />
                               <Field
                                 label="If yes, Date completed"
+                                max={todayISO}
                                 type="date"
                                 className="col-span-12 lg:col-span-3 text-base"
-                                name="datecompleted2"
-                                value={form.datecompleted2}
-                                disabled={form.Calciumcomplete !== "yes"}
+                                name="calcium_date_completed"
+                                value={form.calcium_date_completed}
+                                disabled={form.calcium_completed !== "yes"}
                                 onChange={handleChange}
                               />
                             </div>
@@ -2567,21 +3101,22 @@ const calculatedAgeGroup = (() => {
                                 </div>
                                 <Field
                                   label="Date screened"
+                                  max={todayISO}
                                   type="date"
                                   className="col-span-12 lg:col-span-3 text-base"
-                                  name="cbcdate"
-                                  value={form.cbcdate}
+                                  name="cbc_date_screened"
+                                  value={form.cbc_date_screened}
                                   onChange={handleChange}
                                 />
                                 <RadioField accent="pink"
                                   label="Result"
-                                  name="cbcchoice"
-                                  value={form.cbcchoice}
+                                  name="cbc_result"
+                                  value={form.cbc_result}
                                   className="col-span-12 lg:col-span-5 "
                                   onChange={(e) =>
                                     setForm({
                                       ...form,
-                                      cbcchoice: e.target.value,
+                                      cbc_result: e.target.value,
                                     })
                                   }
                                   options={[
@@ -2604,21 +3139,22 @@ const calculatedAgeGroup = (() => {
                                 </div>
                                 <Field
                                   label="Date screened"
+                                  max={todayISO}
                                   type="date"
                                   className="col-span-12 lg:col-span-3 text-base"
-                                  name="gestationaldate"
-                                  value={form.gestationaldate}
+                                  name="gestational_diabetes_date_screened"
+                                  value={form.gestational_diabetes_date_screened}
                                   onChange={handleChange}
                                 />
                                 <RadioField accent="pink"
                                   label="Result"
-                                  name="gestationalchoice"
-                                  value={form.gestationalchoice}
+                                  name="gestational_diabetes_result"
+                                  value={form.gestational_diabetes_result}
                                   className="col-span-12 lg:col-span-5"
                                   onChange={(e) =>
                                     setForm({
                                       ...form,
-                                      gestationalchoice: e.target.value,
+                                      gestational_diabetes_result: e.target.value,
                                     })
                                   }
                                   options={[
@@ -2635,21 +3171,22 @@ const calculatedAgeGroup = (() => {
                                 </div>
                                 <Field
                                   label="Date screened"
+                                  max={todayISO}
                                   type="date"
                                   className="col-span-12 lg:col-span-3 text-base"
-                                  name="hepatitisdate"
-                                  value={form.hepatitisdate}
+                                  name="hepatitis_b_date_screened"
+                                  value={form.hepatitis_b_date_screened}
                                   onChange={handleChange}
                                 />
                                 <RadioField accent="pink"
                                   label="Result"
-                                  name="hepatitischoice"
-                                  value={form.hepatitischoice}
+                                  name="hepatitis_b_result"
+                                  value={form.hepatitis_b_result}
                                   className="col-span-12 lg:col-span-5"
                                   onChange={(e) =>
                                     setForm({
                                       ...form,
-                                      hepatitischoice: e.target.value,
+                                      hepatitis_b_result: e.target.value,
                                     })
                                   }
                                   options={[
@@ -2667,21 +3204,22 @@ const calculatedAgeGroup = (() => {
                                 </div>
                                 <Field
                                   label="Date screened"
+                                  max={todayISO}
                                   type="date"
                                   className="col-span-12 lg:col-span-3 text-base"
-                                  name="hivdate"
-                                  value={form.hivdate}
+                                  name="hiv_date_screened"
+                                  value={form.hiv_date_screened}
                                   onChange={handleChange}
                                 />
                                 <RadioField accent="pink"
                                   label="Result"
-                                  name="hivchoice"
-                                  value={form.hivchoice}
+                                  name="hiv_result"
+                                  value={form.hiv_result}
                                   className="col-span-12 lg:col-span-5"
                                   onChange={(e) =>
                                     setForm({
                                       ...form,
-                                      hivchoice: e.target.value,
+                                      hiv_result: e.target.value,
                                     })
                                   }
                                   options={[
@@ -2702,22 +3240,23 @@ const calculatedAgeGroup = (() => {
 
                                 <Field
                                   label="Date screened"
+                                  max={todayISO}
                                   type="date"
                                   className="col-span-12 lg:col-span-3 text-base"
-                                  name="syphilisdate"
-                                  value={form.syphilisdate}
+                                  name="syphilis_date_screened"
+                                  value={form.syphilis_date_screened}
                                   onChange={handleChange}
                                 />
 
                                 <RadioField accent="pink"
                                   label="Result"
-                                  name="syphilischoice"
-                                  value={form.syphilischoice}
+                                  name="syphilis_result"
+                                  value={form.syphilis_result}
                                   className="col-span-12 lg:col-span-8"
                                   onChange={(e) =>
                                     setForm({
                                       ...form,
-                                      syphilischoice: e.target.value,
+                                      syphilis_result: e.target.value,
                                     })
                                   }
                                   options={[
@@ -2734,22 +3273,23 @@ const calculatedAgeGroup = (() => {
 
                                 <Field
                                   label="Date of Confirmatory"
+                                  max={todayISO}
                                   type="date"
                                   className="col-span-12 lg:col-span-3 text-base py-2"
-                                  name="confirmatory_date"
-                                  value={form.confirmatory_date}
+                                  name="syphilis_confirmatory_date"
+                                  value={form.syphilis_confirmatory_date}
                                   onChange={handleChange}
                                 />
 
                                 <RadioField accent="pink"
                                   label="Result"
-                                  name="confirmatorychoice"
-                                  value={form.confirmatorychoice}
+                                  name="syphilis_confirmatory_result"
+                                  value={form.syphilis_confirmatory_result}
                                   className="col-span-12 lg:col-span-8 lg:py-2"
                                   onChange={(e) =>
                                     setForm({
                                       ...form,
-                                      confirmatorychoice: e.target.value,
+                                      syphilis_confirmatory_result: e.target.value,
                                     })
                                   }
                                   options={[
@@ -2763,16 +3303,16 @@ const calculatedAgeGroup = (() => {
                                     },
                                   ]}
                                 />
-                                
+
                                 <RadioField accent="pink"
                                   label="Given at least 1 dose of benzathine penicillin 2.4 mU at least 30 days prior to delivery"
-                                  name="treatment"
-                                  value={form.treatment}
+                                  name="benzathine_penicillin_given"
+                                  value={form.benzathine_penicillin_given}
                                   className="col-span-12 lg:col-span-12 text-wrap"
                                   onChange={(e) =>
                                     setForm({
                                       ...form,
-                                      treatment: e.target.value,
+                                      benzathine_penicillin_given: e.target.value,
                                     })
                                   }
                                   options={[
@@ -2783,11 +3323,13 @@ const calculatedAgeGroup = (() => {
                                 <Field
                                   label="REMARKS/ACTION TAKEN"
                                   className="col-span-12 py-2"
-                                  name="delivery_remarks"
-                                  value={form.delivery_remarks}
+                                  name="lab_remarks"
+                                  onBlur={handleBlur}
+                                  error={errorFor("lab_remarks")}
+                                  value={form.lab_remarks}
                                   onChange={handleChange}
                                 />
-                                <div className= "col-span-6 "/>
+                                <div className="col-span-6 " />
                               </div>
                             </div>
                           </div>
@@ -2797,24 +3339,24 @@ const calculatedAgeGroup = (() => {
                         <div className="space-y-4">
                           <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
                             <div className="grid grid-cols-12 md:grid-cols-12 gap- divide-x divide-gray-300">
-                               <div className="col-span-12 flex flex-col gap-2">
-                              <div className="flex items-center gap-2 pb-1.5 border-b border-slate-300">
-                                <HeartHandshake className="h-6 w-6 shrink-0 text-pink-600" />
-                                <h1 className="normal-case text-base  font-bold tracking-wide text-slate-800">
-                                  Delivery and Newborn Details
-                                </h1>
-                                <br></br>
+                              <div className="col-span-12 flex flex-col gap-2">
+                                <div className="flex items-center gap-2 pb-1.5 border-b border-slate-300">
+                                  <HeartHandshake className="h-6 w-6 shrink-0 text-pink-600" />
+                                  <h1 className="normal-case text-base  font-bold tracking-wide text-slate-800">
+                                    Delivery and Newborn Details
+                                  </h1>
+                                  <br></br>
+                                </div>
                               </div>
-                            </div>
                               <RadioField accent="pink"
                                 label="Delivery Outcome"
-                                name="delOutcome"
-                                value={form.delOutcome}
+                                name="delivery_outcome"
+                                value={form.delivery_outcome}
                                 className="col-span-12 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
-                                    delOutcome: e.target.value,
+                                    delivery_outcome: e.target.value,
                                   })
                                 }
                                 options={[
@@ -2832,11 +3374,11 @@ const calculatedAgeGroup = (() => {
                               />
                               <RadioField accent="pink"
                                 label="Delivery type"
-                                name="deltype"
-                                value={form.deltype}
+                                name="delivery_type"
+                                value={form.delivery_type}
                                 className="col-span-12 lg:col-span-5"
                                 onChange={(e) =>
-                                  setForm({ ...form, deltype: e.target.value })
+                                  setForm({ ...form, delivery_type: e.target.value })
                                 }
                                 options={[
                                   {
@@ -2859,10 +3401,11 @@ const calculatedAgeGroup = (() => {
                             <div className="grid grid-cols-12 gap-4">
                               <Field
                                 label="Date Of Delivery"
+                                max={todayISO}
                                 type="date"
                                 className="col-span-12 sm:col-span-6 lg:col-span-3 text-base"
-                                name="dateofdel"
-                                value={form.dateofdel}
+                                name="date_of_delivery"
+                                value={form.date_of_delivery}
                                 onChange={handleChange}
                               />
 
@@ -2870,16 +3413,16 @@ const calculatedAgeGroup = (() => {
                                 label="Time of Delivery"
                                 type="time"
                                 className="col-span-12 sm:col-span-6 lg:col-span-3"
-                                name="timeofdel"
-                                value={form.timeofdel}
+                                name="time_of_delivery"
+                                value={form.time_of_delivery}
                                 onChange={handleChange}
                               />
 
                               <SelectField
                                 label="Sex"
                                 className="col-span-6 sm:col-span-2 lg:col-span-1"
-                                name="gender"
-                                value={form.gender}
+                                name="newborn_sex"
+                                value={form.newborn_sex}
                                 onChange={handleChange}
                                 options={[
                                   { value: "Male", label: "Male " },
@@ -2890,17 +3433,20 @@ const calculatedAgeGroup = (() => {
                               <Field
                                 label="Weight"
                                 placeholder="g"
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 className="col-span-6 sm:col-span-5 lg:col-span-2"
-                                name="birthweight"
-                                value={form.birthweight}
+                                name="newborn_weight_g"
+                                onBlur={handleBlur}
+                                error={errorFor("newborn_weight_g")}
+                                value={form.newborn_weight_g}
                                 onChange={handleChange}
                               />
 
                               <Field
                                 label="Birth Weight"
                                 className="col-span-12 sm:col-span-5 lg:col-span-2"
-                                name="weight_class"
+                                name="birth_weight_category"
                                 disabled
                                 value={calculatedBirthWeight}
                                 readOnly
@@ -2909,13 +3455,13 @@ const calculatedAgeGroup = (() => {
                               <SelectField
                                 label="Place of Delivery"
                                 className="col-span-12 sm:col-span-6 lg:col-span-3"
-                                name="pDelivery"
-                                value={form.pDelivery}
+                                name="place_of_delivery"
+                                value={form.place_of_delivery}
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
-                                    pDelivery: e.target.value,
-                                    pDeliveryType: "",
+                                    place_of_delivery: e.target.value,
+                                    facility_type: "",
                                   })
                                 }
                                 options={[
@@ -2932,58 +3478,57 @@ const calculatedAgeGroup = (() => {
 
                               <SelectField
                                 label={
-                                  form.pDelivery === "Non-health Facility"
+                                  form.place_of_delivery === "Non-health Facility"
                                     ? "Non-health Facility Type"
                                     : "Facility Type"
                                 }
-                                className={`col-span-12 sm:col-span-6 lg:col-span-3 transition-opacity ${
-                                  !form.pDelivery
-                                    ? "pointer-events-none select-none opacity-65"
-                                    : ""
-                                }`}
-                                name="pDeliveryType"
-                                value={form.pDeliveryType}
-                                disabled={!form.pDelivery}
+                                className={`col-span-12 sm:col-span-6 lg:col-span-3 transition-opacity ${!form.place_of_delivery
+                                  ? "pointer-events-none select-none opacity-65"
+                                  : ""
+                                  }`}
+                                name="facility_type"
+                                value={form.facility_type}
+                                disabled={!form.place_of_delivery}
                                 onChange={handleChange}
                                 options={
-                                  form.pDelivery === "Non-health Facility"
+                                  form.place_of_delivery === "Non-health Facility"
                                     ? [
-                                        {
-                                          value: "1 - Home",
-                                          label: "1 - Home",
-                                        },
-                                        {
-                                          value:
-                                            "2 - Others (including emergency transport)",
-                                          label:
-                                            "2 - Others (including emergency transport)",
-                                        },
-                                      ]
+                                      {
+                                        value: "1 - Home",
+                                        label: "1 - Home",
+                                      },
+                                      {
+                                        value:
+                                          "2 - Others (including emergency transport)",
+                                        label:
+                                          "2 - Others (including emergency transport)",
+                                      },
+                                    ]
                                     : [
-                                        {
-                                          value: "1 - Public",
-                                          label: "1 - Public",
-                                        },
-                                        {
-                                          value: "2 - Private",
-                                          label: "2 - Private",
-                                        },
-                                      ]
+                                      {
+                                        value: "1 - Public",
+                                        label: "1 - Public",
+                                      },
+                                      {
+                                        value: "2 - Private",
+                                        label: "2 - Private",
+                                      },
+                                    ]
                                 }
                               />
 
                               <SelectField
                                 label="Birth Attendant"
                                 className="col-span-12 sm:col-span-6 lg:col-span-3"
-                                name="birthAttendant"
-                                value={form.birthAttendant}
+                                name="birth_attendant"
+                                value={form.birth_attendant}
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
-                                    birthAttendant: e.target.value,
-                                    Otherfield:
+                                    birth_attendant: e.target.value,
+                                    other_birth_attendant:
                                       e.target.value === "Others"
-                                        ? form.Otherfield
+                                        ? form.other_birth_attendant
                                         : "",
                                   })
                                 }
@@ -2991,29 +3536,16 @@ const calculatedAgeGroup = (() => {
                                   { value: "Doctor", label: "MD - Doctor" },
                                   { value: "Nurse", label: "RN - Nurse" },
                                   { value: "Midwife", label: "MW - Midwife" },
-                                  { value: "Others", label: "O - Others" },
-                                ]}
-                              />
 
-                              <Field
-                                label="Specify Other Birth Attendant"
-                                type="text"
-                                className={`col-span-12 sm:col-span-6 lg:col-span-3 transition-opacity ${
-                                  form.birthAttendant !== "Others"
-                                    ? "pointer-events-none select-none opacity-65"
-                                    : ""
-                                }`}
-                                name="Otherfield"
-                                value={form.Otherfield}
-                                disabled={form.birthAttendant !== "Others"}
-                                onChange={handleChange}
-                                placeholder="e.g., Hilot / Traditional Birth Attendant"
+                                ]}
                               />
                             </div>
                             <Field
                               label="REMARKS/ACTION TAKEN"
                               className="col-span-12"
                               name="delivery_remarks"
+                              onBlur={handleBlur}
+                              error={errorFor("delivery_remarks")}
                               value={form.delivery_remarks}
                               onChange={handleChange}
                             />
@@ -3033,20 +3565,24 @@ const calculatedAgeGroup = (() => {
                             </div>
                             <Field
                               label="Visit 1 (within 24hrs)"
+                              max={todayISO}
                               type="date"
                               className="col-span-6 lg:col-span-3 text-base"
-                              name="postvisit_date1"
-                              value={form.postvisit_date1}
+                              name="postpartum_visit1_date"
+                              value={form.postpartum_visit1_date}
                               onChange={handleChange}
                             />
                             <div className="col-span-6 lg:col-span-2 flex items-end gap-1">
                               <Field
                                 label="Systolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="post_systolic1"
-                                value={form.post_systolic1}
+                                name="postpartum_visit1_systolic"
+                                onBlur={handleBlur}
+                                error={errorFor("postpartum_visit1_systolic")}
+                                value={form.postpartum_visit1_systolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -3056,11 +3592,14 @@ const calculatedAgeGroup = (() => {
                               </span>
                               <Field
                                 label="Diastolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="post_diastolic1"
-                                value={form.post_diastolic1}
+                                name="postpartum_visit1_diastolic"
+                                onBlur={handleBlur}
+                                error={errorFor("postpartum_visit1_diastolic")}
+                                value={form.postpartum_visit1_diastolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -3069,21 +3608,25 @@ const calculatedAgeGroup = (() => {
 
                             <Field
                               label="Visit 2 (on day 3)"
+                              max={todayISO}
                               type="date"
                               className="col-span-6 lg:col-span-3 text-base"
-                              name="postvisit_date2"
-                              value={form.postvisit_date2}
+                              name="postpartum_visit2_date"
+                              value={form.postpartum_visit2_date}
                               onChange={handleChange}
                             />
 
                             <div className="col-span-6 lg:col-span-2 flex items-end gap-1">
                               <Field
                                 label="Systolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="post_systolic2"
-                                value={form.post_systolic2}
+                                name="postpartum_visit2_systolic"
+                                onBlur={handleBlur}
+                                error={errorFor("postpartum_visit2_systolic")}
+                                value={form.postpartum_visit2_systolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -3093,11 +3636,14 @@ const calculatedAgeGroup = (() => {
                               </span>
                               <Field
                                 label="Diastolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="post_diastolic2"
-                                value={form.post_diastolic2}
+                                name="postpartum_visit2_diastolic"
+                                onBlur={handleBlur}
+                                error={errorFor("postpartum_visit2_diastolic")}
+                                value={form.postpartum_visit2_diastolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -3106,20 +3652,24 @@ const calculatedAgeGroup = (() => {
 
                             <Field
                               label="Visit 3 (b/w 7-14 days)"
+                              max={todayISO}
                               type="date"
                               className="col-span-6 lg:col-span-3 text-base"
-                              name="postvisit_date3"
-                              value={form.postvisit_date3}
+                              name="postpartum_visit3_date"
+                              value={form.postpartum_visit3_date}
                               onChange={handleChange}
                             />
                             <div className="col-span-6 lg:col-span-2 flex items-end gap-1">
                               <Field
                                 label="Systolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="post_systolic3"
-                                value={form.post_systolic3}
+                                name="postpartum_visit3_systolic"
+                                onBlur={handleBlur}
+                                error={errorFor("postpartum_visit3_systolic")}
+                                value={form.postpartum_visit3_systolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -3129,11 +3679,14 @@ const calculatedAgeGroup = (() => {
                               </span>
                               <Field
                                 label="Diastolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="post_diastolic3"
-                                value={form.post_diastolic3}
+                                name="postpartum_visit3_diastolic"
+                                onBlur={handleBlur}
+                                error={errorFor("postpartum_visit3_diastolic")}
+                                value={form.postpartum_visit3_diastolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -3142,20 +3695,24 @@ const calculatedAgeGroup = (() => {
 
                             <Field
                               label="Visit 4 (6 weeks after birth)"
+                              max={todayISO}
                               type="date"
                               className="col-span-6 lg:col-span-3 text-base"
-                              name="postvisit_date4"
-                              value={form.postvisit_date4}
+                              name="postpartum_visit4_date"
+                              value={form.postpartum_visit4_date}
                               onChange={handleChange}
                             />
                             <div className="col-span-6 lg:col-span-2 flex items-end gap-1">
                               <Field
                                 label="Systolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="post_systolic4"
-                                value={form.post_systolic4}
+                                name="postpartum_visit4_systolic"
+                                onBlur={handleBlur}
+                                error={errorFor("postpartum_visit4_systolic")}
+                                value={form.postpartum_visit4_systolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -3165,11 +3722,14 @@ const calculatedAgeGroup = (() => {
                               </span>
                               <Field
                                 label="Diastolic"
-                                placeholder="BP"
+                                placeholder="mmHg"
                                 className="w-full min-w-0"
-                                name="post_diastolic4"
-                                value={form.post_diastolic4}
+                                name="postpartum_visit4_diastolic"
+                                onBlur={handleBlur}
+                                error={errorFor("postpartum_visit4_diastolic")}
+                                value={form.postpartum_visit4_diastolic}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
                                 type="number"
                                 min="1"
                                 step="1"
@@ -3180,11 +3740,11 @@ const calculatedAgeGroup = (() => {
                             <div className="grid grid-cols-12 md:grid-cols-12 gap-4 divide-x divide-gray-300">
                               <RadioField accent="pink"
                                 label="COMPLETED 8ANC?"
-                                name="postANC"
-                                value={form.postANC}
+                                name="postpartum_completed_8anc"
+                                value={form.postpartum_completed_8anc}
                                 className="col-span-6 lg:col-span-5"
                                 onChange={(e) =>
-                                  setForm({ ...form, postANC: e.target.value })
+                                  setForm({ ...form, postpartum_completed_8anc: e.target.value })
                                 }
                                 options={[
                                   { value: "yes", label: "yes" },
@@ -3193,13 +3753,13 @@ const calculatedAgeGroup = (() => {
                               />
                               <RadioField accent="pink"
                                 label="with elevated BP?"
-                                name="postelevatedbp"
-                                value={form.postelevatedbp}
+                                name="postpartum_with_elevated_bp"
+                                value={form.postpartum_with_elevated_bp}
                                 className="col-span-6 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
-                                    postelevatedbp: e.target.value,
+                                    postpartum_with_elevated_bp: e.target.value,
                                   })
                                 }
                                 options={[
@@ -3209,16 +3769,16 @@ const calculatedAgeGroup = (() => {
                               />
                               <RadioField accent="pink"
                                 label="HIGH BP & REFERRED?"
-                                name="postHBPsigns"
-                                value={form.postHBPsigns}
+                                name="postpartum_high_bp_referred"
+                                value={form.postpartum_high_bp_referred}
                                 className="col-span-6 lg:col-span-5"
                                 onChange={(e) => {
                                   setForm({
                                     ...form,
-                                    postHBPsigns: e.target.value,
-                    postHBPdate:
-                      e.target.value === "yes" ? form.postHBPdate : "",
-                  });
+                                    postpartum_high_bp_referred: e.target.value,
+                                    postpartum_date_referred:
+                                      e.target.value === "yes" ? form.postpartum_date_referred : "",
+                                  });
                                 }}
                                 options={[
                                   { value: "yes", label: "yes" },
@@ -3227,25 +3787,26 @@ const calculatedAgeGroup = (() => {
                               />
                               <Field
                                 label="Date referred"
+                                max={todayISO}
                                 type="date"
-                                className={`grid grid-rows-[1fr_auto] grid-cols-1 col-span-6 lg:col-span-3 text-base transition-opacity ${form.postHBPsigns !== "yes" ? "pointer-events-none select-none opacity-65" : ""}`}
-                                name="postHBPdate"
-                                value={form.postHBPdate}
-                                disabled={form.postHBPsigns !== "yes"}
+                                className={`grid grid-rows-[1fr_auto] grid-cols-1 col-span-6 lg:col-span-3 text-base transition-opacity ${form.postpartum_high_bp_referred !== "yes" ? "pointer-events-none select-none opacity-65" : ""}`}
+                                name="postpartum_date_referred"
+                                value={form.postpartum_date_referred}
+                                disabled={form.postpartum_high_bp_referred !== "yes"}
                                 onChange={handleChange}
                               />
                               <RadioField accent="pink"
                                 label="WITH DANGER SIGNS?"
-                                name="postDangersigns"
-                                value={form.postDangersigns}
+                                name="postpartum_with_danger_signs"
+                                value={form.postpartum_with_danger_signs}
                                 className="col-span-6 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
-                                    postDangersigns: e.target.value,
-                                    postDangersigns1:
+                                    postpartum_with_danger_signs: e.target.value,
+                                    postpartum_specify_danger_sign:
                                       e.target.value === "yes"
-                                        ? form.postDangersigns1
+                                        ? form.postpartum_specify_danger_sign
                                         : "",
                                   })
                                 }
@@ -3256,18 +3817,17 @@ const calculatedAgeGroup = (() => {
                               />
                               <SelectField
                                 label="Specify Danger Signs"
-                                name="postDangersigns1"
-                                value={form.postDangersigns1}
-                                className={`col-span-6 lg:col-span-3 transition-opacity text-base ${
-                                  form.postDangersigns !== "yes"
-                                    ? "opacity-50 pointer-events-none select-none"
-                                    : ""
-                                }`}
-                                disabled={form.postDangersigns !== "yes"}
+                                name="postpartum_specify_danger_sign"
+                                value={form.postpartum_specify_danger_sign}
+                                className={`col-span-6 lg:col-span-3 transition-opacity text-base ${form.postpartum_with_danger_signs !== "yes"
+                                  ? "opacity-50 pointer-events-none select-none"
+                                  : ""
+                                  }`}
+                                disabled={form.postpartum_with_danger_signs !== "yes"}
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
-                                    postDangersigns1: e.target.value,
+                                    postpartum_specify_danger_sign: e.target.value,
                                   })
                                 }
                                 options={[
@@ -3287,42 +3847,43 @@ const calculatedAgeGroup = (() => {
                               />
                               <RadioField accent="pink"
                                 label="Residency Status"
-                                name="postResidency"
-                                value={form.postResidency}
+                                name="postpartum_residency_status"
+                                value={form.postpartum_residency_status}
                                 className="col-span-12 lg:col-span-5"
                                 onChange={(e) =>
                                   setForm({
                                     ...form,
-                                    postResidency: e.target.value,
-                                    postResidencydate:
+                                    postpartum_residency_status: e.target.value,
+                                    postpartum_residency_date:
                                       e.target.value === "Trans-In" ||
-                                      e.target.value === "Trans-Out"
-                                        ? form.postResidencydate
+                                        e.target.value === "Trans-Out"
+                                        ? form.postpartum_residency_date
                                         : "",
                                   })
                                 }
                                 options={[
                                   {
-                                    value: "Resident",
+                                    value: "A",
                                     label: "Resident",
                                   },
                                   {
-                                    value: "Trans-In",
+                                    value: "B",
                                     label: "Trans-In",
                                   },
                                   {
-                                    value: "Trans-Out",
+                                    value: "C",
                                     label: "Trans-Out",
                                   },
                                 ]}
                               />
                               <Field
                                 label="Date"
+                                max={todayISO}
                                 type="date"
-                                className={`col-span-12 lg:col-span-3 text-base transition-opacity ${form.postResidency !== "Trans-In" && form.postResidency !== "Trans-Out" ? "pointer-events-none select-none opacity-65" : ""}`}
-                                name="postResidencydate"
-                                value={form.postResidencydate}
-                                disabled={form.postResidency !== "Trans-In" && form.postResidency !== "Trans-Out"}
+                                className={`col-span-12 lg:col-span-3 text-base transition-opacity ${form.postpartum_residency_status !== "Trans-In" && form.postpartum_residency_status !== "Trans-Out" ? "pointer-events-none select-none opacity-65" : ""}`}
+                                name="postpartum_residency_date"
+                                value={form.postpartum_residency_date}
+                                disabled={form.postpartum_residency_status !== "Trans-In" && form.postpartum_residency_status !== "Trans-Out"}
                                 onChange={handleChange}
                               />
                             </div>
@@ -3342,72 +3903,81 @@ const calculatedAgeGroup = (() => {
                                 label="tabs"
                                 placeholder="No."
                                 className="col-span-3 lg:col-span-1 text-base "
-                                name="post_ifa_tabs1"
-                                value={form.post_ifa_tabs1}
+                                name="postpartum_ifa_visit1_tabs"
+                                value={form.postpartum_ifa_visit1_tabs}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
+                                error={positiveError(form.postpartum_ifa_visit1_tabs)}
                                 type="number"
                                 min="1"
                                 step="1"
                               />
                               <Field
                                 label="Visit 1"
+                                max={todayISO}
                                 type="date"
                                 className="col-span-8 lg:col-span-3 text-base"
-                                name="postifa1"
-                                value={form.postifa1}
+                                name="postpartum_ifa_visit1_date"
+                                value={form.postpartum_ifa_visit1_date}
                                 onChange={handleChange}
                               />
                               <Field
                                 label="tabs"
                                 placeholder="No."
                                 className="col-span-3 lg:col-span-1 text-base"
-                                name="post_ifa_tabs2"
-                                value={form.post_ifa_tabs2}
+                                name="postpartum_ifa_visit2_tabs"
+                                value={form.postpartum_ifa_visit2_tabs}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
+                                error={positiveError(form.postpartum_ifa_visit2_tabs)}
                                 type="number"
                                 min="1"
                                 step="1"
                               />
                               <Field
                                 label="Visit 2"
+                                max={todayISO}
                                 type="date"
                                 className="col-span-8 lg:col-span-3 text-base"
-                                name="postifa2"
-                                value={form.postifa2}
+                                name="postpartum_ifa_visit2_date"
+                                value={form.postpartum_ifa_visit2_date}
                                 onChange={handleChange}
                               />
                               <Field
                                 label="tabs"
                                 placeholder="No."
                                 className="col-span-3 lg:col-span-1 text-base"
-                                name="post_ifa_tabs3"
-                                value={form.post_ifa_tabs3}
+                                name="postpartum_ifa_visit3_tabs"
+                                value={form.postpartum_ifa_visit3_tabs}
                                 onChange={handleChange}
+                                onKeyDown={blockNonDigitKeys}
+                                error={positiveError(form.postpartum_ifa_visit3_tabs)}
                                 type="number"
                                 min="1"
                                 step="1"
                               />
                               <Field
                                 label="Visit 3"
+                                max={todayISO}
                                 type="date"
                                 className="col-span-8 lg:col-span-3 text-base"
-                                name="postifa3"
-                                value={form.postifa3}
+                                name="postpartum_ifa_visit3_date"
+                                value={form.postpartum_ifa_visit3_date}
                                 onChange={handleChange}
                               />
                               <RadioField accent="pink"
                                 label="ifa completed?"
-                                name="postifacomplete"
-                                value={form.postifacomplete}
+                                name="postpartum_ifa_completed"
+                                value={form.postpartum_ifa_completed}
                                 className="col-span-12 lg:col-span-5"
                                 onChange={(e) => {
                                   const val = e.target.value;
                                   setForm({
                                     ...form,
-                                    postifacomplete: val,
-                                    postdatecompleted:
+                                    postpartum_ifa_completed: val,
+                                    postpartum_ifa_date_completed:
                                       val === "yes"
-                                        ? form.postdatecompleted
+                                        ? form.postpartum_ifa_date_completed
                                         : "",
                                   });
                                 }}
@@ -3418,26 +3988,27 @@ const calculatedAgeGroup = (() => {
                               />{" "}
                               <Field
                                 label="If yes, Date completed"
+                                max={todayISO}
                                 type="date"
                                 className="col-span-12 lg:col-span-3 text-base"
-                                name="postdatecompleted"
-                                value={form.postdatecompleted}
-                                disabled={form.postifacomplete !== "yes"}
+                                name="postpartum_ifa_date_completed"
+                                value={form.postpartum_ifa_date_completed}
+                                disabled={form.postpartum_ifa_completed !== "yes"}
                                 onChange={handleChange}
                               />
                               <RadioField accent="pink"
                                 label="Completed 200,000 I.U of Vitamin A Supplementation?"
-                                name="vitAcomplete"
-                                value={form.vitAcomplete}
+                                name="vitamin_a_completed"
+                                value={form.vitamin_a_completed}
                                 className="col-span-12 lg:col-span-5"
                                 onChange={(e) => {
                                   const val = e.target.value;
                                   setForm({
                                     ...form,
-                                    vitAcomplete: val,
-                                    vitAdatecompleted:
+                                    vitamin_a_completed: val,
+                                    vitamin_a_date_completed:
                                       val === "yes"
-                                        ? form.vitAdatecompleted
+                                        ? form.vitamin_a_date_completed
                                         : "",
                                   });
                                 }}
@@ -3448,11 +4019,12 @@ const calculatedAgeGroup = (() => {
                               />{" "}
                               <Field
                                 label="If yes, Date completed"
+                                max={todayISO}
                                 type="date"
                                 className="col-span-12 lg:col-span-3 text-base"
-                                name="vitAdatecompleted"
-                                value={form.vitAdatecompleted}
-                                disabled={form.vitAcomplete !== "yes"}
+                                name="vitamin_a_date_completed"
+                                value={form.vitamin_a_date_completed}
+                                disabled={form.vitamin_a_completed !== "yes"}
                                 onChange={handleChange}
                               />
                             </div>
@@ -3460,6 +4032,8 @@ const calculatedAgeGroup = (() => {
                               label="REMARKS/ACTION TAKEN"
                               className="col-span-12"
                               name="postpartum_remarks"
+                              onBlur={handleBlur}
+                              error={errorFor("postpartum_remarks")}
                               value={form.postpartum_remarks}
                               onChange={handleChange}
                             />
@@ -3477,13 +4051,7 @@ const calculatedAgeGroup = (() => {
         <footer className="flex items-center justify-between border-t border-[#e2ded2] px-6 py-4">
           <button
             className="rounded-lg border px-4 py-2 text-sm font-medium bg-pink-500 text-white hover:bg-pink-700"
-            onClick={() => {
-              setForm({ ...EMPTY_FIELDS });
-              setTouched({});
-              setNotices({});
-              setSaveErrors([]);
-              setSaveMessage("");
-            }}
+            onClick={resetForm}
           >
             Clear form
           </button>

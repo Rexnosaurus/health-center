@@ -83,11 +83,93 @@ type Issue = { part: number; message: string };
 const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
 // Runs on every keystroke: strips characters that are never allowed.
+const NAME_MAX_LENGTH = 50;
+
+// Names: letters (accented ones too, e.g. ñ), spaces, hyphens, apostrophes and periods.
+// Digits, brackets and other symbols are removed as they are typed.
 const sanitizeName = (raw: string): Sanitized => {
-	const value = raw.replace(/\d/g, "");
-	return value !== raw
-		? { value, notice: "Numbers are not allowed in names." }
-		: { value };
+	const value = raw
+		.replace(/[^\p{L}\p{M} '’-]/gu, "")
+		.replace(/^[\s.'’-]+/, "") // cannot start with a space or punctuation
+		.replace(/\s{2,}/g, " ") // single spaces only
+		.replace(/([.'’-])\1+/g, "$1") // no doubled punctuation ("--", "..", "''")
+		.slice(0, NAME_MAX_LENGTH);
+	if (/[^\p{L}\p{M} .'’-]/u.test(raw))
+		return {
+			value,
+			notice:
+				"Only letters, spaces, hyphens, apostrophes and periods are allowed in names.",
+		};
+	if (raw.length > NAME_MAX_LENGTH)
+		return { value, notice: `Names are limited to ${NAME_MAX_LENGTH} characters.` };
+	return { value };
+};
+
+// Addresses: letters, numbers, spaces and , . - ' # / ( ) & : ;
+const ADDRESS_MAX_LENGTH = 200;
+const ADDRESS_ILLEGAL = /[^\p{L}\p{M}\p{N} ,.'’#/()&:;-]/u;
+const sanitizeAddress = (raw: string): Sanitized => {
+	const value = raw
+		.replace(/[^\p{L}\p{M}\p{N} ,.'’#/()&:;-]/gu, "")
+		.replace(/^\s+/, "")
+		.replace(/\s{2,}/g, " ")
+		.slice(0, ADDRESS_MAX_LENGTH);
+	if (ADDRESS_ILLEGAL.test(raw))
+		return {
+			value,
+			notice: "Addresses cannot contain symbols such as [ ] { } < > | \\ ^ ~ @ $ % *.",
+		};
+	if (raw.length > ADDRESS_MAX_LENGTH)
+		return { value, notice: `Addresses are limited to ${ADDRESS_MAX_LENGTH} characters.` };
+	return { value };
+};
+
+// Name rules shared by every name field (shown once the user leaves the field).
+const checkName = (v: string, label: string): Check => {
+	if (!/\p{L}/u.test(v))
+		return { message: `${label} must contain at least one letter.`, soft: true };
+	if (/[-'’]$/.test(v.trim()))
+		return { message: `${label} cannot end with a hyphen or apostrophe.`, soft: true };
+	return null;
+};
+
+const checkAddress = (v: string): Check => {
+	if (!/\p{L}/u.test(v))
+		return { message: "Address must contain letters, not just numbers or symbols.", soft: true };
+	if (v.trim().length < 5)
+		return { message: "Enter the complete address.", soft: true };
+	return null;
+};
+
+// Gravida counts the current pregnancy, so it starts at 1: 0 is clamped up to 1.
+const sanitizeGravida = (raw: string): Sanitized => {
+	const digits = raw.replace(/\D/g, "").slice(0, 2);
+	if (digits === "") return { value: "" };
+	const n = Number(digits);
+	if (n < 1)
+		return { value: "1", notice: "Gravida starts at 1 (it includes the current pregnancy)." };
+	return { value: String(n) };
+};
+
+// Parity can be 0 (no previous birth past viability).
+const sanitizeParity = (raw: string): Sanitized => {
+	const digits = raw.replace(/\D/g, "").slice(0, 2);
+	return { value: digits === "" ? "" : String(Number(digits)) };
+};
+
+// Free-text remarks: no markup or bracket characters, no control characters.
+const REMARKS_MAX_LENGTH = 500;
+const sanitizeRemarks = (raw: string): Sanitized => {
+	const value = raw
+		.replace(/[<>{}[\]\\|^~`\u0000-\u001F]/g, "")
+		.replace(/^\s+/, "")
+		.replace(/\s{2,}/g, " ")
+		.slice(0, REMARKS_MAX_LENGTH);
+	if (/[<>{}[\]\\|^~`]/.test(raw))
+		return { value, notice: "Remarks cannot contain < > { } [ ] \\ | ^ ~ or `." };
+	if (raw.length > REMARKS_MAX_LENGTH)
+		return { value, notice: `Remarks are limited to ${REMARKS_MAX_LENGTH} characters.` };
+	return { value };
 };
 
 const sanitizeHeight = (raw: string): Sanitized => {
@@ -111,8 +193,8 @@ const sanitizeWeight = (raw: string): Sanitized => {
 
 // Whole, non-negative numbers (BP readings, tablet counts, gravida, parity,
 // birth weight): digits only, no leading zeros.
-const sanitizeWholeNumber = (raw: string): Sanitized => ({
-	value: raw.replace(/\D/g, "").replace(/^0+(?=\d)/, ""),
+const sanitizeWholeNumber = (raw: string, maxLength = 3): Sanitized => ({
+	value: raw.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, maxLength),
 });
 
 // Calcium Carbonate starts at the 2nd prenatal visit, so its fields are named after the
@@ -120,8 +202,6 @@ const sanitizeWholeNumber = (raw: string): Sanitized => ({
 const CALCIUM_VISITS = [2, 3, 4];
 
 const WHOLE_NUMBER_FIELDS = [
-	"gravida",
-	"parity",
 	"newborn_weight_g",
 	...range(8).flatMap((n) => [`prenatal_visit${n}_systolic`, `prenatal_visit${n}_diastolic`]),
 	...range(4).flatMap((n) => [`postpartum_visit${n}_systolic`, `postpartum_visit${n}_diastolic`]),
@@ -135,19 +215,59 @@ const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
 	last_name: sanitizeName,
 	first_name: sanitizeName,
 	middle_initial: sanitizeName,
+	address: sanitizeAddress,
 	height_cm: sanitizeHeight,
 	weight_kg: sanitizeWeight,
+	gravida: sanitizeGravida,
+	parity: sanitizeParity,
+	// Birth weight is at most 4 digits (grams); BP readings and tablet counts at most 3.
 	...Object.fromEntries(
-		WHOLE_NUMBER_FIELDS.map((name) => [name, sanitizeWholeNumber]),
+		WHOLE_NUMBER_FIELDS.map((name) => [
+			name,
+			(raw: string) =>
+				sanitizeWholeNumber(raw, name === "newborn_weight_g" ? 4 : 3),
+		]),
+	),
+	...Object.fromEntries(
+		[
+			"prenatal_remarks",
+			"lab_remarks",
+			"delivery_remarks",
+			"postpartum_remarks",
+		].map((name) => [name, sanitizeRemarks]),
 	),
 };
+
+// Free-text fields get their leading/trailing spaces trimmed when the user leaves them.
+const TRIM_ON_BLUR = new Set<string>([
+	"last_name",
+	"first_name",
+	"middle_initial",
+	"address",
+	"prenatal_remarks",
+	"lab_remarks",
+	"delivery_remarks",
+	"postpartum_remarks",
+]);
 
 // Rule checks on the current value. `soft` errors only show once the user
 // leaves the field, because the value may still be on its way to being valid
 // (e.g. typing "1" on the way to "150").
-function checkField(name: string, v: string): Check {
+function checkField(
+	name: string,
+	v: string,
+	ctx?: Record<string, string>,
+): Check {
 	if (!v) return null;
 	switch (name) {
+		case "last_name":
+			return checkName(v, "Last name");
+		case "first_name":
+			return checkName(v, "First name");
+		case "middle_initial":
+			return checkName(v, "Middle name");
+		case "address":
+			return checkAddress(v);
 		case "height_cm": {
 			const n = Number(v);
 			if (n > 270) return { message: "Height must be between 81 and 270 cm." };
@@ -159,15 +279,60 @@ function checkField(name: string, v: string): Check {
 			const n = Number(v);
 			if (Number.isNaN(n))
 				return { message: "Enter a valid number.", soft: true };
+			if (n > 300) return { message: "Weight must be between 30 and 300 kg." };
 			if (n <= 30)
 				return { message: "Weight must be above 30 kg.", soft: true };
 			return null;
 		}
+		case "gravida": {
+			const n = Number(v);
+			if (n < 1) return { message: "Gravida must be at least 1." };
+			if (n > 20) return { message: "Gravida cannot be greater than 20." };
+			return null;
+		}
+		case "parity": {
+			const n = Number(v);
+			if (n > 20) return { message: "Parity cannot be greater than 20." };
+			if (ctx?.gravida && n > Number(ctx.gravida))
+				return { message: "Parity cannot be greater than gravida.", soft: true };
+			return null;
+		}
+		case "newborn_weight_g": {
+			const n = Number(v);
+			if (n > 8000)
+				return { message: "Birth weight must be 100 to 8,000 g." };
+			if (n < 100)
+				return { message: "Birth weight must be 100 to 8,000 g.", soft: true };
+			return null;
+		}
+	}
+	// Blood pressure readings (prenatal and postpartum visits).
+	if (name.endsWith("_systolic")) {
+		const n = Number(v);
+		if (n > 300) return { message: "Systolic must be 50 to 300 mmHg." };
+		if (n < 50) return { message: "Systolic must be 50 to 300 mmHg.", soft: true };
+		return null;
+	}
+	if (name.endsWith("_diastolic")) {
+		const n = Number(v);
+		if (n > 200) return { message: "Diastolic must be 30 to 200 mmHg." };
+		if (n < 30) return { message: "Diastolic must be 30 to 200 mmHg.", soft: true };
+		const sys = Number(ctx?.[name.replace("_diastolic", "_systolic")]);
+		if (sys && n >= sys)
+			return { message: "Diastolic must be lower than systolic.", soft: true };
+		return null;
 	}
 	return null;
 }
 
-const CHECKED_FIELDS = ["height_cm", "weight_kg"] as const;
+const CHECKED_FIELDS = [
+	"last_name",
+	"first_name",
+	"middle_initial",
+	"address",
+	"height_cm",
+	"weight_kg",
+] as const;
 
 // Inline error for "number must be greater than 0" fields.
 const positiveError = (v: string) =>
@@ -441,11 +606,12 @@ const getInitialFields = (): typeof EMPTY_FIELDS => ({
 });
 
 const FIELD_LABELS: Partial<Record<keyof typeof EMPTY_FIELDS, string>> = {
-	last_name: "Last name",
-	first_name: "First name",
-	address: "Complete address",
-	birth_date: "Date of birth",
-	sex: "Sex",
+	last_name: "Last Name",
+	first_name: "First Name",
+	address: "Complete Address",
+	birth_date: "Date of Birth",
+	prenatal_residency_status: "Prenatal Residency Status",
+	iron_regimen: "Iron Regimen"
 };
 
 export default function AddPatientMaternalCare() {
@@ -460,12 +626,24 @@ export default function AddPatientMaternalCare() {
 
 	// Set after mount so server and client render the same markup.
 	const [d, setD] = useState<Date>();
+
 	useEffect(() => {
-		startTransition(() => setD(new Date()));
+		const now = new Date();
+		startTransition(() => {
+			setD(now);
+		});
 	}, []);
+
 	const todayISO = d
 		? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
 		: undefined;
+
+	const birthDateMax = () => {
+		if(!d) return;
+        const dCopy = new Date(d);
+        dCopy?.setFullYear(dCopy.getFullYear() - 10);
+        return `${dCopy.getFullYear()}-${String(dCopy.getMonth() + 1).padStart(2, "0")}-${String(dCopy.getDate()).padStart(2, "0")}`
+    }
 
 	function handleChange(
 		e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
@@ -541,11 +719,16 @@ export default function AddPatientMaternalCare() {
 		const { name } = e.target;
 		setTouched((prev) => ({ ...prev, [name]: true }));
 		setNotices((prev) => ({ ...prev, [name]: "" }));
+		if (TRIM_ON_BLUR.has(name)) {
+			const trimmed = e.target.value.trim();
+			if (trimmed !== e.target.value)
+				setForm((prev) => ({ ...prev, [name]: trimmed }));
+		}
 	}
 
 	function errorFor(name: keyof typeof EMPTY_FIELDS): string {
 		if (notices[name]) return notices[name];
-		const check = checkField(name, form[name]);
+		const check = checkField(name, form[name], form);
 		if (!check) return "";
 		return !check.soft || touched[name] ? check.message : "";
 	}
@@ -688,6 +871,10 @@ export default function AddPatientMaternalCare() {
 		const dob = parseLocalDate(form.birth_date);
 		if (dob && dob > today) add(1, "Date of birth cannot be in the future.");
 		if (dob && !calculatedAge) add(1, "Date of birth is invalid.");
+		if (calculatedAge && Number(calculatedAge) < 10)
+			add(1, "Client must be at least 10 years old.");
+		if (calculatedAge && Number(calculatedAge) > 110)
+			add(1, "Date of birth is not plausible (age over 110).");
 		const lmpDate = parseLocalDate(form.lmp);
 		const eddDate = parseLocalDate(form.edd);
 		if (lmpDate && lmpDate > today) add(1, "LMP cannot be in the future.");
@@ -704,19 +891,16 @@ export default function AddPatientMaternalCare() {
 		}
 
 		const wholeNumber = (value: string) => /^\d+$/.test(value);
-		for (const [key, label] of [
-			["gravida", "Gravida"],
-			["parity", "Parity"],
+		for (const [key, label, min] of [
+			["gravida", "Gravida", 1],
+			["parity", "Parity", 0],
 		] as const) {
 			const value = form[key];
-			if (
-				value &&
-				(!wholeNumber(value) || Number(value) < (key === "gravida" ? 1 : 0))
-			)
-				add(
-					1,
-					`${label} must be a ${key === "gravida" ? "positive" : "non-negative"} whole number.`,
-				);
+			if (!value) continue;
+			if (!wholeNumber(value) || Number(value) < min)
+				add(1, `${label} must be a whole number of ${min} or more.`);
+			else if (Number(value) > 20)
+				add(1, `${label} cannot be greater than 20.`);
 		}
 		if (
 			form.gravida &&
@@ -725,7 +909,7 @@ export default function AddPatientMaternalCare() {
 		)
 			add(1, "Parity cannot be greater than gravida.");
 		for (const name of CHECKED_FIELDS) {
-			const check = checkField(name, form[name]);
+			const check = checkField(name, form[name], form);
 			if (check) add(1, check.message);
 		}
 
@@ -763,6 +947,10 @@ export default function AddPatientMaternalCare() {
 						`${label}: ${n} must be a whole number from ${min} to ${max}.`,
 					);
 			}
+			const sysValue = Number(form[sysKey]);
+			const diaValue = Number(form[diaKey]);
+			if (form[sysKey] && form[diaKey] && diaValue >= sysValue)
+				add(part, `${label}: diastolic must be lower than systolic.`);
 		};
 		for (let i = 1; i <= 8; i++)
 			checkBpRange(
@@ -836,6 +1024,80 @@ export default function AddPatientMaternalCare() {
 		)
 			add(5, "Birth weight must be a whole number from 100 to 8,000 grams.");
 
+		// Non-nullable database columns. A row is only saved when its date (and, for labs,
+		// the test) is known, and a BP reading needs both numbers, so anything entered
+		// without them would be dropped or rejected. These therefore block the save.
+		const val = (key: string) => String(form[key as keyof typeof form] ?? "").trim();
+
+		// maternal_visits.visit_date and bp_readings.systolic / diastolic
+		for (const [phase, count, part, label] of [
+			["prenatal", 8, 2, "Prenatal"],
+			["postpartum", 4, 6, "Postpartum"],
+		] as const) {
+			for (const i of range(count)) {
+				const sys = val(`${phase}_visit${i}_systolic`);
+				const dia = val(`${phase}_visit${i}_diastolic`);
+				if ((sys || dia) && !val(`${phase}_visit${i}_date`))
+					add(part, `${label} visit ${i}: visit date is required when blood pressure is entered.`);
+				if (!!sys !== !!dia)
+					add(part, `${label} visit ${i}: enter both systolic and diastolic blood pressure.`);
+			}
+			// Elevated BP, danger signs and referral are stored on the first visit row.
+			const anyVisit = range(count).some((i) => val(`${phase}_visit${i}_date`));
+			if (
+				!anyVisit &&
+				(val(`${phase}_with_elevated_bp`) === "yes" ||
+					val(`${phase}_with_danger_signs`) === "yes" ||
+					val(`${phase}_high_bp_referred`) === "yes")
+			)
+				add(part, `${label}: enter at least one visit date to save the BP, danger-sign and referral details.`);
+		}
+
+		// maternal_supplements.date_given
+		const tabsNeedDate: [string, string, string][] = [
+			...(form.iron_regimen === "ifa" || form.iron_regimen === "mm"
+				? range(6).map((n): [string, string, string] => [
+					`${form.iron_regimen}_visit${n}_tabs`,
+					`${form.iron_regimen}_visit${n}_date`,
+					`${form.iron_regimen.toUpperCase()} visit ${n}`,
+				])
+				: []),
+			...CALCIUM_VISITS.map((n): [string, string, string] => [
+				`calcium_visit${n}_tabs`,
+				`calcium_visit${n}_date`,
+				`Calcium visit ${n}`,
+			]),
+			...range(3).map((n): [string, string, string] => [
+				`postpartum_ifa_visit${n}_tabs`,
+				`postpartum_ifa_visit${n}_date`,
+				`Postpartum IFA visit ${n}`,
+			]),
+		];
+		for (const [tabsKey, dateKey, label] of tabsNeedDate)
+			if (val(tabsKey) && !val(dateKey))
+				add(partOf(tabsKey), `${label}: date given is required when tablets are entered.`);
+		if (form.deworming_tablet_2nd_trimester === "yes" && !val("deworming_date_given"))
+			add(3, "Deworming: date given is required when Yes is selected.");
+
+		// prenatal_labs.test + date_screened
+		for (const [dateKey, resultKey, label] of [
+			["cbc_date_screened", "cbc_result", "CBC / Hgb & Hct"],
+			["gestational_diabetes_date_screened", "gestational_diabetes_result", "Gestational diabetes"],
+			["hepatitis_b_date_screened", "hepatitis_b_result", "Hepatitis B"],
+			["hiv_date_screened", "hiv_result", "HIV"],
+			["syphilis_date_screened", "syphilis_result", "Syphilis"],
+		] as const)
+			if (val(resultKey) && !val(dateKey))
+				add(4, `${label}: screening date is required when a result is entered.`);
+		// The confirmatory test and treatment are columns on the syphilis row.
+		if (
+			!val("syphilis_date_screened") &&
+			(val("syphilis_confirmatory_date") ||
+				val("syphilis_confirmatory_result") ||
+				val("benzathine_penicillin_given"))
+		)
+			add(4, "Syphilis: enter the initial screening date before the confirmatory test or treatment.");
+
 		return issues;
 	}
 
@@ -856,31 +1118,6 @@ export default function AddPatientMaternalCare() {
 				`8 ANC incomplete: ${missingVisits.map((n) => `Visit ${n}`).join(", ")}`,
 			);
 
-		// A BP reading needs both numbers.
-		const checkBpPair = (
-			sysKey: keyof typeof form,
-			diaKey: keyof typeof form,
-			label: string,
-			part: number,
-		) => {
-			if (!!form[sysKey] !== !!form[diaKey])
-				warn(part, `${label}: enter both systolic and diastolic blood pressure.`);
-		};
-		for (let i = 1; i <= 8; i++)
-			checkBpPair(
-				`prenatal_visit${i}_systolic` as keyof typeof form,
-				`prenatal_visit${i}_diastolic` as keyof typeof form,
-				`Prenatal visit ${i}`,
-				2,
-			);
-		for (let i = 1; i <= 4; i++)
-			checkBpPair(
-				`postpartum_visit${i}_systolic` as keyof typeof form,
-				`postpartum_visit${i}_diastolic` as keyof typeof form,
-				`Postpartum visit ${i}`,
-				6,
-			);
-
 		const conditionalDate = (
 			answer: string,
 			date: string,
@@ -892,7 +1129,6 @@ export default function AddPatientMaternalCare() {
 		};
 		const isTransfer = (value: string) =>
 			value === "Trans-In" || value === "Trans-Out";
-		conditionalDate(form.deworming_tablet_2nd_trimester, form.deworming_date_given, "Deworming", 3);
 		conditionalDate(form.prenatal_high_bp_referred, form.prenatal_date_referred, "Prenatal high-BP referral", 2);
 		conditionalDate(
 			isTransfer(form.prenatal_residency_status) ? "yes" : "no",
@@ -944,14 +1180,10 @@ export default function AddPatientMaternalCare() {
 			["syphilis_confirmatory_date", "syphilis_confirmatory_result", "Syphilis confirmatory test"],
 		] as const;
 		for (const [dateKey, resultKey, label] of labPairs) {
-			if (!!form[dateKey] !== !!form[resultKey])
-				warn(4, `${label}: enter both the screening date and result.`);
+			// A result without a date blocks the save (see collectIssues); the reverse is only a warning.
+			if (form[dateKey] && !form[resultKey])
+				warn(4, `${label}: screening date entered but no result.`);
 		}
-		if (form.syphilis_confirmatory_date && !form.syphilis_date_screened)
-			warn(
-				4,
-				"Enter the initial syphilis screening date before the confirmatory test.",
-			);
 		if (form.benzathine_penicillin_given === "yes" && !form.syphilis_result)
 			warn(4, "Record the syphilis screening result before recording treatment.");
 
@@ -981,6 +1213,29 @@ export default function AddPatientMaternalCare() {
 		const assessmentDate = parseLocalDate(form.assessment_date);
 		if (deliveryDate && assessmentDate && deliveryDate < assessmentDate)
 			warn(5, "Date of delivery is before the assessment date.");
+
+		// Age outside the Target Client List age groups (A: 10-14, B: 15-19, C: 20-49).
+		if (calculatedAge && Number(calculatedAge) > 49)
+			warn(1, `Age ${calculatedAge} is outside the 10-49 age groups of the Target Client List.`);
+
+		// Dates that can't be right relative to the LMP / delivery date.
+		const lmpForOrder = parseLocalDate(form.lmp);
+		if (lmpForOrder) {
+			range(8).forEach((n) => {
+				const visit = parseLocalDate(form[`prenatal_visit${n}_date` as keyof typeof form]);
+				if (visit && visit < lmpForOrder)
+					warn(2, `Prenatal visit ${n} is dated before the LMP.`);
+			});
+			if (deliveryDate && deliveryDate <= lmpForOrder)
+				warn(5, "Date of delivery is not after the LMP.");
+		}
+		if (deliveryDate) {
+			range(4).forEach((n) => {
+				const visit = parseLocalDate(form[`postpartum_visit${n}_date` as keyof typeof form]);
+				if (visit && visit < deliveryDate)
+					warn(6, `Postpartum visit ${n} is dated before the date of delivery.`);
+			});
+		}
 
 		return warnings.sort((a, b) => a.part - b.part);
 	}
@@ -1037,7 +1292,7 @@ export default function AddPatientMaternalCare() {
 			p_middle_name: form.middle_initial.trim() || null,
 			p_birth_date: form.birth_date,
 			p_suffix: null,
-			p_sex: form.sex,
+			p_sex: "Female",
 			p_contact_number: null,
 			p_address: form.address.trim(),
 		});
@@ -1145,20 +1400,6 @@ export default function AddPatientMaternalCare() {
 				"The patient's age at registration must be a positive whole number.",
 			);
 
-		console.log({
-			patient_id: patientId,
-			...(form.assessment_date
-				? { date_registered: form.assessment_date }
-				: {}),
-			age_at_registration: ageAtRegistration,
-			lmp: orNull(form.lmp),
-			edd: orNull(form.edd),
-			gravida: asNumberOrNull(form.gravida),
-			parity: asNumberOrNull(form.parity),
-			bmi: calculatedBmi ? Number(calculatedBmi) : null,
-			
-		})
-
 		const mainResult = await insertChecked("maternal_care", {
 			patient_id: (patientId as [1])[0],
 			...(form.assessment_date
@@ -1171,98 +1412,76 @@ export default function AddPatientMaternalCare() {
 			parity: asNumberOrNull(form.parity),
 			bmi: calculatedBmi ? Number(calculatedBmi) : null,
 			prenatal_residency: form.prenatal_residency_status,
-                prenatal_transfer_date: (form.prenatal_residency_status === "Trans-In" || form.prenatal_residency_status === "Trans-Out") ? form.prenatal_residency_date : null,
-                postpartum_residency: form.postpartum_residency_status,
-                postpartum_transfer_date: (form.postpartum_residency_status === "Trans-In" || form.postpartum_residency_status === "Trans-Out") ? form.postpartum_residency_date : null,
-                
-                remarks: form.prenatal_remarks,
-                delivery_remarks: form.delivery_remarks,
-                lab_remark: form.lab_remarks,
-                postpartum_remark: form.postpartum_remarks,
-				iron_regimen: form.iron_regimen,
-                iron_completed_on: form.ifa_completed === "yes" ? form.ifa_date_completed : null,
-                calcium_completed_on: form.calcium_completed === "yes" ? form.calcium_date_completed : null,
-                mm_completed_on: form.mm_completed === "yes" ? form.mm_date_completed : null,
-                vitamin_a_completed_on: form.vitamin_a_completed === "yes" ? form.vitamin_a_date_completed : null,
+			prenatal_transfer_date: (form.prenatal_residency_status === "Trans-In" || form.prenatal_residency_status === "Trans-Out") ? form.prenatal_residency_date : null,
+			postpartum_residency: form.postpartum_residency_status,
+			postpartum_transfer_date: (form.postpartum_residency_status === "Trans-In" || form.postpartum_residency_status === "Trans-Out") ? form.postpartum_residency_date : null,
 
-                
-                
-                
+			remarks: form.prenatal_remarks,
+			delivery_remarks: form.delivery_remarks,
+			lab_remark: form.lab_remarks,
+			postpartum_remark: form.postpartum_remarks,
+			iron_regimen: form.iron_regimen,
+			iron_completed_on: form.ifa_completed === "yes" ? form.ifa_date_completed : null,
+			calcium_completed_on: form.calcium_completed === "yes" ? form.calcium_date_completed : null,
+			mm_completed_on: form.mm_completed === "yes" ? form.mm_date_completed : null,
+			vitamin_a_completed_on: form.vitamin_a_completed === "yes" ? form.vitamin_a_date_completed : null,
+
 			
 		});
 		const maternalCareId = getScalarId(mainResult, "maternal_care_id");
 
-		// Each entered prenatal/postpartum visit is saved as its own row.
-		const visitRows: Record<string, unknown>[] = [];
-		const firstPrenatalVisit = Array.from({ length: 8 }, (_, i) => i + 1).find(
-			(i) => Boolean(form[`prenatal_visit${i}_date` as keyof typeof form]),
-		);
-		const firstPostpartumVisit = Array.from(
-			{ length: 4 },
-			(_, i) => i + 1,
-		).find((i) => Boolean(form[`postpartum_visit${i}_date` as keyof typeof form]));
-		for (let i = 1; i <= 8; i++) {
-			const date = form[`prenatal_visit${i}_date` as keyof typeof form];
-			if (date)
-				visitRows.push({
+		console.log("ID:", maternalCareId)
+
+		// Each entered prenatal/postpartum visit is saved as its own row in maternal_visits.
+		// Non-nullable columns: maternal_care_id, phase, visit_no, visit_date, danger_signs (text[]).
+		const fieldValue = (key: string) => String(form[key as keyof typeof form] ?? "");
+		const toBool = (value: string) =>
+			value === "yes" ? true : value === "no" ? false : null;
+		// Trimester from LMP: weeks 0-13 = 1, 14-27 = 2, 28+ = 3 (null when LMP is unknown).
+		const trimesterOn = (visitDate: string) => {
+			const lmpDate = parseLocalDate(form.lmp);
+			const on = parseLocalDate(visitDate);
+			if (!lmpDate || !on) return null;
+			const weeks = Math.floor((on.getTime() - lmpDate.getTime()) / (7 * 24 * 60 * 60 * 1000));
+			if (weeks < 0) return null;
+			return weeks < 14 ? 1 : weeks < 28 ? 2 : 3;
+		};
+		const buildVisitRows = (phase: "prenatal" | "postpartum", count: number) => {
+			const entered = range(count).filter((i) => fieldValue(`${phase}_visit${i}_date`));
+			const first = entered[0];
+			return entered.map((i) => {
+				const date = fieldValue(`${phase}_visit${i}_date`);
+				// The danger-sign / elevated-BP / referral answers are asked once per phase,
+				// so they are stored on the first visit that was entered.
+				const isFirst = i === first;
+				const dangerSign =
+					isFirst && fieldValue(`${phase}_with_danger_signs`) === "yes"
+						? fieldValue(`${phase}_specify_danger_sign`)
+						: "";
+				const referred = isFirst && fieldValue(`${phase}_high_bp_referred`) === "yes";
+				return {
 					maternal_care_id: maternalCareId,
-					phase: "prenatal",
+					phase,
 					visit_no: i,
 					visit_date: date,
-					bp_systolic: asNumberOrNull(
-						form[`prenatal_visit${i}_systolic` as keyof typeof form],
-					),
-					bp_diastolic: asNumberOrNull(
-						form[`prenatal_visit${i}_diastolic` as keyof typeof form],
-					),
-					referred_on: i === firstPrenatalVisit ? orNull(form.prenatal_date_referred) : null,
-					remarks:
-						i === firstPrenatalVisit
-							? [
-								form.prenatal_with_danger_signs === "yes"
-									? `Danger signs: ${form.prenatal_specify_danger_sign}`
-									: null,
-								form.prenatal_high_bp_referred === "yes"
-									? "High-BP danger signs; referred"
-									: null,
-							]
-								.filter(Boolean)
-								.join("; ") || null
-							: null,
-				});
-		}
-		for (let i = 1; i <= 4; i++) {
-			const date = form[`postpartum_visit${i}_date` as keyof typeof form];
-			if (date)
-				visitRows.push({
-					maternal_care_id: maternalCareId,
-					phase: "postpartum",
-					visit_no: i,
-					visit_date: date,
-					bp_systolic: asNumberOrNull(
-						form[`postpartum_visit${i}_systolic` as keyof typeof form],
-					),
-					bp_diastolic: asNumberOrNull(
-						form[`postpartum_visit${i}_diastolic` as keyof typeof form],
-					),
-					referred_on:
-						i === firstPostpartumVisit ? orNull(form.postpartum_date_referred) : null,
-					remarks:
-						i === firstPostpartumVisit
-							? [
-								form.postpartum_with_danger_signs === "yes"
-									? `Danger signs: ${form.postpartum_specify_danger_sign}`
-									: null,
-								form.postpartum_high_bp_referred === "yes"
-									? "High-BP danger signs; referred"
-									: null,
-							]
-								.filter(Boolean)
-								.join("; ") || null
-							: null,
-				});
-		}
+					bp_systolic: asNumberOrNull(fieldValue(`${phase}_visit${i}_systolic`)),
+					bp_diastolic: asNumberOrNull(fieldValue(`${phase}_visit${i}_diastolic`)),
+					
+					
+					referred_on: referred ? orNull(fieldValue(`${phase}_date_referred`)) : null,
+					remarks: referred ? "High-BP danger signs; referred" : null,
+				};
+			});
+		};
+		const visitRows: Record<string, unknown>[] = [
+			...buildVisitRows("prenatal", 8),
+			...buildVisitRows("postpartum", 4),
+		];
 		for (const row of visitRows) await insertChecked("maternal_visits", row);
+
+		// bp_readings: one row per visit that has a full BP reading.
+		// Non-nullable columns: assessment_id, reading_no, systolic, diastolic (created_by is automatic).
+		// assessment_id is the maternal_care id; reading_no counts the readings in the order they were taken.
 
 		const supplementRows: Record<string, unknown>[] = [];
 		for (let i = 1; i <= 5; i++)
@@ -1382,32 +1601,7 @@ export default function AddPatientMaternalCare() {
 		);
 		for (const row of labRows) await insertChecked("prenatal_labs", row);
 
-		/*
-		const insertable = {
-			patient_id: patientId,
-			date_registered: form.assessment_date,
-			age_at_registration: form.age,
-			age_group: form.agegroup,
-			lmp: form.lmp,
-			edd: form.edd,
-			gravida: form.gravida,
-			parity: form.parity,
-			bmi: form.bmi,
-		}
-
-		// Insertion Code Here
-		const { error: matError } = (db as SupabaseDB).insert(
-			"maternal_care",
-			insertable,
-			false,
-			{
-				defaultToNull: true
-			}
-		)
-
-		console.log(matError)
-		*/
-
+	
 		return true;
 	}
 
@@ -1637,7 +1831,7 @@ export default function AddPatientMaternalCare() {
 														required
 													/>
 													<Field
-														label="M.I."
+														label="Middle Name"
 														className="col-span-6 sm:col-span-2"
 														name="middle_initial"
 														value={form.middle_initial}
@@ -1649,13 +1843,15 @@ export default function AddPatientMaternalCare() {
 														label="Complete address"
 														className="col-span-12"
 														name="address"
+														onBlur={handleBlur}
+														error={errorFor("address")}
 														value={form.address}
 														onChange={handleChange}
 														required
 													/>
 													<Field
 														label="Date of birth"
-														max={todayISO}
+														max={birthDateMax()}
 														type="date"
 														className="col-span-12 sm:col-span-4 lg:col-span-2"
 														name="birth_date"
@@ -1723,17 +1919,21 @@ export default function AddPatientMaternalCare() {
 														label="Gravida"
 														className="col-span-4 sm:col-span-2 lg:col-span-1"
 														name="gravida"
+														onBlur={handleBlur}
+														error={errorFor("gravida")}
 														value={form.gravida}
 														onChange={handleChange}
 														onKeyDown={blockNonDigitKeys}
 														type="number"
-														min="0"
+														min="1"
 														step="1"
 													/>
 													<Field
 														label="Parity"
 														className="col-span-4 sm:col-span-2 lg:col-span-1"
 														name="parity"
+														onBlur={handleBlur}
+														error={errorFor("parity")}
 														value={form.parity}
 														onChange={handleChange}
 														onKeyDown={blockNonDigitKeys}
@@ -1766,9 +1966,11 @@ export default function AddPatientMaternalCare() {
 														<div className="col-span-6 lg:col-span-2 flex items-end gap-1">
 															<Field
 																label="Systolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="prenatal_visit1_systolic"
+																onBlur={handleBlur}
+																error={errorFor("prenatal_visit1_systolic")}
 																value={form.prenatal_visit1_systolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -1781,9 +1983,11 @@ export default function AddPatientMaternalCare() {
 															</span>
 															<Field
 																label="Diastolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="prenatal_visit1_diastolic"
+																onBlur={handleBlur}
+																error={errorFor("prenatal_visit1_diastolic")}
 																value={form.prenatal_visit1_diastolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -1806,9 +2010,11 @@ export default function AddPatientMaternalCare() {
 														<div className="col-span-6 lg:col-span-2 flex items-end gap-1">
 															<Field
 																label="Systolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="prenatal_visit2_systolic"
+																onBlur={handleBlur}
+																error={errorFor("prenatal_visit2_systolic")}
 																value={form.prenatal_visit2_systolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -1821,9 +2027,11 @@ export default function AddPatientMaternalCare() {
 															</span>
 															<Field
 																label="Diastolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="prenatal_visit2_diastolic"
+																onBlur={handleBlur}
+																error={errorFor("prenatal_visit2_diastolic")}
 																value={form.prenatal_visit2_diastolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -1845,9 +2053,11 @@ export default function AddPatientMaternalCare() {
 														<div className="col-span-6 lg:col-span-2 flex items-end gap-1">
 															<Field
 																label="Systolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="prenatal_visit3_systolic"
+																onBlur={handleBlur}
+																error={errorFor("prenatal_visit3_systolic")}
 																value={form.prenatal_visit3_systolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -1860,9 +2070,11 @@ export default function AddPatientMaternalCare() {
 															</span>
 															<Field
 																label="Diastolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="prenatal_visit3_diastolic"
+																onBlur={handleBlur}
+																error={errorFor("prenatal_visit3_diastolic")}
 																value={form.prenatal_visit3_diastolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -1884,9 +2096,11 @@ export default function AddPatientMaternalCare() {
 														<div className="col-span-6 lg:col-span-2 flex items-end gap-1">
 															<Field
 																label="Systolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="prenatal_visit4_systolic"
+																onBlur={handleBlur}
+																error={errorFor("prenatal_visit4_systolic")}
 																value={form.prenatal_visit4_systolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -1899,9 +2113,11 @@ export default function AddPatientMaternalCare() {
 															</span>
 															<Field
 																label="Diastolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="prenatal_visit4_diastolic"
+																onBlur={handleBlur}
+																error={errorFor("prenatal_visit4_diastolic")}
 																value={form.prenatal_visit4_diastolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -1923,9 +2139,11 @@ export default function AddPatientMaternalCare() {
 														<div className="col-span-6 lg:col-span-2 flex items-end gap-1">
 															<Field
 																label="Systolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="prenatal_visit5_systolic"
+																onBlur={handleBlur}
+																error={errorFor("prenatal_visit5_systolic")}
 																value={form.prenatal_visit5_systolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -1938,9 +2156,11 @@ export default function AddPatientMaternalCare() {
 															</span>
 															<Field
 																label="Diastolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="prenatal_visit5_diastolic"
+																onBlur={handleBlur}
+																error={errorFor("prenatal_visit5_diastolic")}
 																value={form.prenatal_visit5_diastolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -1962,9 +2182,11 @@ export default function AddPatientMaternalCare() {
 														<div className="col-span-6 lg:col-span-2 flex items-end gap-1">
 															<Field
 																label="Systolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="prenatal_visit6_systolic"
+																onBlur={handleBlur}
+																error={errorFor("prenatal_visit6_systolic")}
 																value={form.prenatal_visit6_systolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -1977,9 +2199,11 @@ export default function AddPatientMaternalCare() {
 															</span>
 															<Field
 																label="Diastolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="prenatal_visit6_diastolic"
+																onBlur={handleBlur}
+																error={errorFor("prenatal_visit6_diastolic")}
 																value={form.prenatal_visit6_diastolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -2001,9 +2225,11 @@ export default function AddPatientMaternalCare() {
 														<div className="col-span-6 lg:col-span-2 flex items-end gap-1">
 															<Field
 																label="Systolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="prenatal_visit7_systolic"
+																onBlur={handleBlur}
+																error={errorFor("prenatal_visit7_systolic")}
 																value={form.prenatal_visit7_systolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -2016,9 +2242,11 @@ export default function AddPatientMaternalCare() {
 															</span>
 															<Field
 																label="Diastolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="prenatal_visit7_diastolic"
+																onBlur={handleBlur}
+																error={errorFor("prenatal_visit7_diastolic")}
 																value={form.prenatal_visit7_diastolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -2040,9 +2268,11 @@ export default function AddPatientMaternalCare() {
 														<div className="col-span-6 lg:col-span-2 flex items-end gap-1">
 															<Field
 																label="Systolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="prenatal_visit8_systolic"
+																onBlur={handleBlur}
+																error={errorFor("prenatal_visit8_systolic")}
 																value={form.prenatal_visit8_systolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -2055,9 +2285,11 @@ export default function AddPatientMaternalCare() {
 															</span>
 															<Field
 																label="Diastolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="prenatal_visit8_diastolic"
+																onBlur={handleBlur}
+																error={errorFor("prenatal_visit8_diastolic")}
 																value={form.prenatal_visit8_diastolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -2304,6 +2536,8 @@ export default function AddPatientMaternalCare() {
 																label="REMARKS/ACTION TAKEN"
 																className="col-span-12"
 																name="prenatal_remarks"
+																onBlur={handleBlur}
+																error={errorFor("prenatal_remarks")}
 																value={form.prenatal_remarks}
 																onChange={handleChange}
 															/>
@@ -3090,6 +3324,8 @@ export default function AddPatientMaternalCare() {
 																	label="REMARKS/ACTION TAKEN"
 																	className="col-span-12 py-2"
 																	name="lab_remarks"
+																	onBlur={handleBlur}
+																	error={errorFor("lab_remarks")}
 																	value={form.lab_remarks}
 																	onChange={handleChange}
 																/>
@@ -3201,6 +3437,8 @@ export default function AddPatientMaternalCare() {
 																type="number"
 																className="col-span-6 sm:col-span-5 lg:col-span-2"
 																name="newborn_weight_g"
+																onBlur={handleBlur}
+																error={errorFor("newborn_weight_g")}
 																value={form.newborn_weight_g}
 																onChange={handleChange}
 															/>
@@ -3306,6 +3544,8 @@ export default function AddPatientMaternalCare() {
 															label="REMARKS/ACTION TAKEN"
 															className="col-span-12"
 															name="delivery_remarks"
+															onBlur={handleBlur}
+															error={errorFor("delivery_remarks")}
 															value={form.delivery_remarks}
 															onChange={handleChange}
 														/>
@@ -3335,9 +3575,11 @@ export default function AddPatientMaternalCare() {
 														<div className="col-span-6 lg:col-span-2 flex items-end gap-1">
 															<Field
 																label="Systolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="postpartum_visit1_systolic"
+																onBlur={handleBlur}
+																error={errorFor("postpartum_visit1_systolic")}
 																value={form.postpartum_visit1_systolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -3350,9 +3592,11 @@ export default function AddPatientMaternalCare() {
 															</span>
 															<Field
 																label="Diastolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="postpartum_visit1_diastolic"
+																onBlur={handleBlur}
+																error={errorFor("postpartum_visit1_diastolic")}
 																value={form.postpartum_visit1_diastolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -3375,9 +3619,11 @@ export default function AddPatientMaternalCare() {
 														<div className="col-span-6 lg:col-span-2 flex items-end gap-1">
 															<Field
 																label="Systolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="postpartum_visit2_systolic"
+																onBlur={handleBlur}
+																error={errorFor("postpartum_visit2_systolic")}
 																value={form.postpartum_visit2_systolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -3390,9 +3636,11 @@ export default function AddPatientMaternalCare() {
 															</span>
 															<Field
 																label="Diastolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="postpartum_visit2_diastolic"
+																onBlur={handleBlur}
+																error={errorFor("postpartum_visit2_diastolic")}
 																value={form.postpartum_visit2_diastolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -3414,9 +3662,11 @@ export default function AddPatientMaternalCare() {
 														<div className="col-span-6 lg:col-span-2 flex items-end gap-1">
 															<Field
 																label="Systolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="postpartum_visit3_systolic"
+																onBlur={handleBlur}
+																error={errorFor("postpartum_visit3_systolic")}
 																value={form.postpartum_visit3_systolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -3429,9 +3679,11 @@ export default function AddPatientMaternalCare() {
 															</span>
 															<Field
 																label="Diastolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="postpartum_visit3_diastolic"
+																onBlur={handleBlur}
+																error={errorFor("postpartum_visit3_diastolic")}
 																value={form.postpartum_visit3_diastolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -3453,9 +3705,11 @@ export default function AddPatientMaternalCare() {
 														<div className="col-span-6 lg:col-span-2 flex items-end gap-1">
 															<Field
 																label="Systolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="postpartum_visit4_systolic"
+																onBlur={handleBlur}
+																error={errorFor("postpartum_visit4_systolic")}
 																value={form.postpartum_visit4_systolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -3468,9 +3722,11 @@ export default function AddPatientMaternalCare() {
 															</span>
 															<Field
 																label="Diastolic"
-																placeholder="BP"
+																placeholder="mmHg"
 																className="w-full min-w-0"
 																name="postpartum_visit4_diastolic"
+																onBlur={handleBlur}
+																error={errorFor("postpartum_visit4_diastolic")}
 																value={form.postpartum_visit4_diastolic}
 																onChange={handleChange}
 																onKeyDown={blockNonDigitKeys}
@@ -3776,6 +4032,8 @@ export default function AddPatientMaternalCare() {
 															label="REMARKS/ACTION TAKEN"
 															className="col-span-12"
 															name="postpartum_remarks"
+															onBlur={handleBlur}
+															error={errorFor("postpartum_remarks")}
 															value={form.postpartum_remarks}
 															onChange={handleChange}
 														/>
