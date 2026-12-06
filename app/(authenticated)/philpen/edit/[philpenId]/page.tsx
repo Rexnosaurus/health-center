@@ -1,8 +1,8 @@
 "use client";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useParams } from "next/navigation";
-import { Field, SelectField, RadioField, FieldGroup, DependentGroup, ComputedField } from "@/components/forms/form-fields";
+import { revealField, Field, SelectField, RadioField, FieldGroup, DependentGroup, ComputedField } from "@/components/forms/form-fields";
 import BannerCard from "@/components/layout/banner-card";
 import {
     FileUser,
@@ -15,7 +15,6 @@ import {
     FlaskConical,
     ClipboardPenLine,
 } from "lucide-react";
-import { startTransition } from "react";
 
 const supabase = createClient();
 
@@ -48,6 +47,20 @@ const TWO_LINE_LABEL = "sm:flex sm:min-h-[2.5rem] sm:items-end";
 
 const YES_NO_UNSURE = [...YES_NO, { value: "dont_know", label: "I don't know" }];
 
+// Common name suffixes. A dropdown (rather than free text) so nothing else can be typed in.
+const SUFFIX_OPTIONS = [
+    { value: "", label: "None" },
+    { value: "Jr.", label: "Jr." },
+    { value: "Sr.", label: "Sr." },
+    { value: "II", label: "II" },
+    { value: "III", label: "III" },
+    { value: "IV", label: "IV" },
+    { value: "V", label: "V" },
+];
+
+// Earliest date any date field accepts (typed years like 0002 are clamped up to this on blur).
+const MIN_DATE = "1900-01-01";
+
 // Values are what gets stored, so they are unchanged; only the labels were tidied.
 const MONTH_OPTIONS = [
     { value: "Jan", label: "January" },
@@ -66,9 +79,7 @@ const MONTH_OPTIONS = [
 
 const EMPTY_FIELDS = {
     // Client information
-    assessment_date: new Date().toLocaleDateString("en-CA", {
-        timeZone: "Asia/Manila",
-    }),
+    assessment_date: "", // filled with today (Manila) once mounted, and again on reset
     patient_no: "",
     last_name: "",
     first_name: "",
@@ -134,18 +145,82 @@ type Sanitized = { value: string; notice?: string };
 type Check = { message: string; soft?: boolean } | null;
 
 // Runs on every keystroke: strips characters that are never allowed.
+const NAME_MAX_LENGTH = 50;
+
+// Names: letters (accented ones too, e.g. ñ), spaces, hyphens, apostrophes and periods.
+// Digits, brackets and other symbols are removed as they are typed.
 const sanitizeName = (raw: string): Sanitized => {
-    const value = raw.replace(/\d/g, "");
-    return value !== raw
-        ? { value, notice: "Numbers are not allowed in names." }
-        : { value };
+    const value = raw
+        .replace(/[^\p{L}\p{M} .'’-]/gu, "")
+        .replace(/^[\s.'’-]+/, "") // cannot start with a space or punctuation
+        .replace(/\s{2,}/g, " ") // single spaces only
+        .replace(/([.'’-])\1+/g, "$1") // no doubled punctuation ("--", "..", "''")
+        .slice(0, NAME_MAX_LENGTH);
+    if (/[^\p{L}\p{M} .'’-]/u.test(raw))
+        return {
+            value,
+            notice:
+                "Letters, spaces, hyphens, apostrophes and periods only.",
+        };
+    if (raw.length > NAME_MAX_LENGTH)
+        return { value, notice: `Names are limited to ${NAME_MAX_LENGTH} characters.` };
+    return { value };
 };
 
+// Addresses: letters, numbers, spaces and , . - ' # / ( ) & : ;
+const ADDRESS_MAX_LENGTH = 200;
+const ADDRESS_ILLEGAL = /[^\p{L}\p{M}\p{N} ,.'’#/()&:;-]/u;
+const sanitizeAddress = (raw: string): Sanitized => {
+    const value = raw
+        .replace(/[^\p{L}\p{M}\p{N} ,.'’#/()&:;-]/gu, "")
+        .replace(/^\s+/, "")
+        .replace(/\s{2,}/g, " ")
+        .slice(0, ADDRESS_MAX_LENGTH);
+    if (ADDRESS_ILLEGAL.test(raw))
+        return {
+            value,
+            notice: "Symbols like [ ] { } < > | @ $ % * are not allowed.",
+        };
+    if (raw.length > ADDRESS_MAX_LENGTH)
+        return { value, notice: `Addresses are limited to ${ADDRESS_MAX_LENGTH} characters.` };
+    return { value };
+};
+
+// Name rules shared by every name field (shown once the user leaves the field).
+const checkName = (v: string, label: string): Check => {
+    if (!/\p{L}/u.test(v))
+        return { message: `${label} must contain at least one letter.`, soft: true };
+    if (/[-'’]$/.test(v.trim()))
+        return { message: `${label} cannot end with a hyphen or apostrophe.`, soft: true };
+    return null;
+};
+
+const checkAddress = (v: string): Check => {
+    if (!/\p{L}/u.test(v))
+        return { message: "Address must contain letters, not just numbers or symbols.", soft: true };
+    if (v.trim().length < 5)
+        return { message: "Enter the complete address.", soft: true };
+    return null;
+};
+
+// Digits only, and the number has to begin 09: a first digit other than 0, or a second
+// digit other than 9, is simply not accepted.
 const sanitizeContact = (raw: string): Sanitized => {
     const digits = raw.replace(/\D/g, "");
-    const value = digits.slice(0, 11);
+    let value = "";
+    for (const d of digits) {
+        if (value.length === 0 && d !== "0") continue;
+        if (value.length === 1 && d !== "9") continue;
+        value += d;
+    }
+    value = value.slice(0, 11);
     if (digits !== raw) return { value, notice: "Digits only (0-9)." };
-    if (digits.length > 11) return { value, notice: "Contact number is exactly 11 digits." };
+    if (value !== digits) {
+        return {
+            value,
+            notice: digits.length > 11 ? "Exactly 11 digits." : "Must start with 09.",
+        };
+    }
     return { value };
 };
 
@@ -165,23 +240,61 @@ const sanitizeWeight = (raw: string): Sanitized => {
     return { value };
 };
 
-// Whole, non-negative numbers (BP readings): digits only, no leading zeros.
-const sanitizeWholeNumber = (raw: string): Sanitized => ({
-    value: raw.replace(/\D/g, "").replace(/^0+(?=\d)/, ""),
+// Whole, non-negative numbers (BP readings): digits only, no leading zeros, at most 3 digits.
+const sanitizeWholeNumber = (raw: string, maxLength = 3): Sanitized => ({
+    value: raw.replace(/[.,].*$/, "").replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, maxLength),
 });
 
-// Non-negative decimals (blood sugar): digits and at most one ".".
+// Non-negative decimals (blood sugar): digits and at most one ".", up to 3 whole and 2 decimal digits.
 const sanitizeDecimal = (raw: string): Sanitized => {
     const [intPart, ...rest] = raw.replace(/[^\d.]/g, "").split(".");
-    const int = intPart.replace(/^0+(?=\d)/, "");
-    return { value: rest.length ? `${int}.${rest.join("")}` : int };
+    const int = intPart.replace(/^0+(?=\d)/, "").slice(0, 3) || (rest.length ? "0" : "");
+    return { value: rest.length ? `${int}.${rest.join("").slice(0, 2)}` : int };
+};
+
+// Digital-device BP is typed as "systolic/diastolic" (e.g. 120/80): digits and a single
+// slash only. A 4th digit typed after the systolic rolls over into the diastolic.
+const sanitizeBP = (raw: string): Sanitized => {
+    const [sysRaw, ...rest] = raw.replace(/[^\d/]/g, "").split("/");
+    let sys = sysRaw.replace(/^0+(?=\d)/, "");
+    let dia = rest.join("");
+    let slash = rest.length > 0;
+    if (sys.length > 3) {
+        dia = sys.slice(3) + dia;
+        sys = sys.slice(0, 3);
+        slash = true;
+    }
+    dia = dia.replace(/^0+(?=\d)/, "").slice(0, 3);
+    const value = sys === "" ? "" : slash ? `${sys}/${dia}` : sys;
+    if (/[^\d/]/.test(raw)) return { value, notice: "Digits and a slash only, e.g. 120/80." };
+    return { value };
+};
+
+// Short free-text notes (medication needs / prescription changes).
+const NOTE_MAX_LENGTH = 100;
+const NOTE_ILLEGAL = /[^\p{L}\p{M}\p{N} ,.'’()/%+&:;-]/u;
+const sanitizeNote = (raw: string): Sanitized => {
+    const value = raw
+        .replace(/[^\p{L}\p{M}\p{N} ,.'’()/%+&:;-]/gu, "")
+        .replace(/^\s+/, "")
+        .replace(/\s{2,}/g, " ")
+        .slice(0, NOTE_MAX_LENGTH);
+    if (NOTE_ILLEGAL.test(raw))
+        return { value, notice: "Symbols like [ ] { } < > | @ $ * are not allowed." };
+    if (raw.length > NOTE_MAX_LENGTH)
+        return { value, notice: `Limited to ${NOTE_MAX_LENGTH} characters.` };
+    return { value };
 };
 
 const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
+    bp1streading: sanitizeBP,
+    bp2ndreading: sanitizeBP,
+    initialMedNeeds: sanitizeNote,
+    changedPrescription: sanitizeNote,
     last_name: sanitizeName,
     first_name: sanitizeName,
     middle_name: sanitizeName,
-    suffix: sanitizeName,
+    address: sanitizeAddress,
     contact_number: sanitizeContact,
     height_cm: sanitizeHeight,
     weight_kg: sanitizeWeight,
@@ -193,12 +306,29 @@ const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
     bs2_value: sanitizeDecimal,
 };
 
+// Free-text fields get their leading/trailing spaces trimmed when the user leaves them.
+const TRIM_ON_BLUR = new Set<string>(["last_name", "first_name", "middle_name", "address", "initialMedNeeds", "changedPrescription"]);
+
 // Rule checks on the current value. `soft` errors only show once the user
 // leaves the field, because the value may still be on its way to being valid
 // (e.g. typing "1" on the way to "150").
-function checkField(name: string, v: string): Check {
+const BLOOD_SUGAR_RANGE: Record<string, { min: number; max: number; unit: string }> = {
+    "mg/dL": { min: 20, max: 600, unit: "mg/dL" },
+    "mmol/L": { min: 1, max: 33, unit: "mmol/L" },
+    HbA1c: { min: 3, max: 20, unit: "%" },
+};
+
+function checkField(name: string, v: string, ctx?: Record<string, string>): Check {
     if (!v) return null;
     switch (name) {
+        case "last_name":
+            return checkName(v, "Last name");
+        case "first_name":
+            return checkName(v, "First name");
+        case "middle_name":
+            return checkName(v, "Middle name");
+        case "address":
+            return checkAddress(v);
         case "contact_number":
             if (!"09".startsWith(v.slice(0, 2))) return { message: "Contact number must start with 09." };
             if (v.length < 11) return { message: "Contact number must be exactly 11 digits.", soft: true };
@@ -212,14 +342,76 @@ function checkField(name: string, v: string): Check {
         case "weight_kg": {
             const n = Number(v);
             if (Number.isNaN(n)) return { message: "Enter a valid number.", soft: true };
+            if (n > 300) return { message: "Weight must be between 30 and 300 kg." };
             if (n <= 30) return { message: "Weight must be above 30 kg.", soft: true };
+            return null;
+        }
+        case "htn_sys1":
+        case "htn_sys2": {
+            const n = Number(v);
+            if (n > 300) return { message: "Must be 50 to 300 mmHg." };
+            if (n < 50) return { message: "Must be 50 to 300 mmHg.", soft: true };
+            return null;
+        }
+        case "htn_dia1":
+        case "htn_dia2": {
+            const n = Number(v);
+            if (n > 200) return { message: "Must be 30 to 200 mmHg." };
+            if (n < 30) return { message: "Must be 30 to 200 mmHg.", soft: true };
+            const sys = Number(ctx?.[name.replace("dia", "sys")]);
+            if (sys && n >= sys) return { message: "Must be lower than systolic.", soft: true };
+            return null;
+        }
+        case "bp1streading":
+        case "bp2ndreading": {
+            const m = /^(\d{1,3})\/(\d{1,3})$/.exec(v);
+            if (!m) return { message: "Enter as systolic/diastolic, e.g. 120/80.", soft: true };
+            const sys = Number(m[1]);
+            const dia = Number(m[2]);
+            if (sys < 50 || sys > 300) return { message: "Systolic must be 50 to 300 mmHg.", soft: true };
+            if (dia < 30 || dia > 200) return { message: "Diastolic must be 30 to 200 mmHg.", soft: true };
+            if (dia >= sys) return { message: "Diastolic must be lower than systolic.", soft: true };
+            return null;
+        }
+        // Readings are taken in order, so the 2nd one can't be dated before the 1st.
+        case "htn_dx_date1":
+            if (ctx?.htn_status === "Newly Diagnosed" && ctx.htn_dx_date2 && ctx.htn_dx_date2 < v)
+                return { message: "Can't be later than the 2nd reading." };
+            return null;
+        case "htn_dx_date2":
+            if (ctx?.htn_status === "Newly Diagnosed" && ctx.htn_dx_date1 && v < ctx.htn_dx_date1)
+                return { message: "Can't be earlier than the 1st reading." };
+            return null;
+        case "bs1_value":
+        case "bs2_value": {
+            const range = ctx?.bs_unit ? BLOOD_SUGAR_RANGE[ctx.bs_unit] : undefined;
+            if (!range) return null;
+            const n = Number(v);
+            if (Number.isNaN(n)) return { message: "Enter a valid number.", soft: true };
+            const message = `Must be ${range.min} to ${range.max} ${range.unit}.`;
+            if (n > range.max) return { message };
+            if (n < range.min) return { message, soft: true };
             return null;
         }
     }
     return null;
 }
 
-const CHECKED_FIELDS = ["height_cm", "weight_kg"] as const;
+const CHECKED_FIELDS = [
+    // Patient details are read-only on this page, so only the assessment itself is checked.
+    "height_cm",
+    "weight_kg",
+    "htn_sys1",
+    "htn_dia1",
+    "htn_sys2",
+    "htn_dia2",
+    "htn_dx_date1",
+    "htn_dx_date2",
+    "bp1streading",
+    "bp2ndreading",
+    "bs1_value",
+    "bs2_value",
+] as const;
 
 /* ------------------------------------------------------------------ */
 /* Screening: auto-calculated results                                  */
@@ -263,16 +455,28 @@ const toNumber = (v: string) => {
 const positiveError = (v: string) =>
     v !== "" && !(Number(v) > 0) ? "Must be greater than 0." : "";
 
-// Today as YYYY-MM-DD in the user's local time (for date `max` and clamping).
-const getTodayISO = () => {
-    const d = new Date();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    return `${d.getFullYear()}-${mm}-${dd}`;
+// Today in Manila as YYYY-MM-DD. Only call this from event handlers and effects; during
+// render use useTodayISO() so server and client agree and render stays pure.
+const getTodayISO = () =>
+    new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+
+// Reads the clock as an external store: "" on the server and during hydration, then today's
+// date once mounted, re-checked every minute so it rolls over at midnight.
+const subscribeToClock = (onChange: () => void) => {
+    const id = setInterval(onChange, 60_000);
+    return () => clearInterval(id);
+};
+const useTodayISO = () => useSyncExternalStore(subscribeToClock, getTodayISO, () => "");
+
+// Moves a YYYY-MM-DD date by whole years (for the earliest allowed date of birth).
+const shiftYearsISO = (iso: string | undefined, years: number) => {
+    if (!iso) return undefined;
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(Date.UTC(y + years, m - 1, d)).toISOString().slice(0, 10);
 };
 
 // Quantity inputs accept whole numbers only: strip "-", ".", "e", etc.
-const digitsOnly = (v: string) => v.replace(/\D/g, "");
+const digitsOnly = (v: string) => v.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 7);
 
 // Stops the keys a number input would otherwise accept (negative sign, exponent, decimals).
 const blockNonDigitKeys = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -394,6 +598,8 @@ const FIELD_LABELS: Partial<Record<keyof typeof EMPTY_FIELDS, string>> = {
     freqex: "Exercise frequency",
     balanced_diet: "Balanced diet",
     sleeps_6_hours: "Sleep over 6 hours",
+    bp1streading: "Blood pressure 1st reading (digital device)",
+    bp2ndreading: "Blood pressure 2nd reading (digital device)",
     // Screening
 
     htn_status: "Hypertension status",
@@ -416,7 +622,7 @@ const PART_2_FIELDS = new Set<string>([
     "hxheartattack", "hxheartattackfamily", "hypertension", "onmeds_hypertension",
     "diabetes", "onmeds_diabetes", "high_cholesterol", "onmeds_cholesterol",
     "currentsmoker", "durationsmoking", "formersmoker", "nicotine_type", "heavy_alcohol",
-    "exercise", "freqex", "balanced_diet", "sleeps_6_hours",
+    "exercise", "freqex", "balanced_diet", "sleeps_6_hours", "bp1streading", "bp2ndreading",
     // Screening lives in part 2 as well
     "htn_status", "htn_dx_date1", "htn_sys1", "htn_dia1",
     "htn_dx_date2", "htn_sys2", "htn_dia2", "bs_unit", "bs1_value", "bs1_type",
@@ -432,11 +638,15 @@ function BloodSugarReading({
     label,
     form,
     onChange,
+    onBlur,
+    errorFor,
 }: {
     n: 1 | 2;
     label: string;
     form: typeof EMPTY_FIELDS;
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
+    onBlur: (e: React.FocusEvent<HTMLInputElement>) => void;
+    errorFor: (name: keyof typeof EMPTY_FIELDS) => string;
 }) {
     const key = (suffix: string) => `bs${n}_${suffix}` as keyof typeof EMPTY_FIELDS;
     const unit = form.bs_unit;
@@ -452,8 +662,9 @@ function BloodSugarReading({
                 name={key("value")}
                 value={value}
                 onChange={onChange}
+                onBlur={onBlur}
                 onKeyDown={blockNegativeKeys}
-                error={positiveError(value)}
+                error={positiveError(value) || errorFor(key("value"))}
                 type="number"
                 min="0"
                 step="any"
@@ -634,6 +845,13 @@ export default function EditPatientPhilPEN() {
     const [loadState, setLoadState] = useState<LoadState>("loading");
     const [loadError, setLoadError] = useState("");
     const [active, setActive] = useState(1);
+    // Set when a save is blocked: the field to bring into view once its part has opened.
+    const [reveal, setReveal] = useState<{ field?: string; part: number; delay: number; id: number } | null>(null);
+    useEffect(() => {
+        if (!reveal) return;
+        const t = window.setTimeout(() => revealField(reveal.field, reveal.part), reveal.delay);
+        return () => window.clearTimeout(t);
+    }, [reveal]);
     const [form, setForm] = useState(EMPTY_FIELDS);
     const [touched, setTouched] = useState<Record<string, boolean>>({});
     const [notices, setNotices] = useState<Record<string, string>>({});
@@ -677,18 +895,18 @@ export default function EditPatientPhilPEN() {
         supplements: new Map<string, { raw: string; tablets: string }>(),
     });
 
+    // Today comes from the clock hook, never from new Date() during render.
+    const todayISO = useTodayISO() || undefined;
+
     const age = useMemo(() => {
-        if (!form.birth_date) return "";
+        if (!form.birth_date || !todayISO) return "";
         const [y, m, d] = form.birth_date.split("-").map(Number);
+        const [ty, tm, td] = todayISO.split("-").map(Number);
         if (!y || !m || !d) return "";
-        const today = new Date();
-        let years = today.getFullYear() - y;
-        const monthDiff = today.getMonth() + 1 - m;
-        if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < d)) {
-            years--;
-        }
+        let years = ty - y;
+        if (tm < m || (tm === m && td < d)) years--;
         return years >= 0 ? String(years) : "";
-    }, [form.birth_date]);
+    }, [form.birth_date, todayISO]);
 
     function getBMI() {
         let h = form.height_cm;
@@ -765,11 +983,30 @@ export default function EditPatientPhilPEN() {
         const { name } = e.target;
         setTouched((prev) => ({ ...prev, [name]: true }));
         setNotices((prev) => ({ ...prev, [name]: "" }));
+        if (TRIM_ON_BLUR.has(name)) {
+            const trimmed = e.target.value.trim();
+            if (trimmed !== e.target.value) setForm((prev) => ({ ...prev, [name]: trimmed }));
+        }
+    }
+
+    // Hard limit for date inputs: once the user leaves one, a value outside its own min / max
+    // (or before MIN_DATE) is pulled back to the limit. Done on blur rather than per keystroke
+    // so typing a year digit by digit isn't interrupted. Runs through handleChange so any
+    // derived values stay in step.
+    function clampDateOnBlur(e: React.FocusEvent<HTMLElement>) {
+        const t = e.target as HTMLInputElement;
+        if (t.type !== "date" || t.readOnly || !t.value) return;
+        const min = t.min && t.min > MIN_DATE ? t.min : MIN_DATE;
+        let v = t.value;
+        if (v < min) v = min;
+        else if (t.max && v > t.max) v = t.max;
+        if (v !== t.value)
+            handleChange({ target: { name: t.name, value: v } } as React.ChangeEvent<HTMLInputElement>);
     }
 
     function errorFor(name: keyof typeof EMPTY_FIELDS): string {
         if (notices[name]) return notices[name];
-        const check = checkField(name, form[name]);
+        const check = checkField(name, form[name], form);
         if (!check) return "";
         return !check.soft || touched[name] ? check.message : "";
     }
@@ -777,13 +1014,23 @@ export default function EditPatientPhilPEN() {
     // Every problem with the form right now. Pure, so it can run on each render
     // and drive the live indicator in the sidebar.
     function collectIssues() {
-        const issues: { part: number; message: string }[] = getMissingFields().map((key) => ({
+        const issues: { part: number; message: string; field?: string }[] = getMissingFields().map((key) => ({
             part: PART_2_FIELDS.has(key) ? 2 : 1,
             message: `${FIELD_LABELS[key] ?? key} is required.`,
+            field: key,
         }));
         for (const name of CHECKED_FIELDS) {
-            const check = checkField(name, form[name]);
-            if (check) issues.push({ part: 1, message: check.message });
+            // The 2nd BP reading only applies to newly diagnosed patients, and the repeat
+            // blood sugar only after a positive 1st reading.
+            if ((name === "htn_sys2" || name === "htn_dia2" || name === "htn_dx_date2") && form.htn_status !== "Newly Diagnosed") continue;
+            if (name === "bs2_value" && diabReadingStatus(form.bs_unit, form.bs1_type, form.bs1_value, form.bs_symptoms) !== "pos") continue;
+            const check = checkField(name, form[name], form);
+            if (!check) continue;
+            // Screening checks have short messages, so name the reading they belong to.
+            const message = /^(htn_|bs|bp)/.test(name)
+                ? `${FIELD_LABELS[name] ?? name} - ${check.message.charAt(0).toLowerCase()}${check.message.slice(1)}`
+                : check.message;
+            issues.push({ part: PART_2_FIELDS.has(name) ? 2 : 1, message, field: name });
         }
         // A medication row with an amount but no month would be dropped on save.
         const monthlessRows = (label: string, rows: MedRow[]) =>
@@ -805,7 +1052,16 @@ export default function EditPatientPhilPEN() {
             ...prev,
             ...Object.fromEntries(CHECKED_FIELDS.map((n) => [n, true])),
         }));
-        setActive(Math.min(...found.map((i) => i.part)));
+        // Go to the first problem in the list. A closed part needs a moment to finish opening
+        // (the others collapse as it grows) before the scroll lands in the right place.
+        const first = found[0];
+        setActive(first.part);
+        setReveal((prev) => ({
+            field: first.field,
+            part: first.part,
+            delay: first.part === active ? 0 : 280,
+            id: (prev?.id ?? 0) + 1,
+        }));
         return false;
     }
 
@@ -835,7 +1091,7 @@ export default function EditPatientPhilPEN() {
     }
 
     const total = PARTS.length;
-    const pad = (n: number) => String(n).padStart(1, "0");
+    const pad = (n: number) => String(n).padStart(2, "0");
 
     function goTo(id: number) {
         setActive(id);
@@ -888,7 +1144,7 @@ export default function EditPatientPhilPEN() {
             setForm({
                 ...EMPTY_FIELDS,
                 // Client information (patient details come from get_patient)
-                assessment_date: dateOnly(r.assessment_date) || EMPTY_FIELDS.assessment_date,
+                assessment_date: dateOnly(r.assessment_date),
                 patient_id: String(r.patient_id ?? ""),
                 last_name: pick(p, "last_name", "lastname"),
                 first_name: pick(p, "first_name", "firstname"),
@@ -1118,7 +1374,7 @@ export default function EditPatientPhilPEN() {
             for (const row of rows) {
                 const monthIndex = MONTH_OPTIONS.findIndex((m) => m.value === row.month);
                 if (monthIndex === -1) continue;
-                const year = row.year ?? String(new Date().getFullYear());
+                const year = row.year ?? getTodayISO().slice(0, 4);
                 const monthStr = `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
                 for (const [providedBy, amount] of [
                     ["pbf", row.pbf],
@@ -1284,16 +1540,7 @@ export default function EditPatientPhilPEN() {
         </>
     );
 
-    const [d, setD] = useState<Date>();
-
-    useEffect(() => {
-        startTransition(() => setD(new Date()))
-    }, [])
-
-    // Set after mount so server and client render the same markup.
-    const todayISO = d
-        ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
-        : undefined;
+    const birthDateMax = () => shiftYearsISO(todayISO, -20);
 
     if (loadState !== "ready") {
         return (
@@ -1364,7 +1611,7 @@ export default function EditPatientPhilPEN() {
                                             }`}
                                     >
                                         {IconComponent && <IconComponent className="h-4 w-4 shrink-0" />}
-                                        <span className="text-nowrap">
+                                        <span className="min-w-0 leading-tight">
                                             {pad(p.id)} · {p.title}
                                         </span>
                                     </button>
@@ -1376,17 +1623,18 @@ export default function EditPatientPhilPEN() {
                 {indicator}
             </aside>
 
-            <div className="flex min-h-0 flex-1 flex-col md:row-start-2">
+            <div className="flex h-full min-h-0 flex-col md:row-start-2">
                 {/* The sidebar is hidden on small screens, so show the indicator here instead. */}
                 <div className="mb-3 md:hidden">{indicator}</div>
-                <section className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 md:px-6 md:pb-4 pb-6 no-scrollbar">
+                <section data-form-scroll onBlurCapture={clampDateOnBlur} className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto pb-6">
                     {PARTS.map((p) => {
                         const open = active === p.id;
                         return (
                             <article
                                 key={p.id}
+                                data-part={p.id}
                                 onFocusCapture={() => setActive(p.id)}
-                                className={`flex flex-col overflow-hidden rounded-xl border bg-white ${open ? "min-h-0 flex-1 border-slate-600" : "shrink-0 border-slate-400"}`}
+                                className={`overflow-hidden rounded-xl border bg-white ${open ? "border-slate-600" : "border-slate-400"}`}
                             >
                                 <button
                                     type="button"
@@ -1402,22 +1650,22 @@ export default function EditPatientPhilPEN() {
                                     <span className="text-sm font-semibold uppercase">
                                         {p.heading}
                                     </span>
-                                    <span className="ml-auto text-xs opacity-70">{p.hint}</span>
+                                    <span className="ml-auto min-w-0 truncate pl-3 text-xs opacity-70">{p.hint}</span>
                                 </button>
 
                                 <div className={`grid transition-all ease-in-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
-                                    <div className="h-full min-h-0 overflow-hidden">
-                                        <div className="p-5">
+                                    <div className="min-h-0 overflow-hidden">
+                                        <div className="px-5 pb-7 pt-5">
                                             {p.id === 1 && (
-                                                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-12 gap-4">
-                                                    <p className="col-span-full normal-case text-xs text-slate-500">
-                                                        Patient details are read-only here. Height and weight can be edited.
-                                                    </p>
+                                                <div className="grid grid-cols-12 gap-4">
+<p className="col-span-12 normal-case text-xs text-slate-500">
+                                                    Patient details are read-only here. Height and weight can be edited.
+                                                </p>
 
-                                                    <Field
+                                                <Field
                                                         label="Date of Assessment"
                                                         type="date"
-                                                        className="col-span-1 sm:col-span-3 lg:col-span-3"
+                                                        className="col-span-12 sm:col-span-6 lg:col-span-2"
                                                         name="assessment_date"
                                                         value={form.assessment_date}
                                                         onChange={handleChange}
@@ -1426,61 +1674,70 @@ export default function EditPatientPhilPEN() {
 
                                                     <Field
                                                         label="Last name"
-                                                        className="col-span-2 sm:col-span-1 lg:col-span-4"
+                                                        className="col-span-12 sm:col-span-4"
                                                         name="last_name"
                                                         disabled
                                                         value={form.last_name}
                                                         onChange={handleChange}
                                                     />
-
                                                     <Field
                                                         label="First name"
-                                                        className="col-span-2 sm:col-span-1 lg:col-span-4"
+                                                        className="col-span-12 sm:col-span-4"
                                                         name="first_name"
                                                         disabled
                                                         value={form.first_name}
                                                         onChange={handleChange}
                                                     />
-
                                                     <Field
                                                         label="Middle Name"
-                                                        className="col-span-1 sm:col-span-1 lg:col-span-2"
+                                                        className="col-span-6 sm:col-span-2"
                                                         name="middle_name"
                                                         disabled
                                                         value={form.middle_name}
                                                         onChange={handleChange}
                                                     />
-
-                                                    <Field
+                                                    <SelectField
                                                         label="Suffix"
-                                                        placeholder="Jr., Sr., III, etc."
-                                                        className="col-span-1 sm:col-span-1 lg:col-span-2"
+                                                        className="col-span-6 sm:col-span-2"
                                                         name="suffix"
                                                         disabled
                                                         value={form.suffix}
                                                         onChange={handleChange}
+                                                        options={
+                form.suffix && !SUFFIX_OPTIONS.some((o) => o.value === form.suffix)
+                    ? [...SUFFIX_OPTIONS, { value: form.suffix, label: form.suffix }]
+                    : SUFFIX_OPTIONS
+            }
                                                     />
 
-                                                    <Field type="date"
+                                                    <Field
+                                                        label="Complete address"
+                                                        className="col-span-12"
+                                                        name="address"
+                                                        disabled
+                                                        value={form.address}
+                                                        onChange={handleChange}
+                                                    />
+
+                                                    <Field
+                                                        type="date"
                                                         label="Date of birth"
-                                                        className="col-span-1 sm:col-span-1 lg:col-span-3"
+                                                        className="col-span-8 sm:col-span-4 lg:col-span-2"
                                                         name="birth_date"
                                                         disabled
                                                         value={form.birth_date}
                                                         onChange={handleChange}
-                                                        max={todayISO}
+                                                        max={birthDateMax()}
                                                     />
-
                                                     <Field
                                                         label="Age"
-                                                        className="col-span-1 sm:col-span-1 lg:col-span-1"
+                                                        className="col-span-4 sm:col-span-2 lg:col-span-1"
                                                         value={age}
                                                         readOnly
                                                     />
-
                                                     <SelectField
                                                         label="Sex"
-                                                        className="col-span-1 sm:col-span-1 lg:col-span-2"
+                                                        className="col-span-12 sm:col-span-3 lg:col-span-2"
                                                         name="sex"
                                                         disabled
                                                         value={form.sex}
@@ -1490,20 +1747,10 @@ export default function EditPatientPhilPEN() {
                                                             { value: "Female", label: "Female" },
                                                         ]}
                                                     />
-
-                                                    <Field
-                                                        label="Complete address"
-                                                        className="col-span-2 sm:col-span-2 lg:col-span-12"
-                                                        name="address"
-                                                        disabled
-                                                        value={form.address}
-                                                        onChange={handleChange}
-                                                    />
-
                                                     <Field
                                                         label="Contact Number"
                                                         placeholder="09XXXXXXXXX"
-                                                        className="col-span-1 sm:col-span-2 lg:col-span-3"
+                                                        className="col-span-12 sm:col-span-3 lg:col-span-3"
                                                         name="contact_number"
                                                         disabled
                                                         value={form.contact_number}
@@ -1511,11 +1758,9 @@ export default function EditPatientPhilPEN() {
                                                         maxLength={11}
                                                         onChange={handleChange}
                                                     />
-
-
                                                     <Field
                                                         label="Height (cm)"
-                                                        className="col-span-1 sm:col-span-1 lg:col-span-2"
+                                                        className="col-span-6 sm:col-span-3 lg:col-span-2"
                                                         name="height_cm"
                                                         value={form.height_cm}
                                                         inputMode="numeric"
@@ -1525,10 +1770,9 @@ export default function EditPatientPhilPEN() {
                                                         onBlur={handleBlur}
                                                         error={errorFor("height_cm")}
                                                     />
-
                                                     <Field
                                                         label="Weight (kg)"
-                                                        className="col-span-1 sm:col-span-1 lg:col-span-2"
+                                                        className="col-span-6 sm:col-span-3 lg:col-span-2"
                                                         name="weight_kg"
                                                         value={form.weight_kg}
                                                         inputMode="decimal"
@@ -1537,7 +1781,6 @@ export default function EditPatientPhilPEN() {
                                                         onBlur={handleBlur}
                                                         error={errorFor("weight_kg")}
                                                     />
-
                                                 </div>
                                             )}
 
@@ -1661,6 +1904,11 @@ export default function EditPatientPhilPEN() {
                                                                     className="min-w-0 w-full"
                                                                     value={form.bp1streading}
                                                                     onChange={handleChange}
+                                                                    onBlur={handleBlur}
+                                                                    error={errorFor("bp1streading")}
+                                                                    inputMode="numeric"
+                                                                    maxLength={7}
+                                                                    placeholder="120/80"
                                                                 />
 
                                                                 <Field
@@ -1669,6 +1917,11 @@ export default function EditPatientPhilPEN() {
                                                                     className="min-w-0 w-full"
                                                                     value={form.bp2ndreading}
                                                                     onChange={handleChange}
+                                                                    onBlur={handleBlur}
+                                                                    error={errorFor("bp2ndreading")}
+                                                                    inputMode="numeric"
+                                                                    maxLength={7}
+                                                                    placeholder="120/80"
                                                                 />
 
                                                                 {/* SMOKING HISTORY */}
@@ -1853,9 +2106,11 @@ export default function EditPatientPhilPEN() {
                                                                     type="date"
                                                                     className="col-span-12 sm:col-span-6 lg:col-span-4"
                                                                     name="htn_dx_date1"
-                                                                    max={getTodayISO()}
+                                                                    max={todayISO}
                                                                     value={form.htn_dx_date1}
                                                                     onChange={handleChange}
+                                                                    onBlur={handleBlur}
+                                                                    error={errorFor("htn_dx_date1")}
                                                                 />
                                                                 <FieldGroup label="Blood Pressure" className="col-span-12 sm:col-span-6 lg:col-span-4">
                                                                     <Field
@@ -1863,6 +2118,8 @@ export default function EditPatientPhilPEN() {
                                                                         placeholder="Sys"
                                                                         className="w-full"
                                                                         name="htn_sys1"
+                                                                        onBlur={handleBlur}
+                                                                        error={errorFor("htn_sys1")}
                                                                         value={form.htn_sys1}
                                                                         onChange={handleChange}
                                                                         onKeyDown={blockNonDigitKeys}
@@ -1876,6 +2133,8 @@ export default function EditPatientPhilPEN() {
                                                                         placeholder="Dia"
                                                                         className="w-full"
                                                                         name="htn_dia1"
+                                                                        onBlur={handleBlur}
+                                                                        error={errorFor("htn_dia1")}
                                                                         value={form.htn_dia1}
                                                                         onChange={handleChange}
                                                                         onKeyDown={blockNonDigitKeys}
@@ -1898,9 +2157,12 @@ export default function EditPatientPhilPEN() {
                                                                             type="date"
                                                                             className="col-span-12 sm:col-span-6 lg:col-span-4"
                                                                             name="htn_dx_date2"
-                                                                            max={getTodayISO()}
+                                                                            max={todayISO}
                                                                             value={form.htn_dx_date2}
                                                                             onChange={handleChange}
+                                                                            onBlur={handleBlur}
+                                                                            error={errorFor("htn_dx_date2")}
+                                                                            min={form.htn_dx_date1 || undefined}
                                                                         />
                                                                         <FieldGroup label="Blood Pressure" className="col-span-12 sm:col-span-6 lg:col-span-4">
                                                                             <Field
@@ -1908,6 +2170,8 @@ export default function EditPatientPhilPEN() {
                                                                                 placeholder="Sys"
                                                                                 className="w-full"
                                                                                 name="htn_sys2"
+                                                                                onBlur={handleBlur}
+                                                                                error={errorFor("htn_sys2")}
                                                                                 value={form.htn_sys2}
                                                                                 onChange={handleChange}
                                                                                 onKeyDown={blockNonDigitKeys}
@@ -1921,6 +2185,8 @@ export default function EditPatientPhilPEN() {
                                                                                 placeholder="Dia"
                                                                                 className="w-full"
                                                                                 name="htn_dia2"
+                                                                                onBlur={handleBlur}
+                                                                                error={errorFor("htn_dia2")}
                                                                                 value={form.htn_dia2}
                                                                                 onChange={handleChange}
                                                                                 onKeyDown={blockNonDigitKeys}
@@ -1971,6 +2237,8 @@ export default function EditPatientPhilPEN() {
                                                                     name="initialMedNeeds"
                                                                     value={form.initialMedNeeds}
                                                                     onChange={handleChange}
+                                                                    onBlur={handleBlur}
+                                                                    error={errorFor("initialMedNeeds")}
                                                                     placeholder="Enter initial medication needs..."
                                                                 />
                                                                 <Field
@@ -1980,6 +2248,8 @@ export default function EditPatientPhilPEN() {
                                                                     name="changedPrescription"
                                                                     value={form.changedPrescription}
                                                                     onChange={handleChange}
+                                                                    onBlur={handleBlur}
+                                                                    error={errorFor("changedPrescription")}
                                                                     placeholder="Enter changed prescription..."
                                                                 />
                                                             </div>
@@ -2008,8 +2278,8 @@ export default function EditPatientPhilPEN() {
 
                                                             {/* Blood sugar readings, stacked */}
                                                             <div className="col-span-12 lg:col-span-8 grid grid-cols-1 gap-4">
-                                                                <BloodSugarReading n={1} label="1st Reading" form={form} onChange={handleChange} />
-                                                                <BloodSugarReading n={2} label="Confirmatory Repeat" form={form} onChange={handleChange} />
+                                                                <BloodSugarReading n={1} label="1st Reading" form={form} onChange={handleChange} onBlur={handleBlur} errorFor={errorFor} />
+                                                                <BloodSugarReading n={2} label="Confirmatory Repeat" form={form} onChange={handleChange} onBlur={handleBlur} errorFor={errorFor} />
                                                             </div>
 
                                                             {/* Only relevant (and shown) when the unit is mg/dL or mmol/L. */}

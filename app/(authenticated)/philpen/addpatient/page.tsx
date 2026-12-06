@@ -5,7 +5,7 @@ import DatabaseInterface, { Data } from "@/lib/utils/db/DatabaseInterface";
 import SupabaseDB from "@/lib/utils/db/SupabaseDB";
 import AuthenticationInterface from "@/lib/utils/auth/AuthenticationInterface";
 import SupabaseAuth from "@/lib/utils/auth/SupabaseAuth";
-import { Field, SelectField, RadioField, FieldGroup, DependentGroup, ComputedField } from "@/components/forms/form-fields";
+import { revealField, Field, SelectField, RadioField, FieldGroup, DependentGroup, ComputedField } from "@/components/forms/form-fields";
 import BannerCard from "@/components/layout/banner-card";
 import {
     FileUser,
@@ -293,8 +293,8 @@ const sanitizeNote = (raw: string): Sanitized => {
 const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
     bp1streading: sanitizeBP,
     bp2ndreading: sanitizeBP,
-    initialMedNeeds: sanitizeNote,
-    changedPrescription: sanitizeNote,
+    initialMedNeeds: (raw) => sanitizeWholeNumber(raw, 4),
+    changedPrescription: (raw) => sanitizeWholeNumber(raw, 4),
     last_name: sanitizeName,
     first_name: sanitizeName,
     middle_name: sanitizeName,
@@ -825,6 +825,13 @@ function MedicationRows({
 
 export default function AddPatientPhilPEN() {
     const [active, setActive] = useState(1);
+    // Set when a save is blocked: the field to bring into view once its part has opened.
+    const [reveal, setReveal] = useState<{ field?: string; part: number; delay: number; id: number } | null>(null);
+    useEffect(() => {
+        if (!reveal) return;
+        const t = window.setTimeout(() => revealField(reveal.field, reveal.part), reveal.delay);
+        return () => window.clearTimeout(t);
+    }, [reveal]);
     const [form, setForm] = useState(EMPTY_FIELDS);
     const [touched, setTouched] = useState<Record<string, boolean>>({});
     const [notices, setNotices] = useState<Record<string, string>>({});
@@ -991,9 +998,10 @@ export default function AddPatientPhilPEN() {
     // Every problem with the form right now. Pure, so it can run on each render
     // and drive the live indicator in the sidebar.
     function collectIssues() {
-        const issues: { part: number; message: string }[] = getMissingFields().map((key) => ({
+        const issues: { part: number; message: string; field?: string }[] = getMissingFields().map((key) => ({
             part: PART_2_FIELDS.has(key) ? 2 : 1,
             message: `${FIELD_LABELS[key] ?? key} is required.`,
+            field: key,
         }));
         for (const name of CHECKED_FIELDS) {
             // The 2nd BP reading only applies to newly diagnosed patients, and the repeat
@@ -1006,12 +1014,12 @@ export default function AddPatientPhilPEN() {
             const message = /^(htn_|bs|bp)/.test(name)
                 ? `${FIELD_LABELS[name] ?? name} - ${check.message.charAt(0).toLowerCase()}${check.message.slice(1)}`
                 : check.message;
-            issues.push({ part: PART_2_FIELDS.has(name) ? 2 : 1, message });
+            issues.push({ part: PART_2_FIELDS.has(name) ? 2 : 1, message, field: name });
         }
         // Age: PhilPEN covers adults (the date picker already stops at 20 years ago), but a typed date skips that.
-        if (form.birth_date && age === "") issues.push({ part: 1, message: "Date of birth is invalid or in the future." });
-        if (age !== "" && Number(age) < 20) issues.push({ part: 1, message: "Client must be at least 20 years old." });
-        if (age !== "" && Number(age) > 110) issues.push({ part: 1, message: "Date of birth is not plausible (age over 110)." });
+        if (form.birth_date && age === "") issues.push({ part: 1, message: "Date of birth is invalid or in the future.", field: "birth_date" });
+        if (age !== "" && Number(age) < 20) issues.push({ part: 1, message: "Client must be at least 20 years old.", field: "birth_date" });
+        if (age !== "" && Number(age) > 110) issues.push({ part: 1, message: "Date of birth is not plausible (age over 110).", field: "birth_date" });
         // A medication row with an amount but no month would be dropped on save.
         const monthlessRows = (label: string, rows: MedRow[]) =>
             rows.forEach((row, i) => {
@@ -1032,7 +1040,16 @@ export default function AddPatientPhilPEN() {
             ...prev,
             ...Object.fromEntries(CHECKED_FIELDS.map((n) => [n, true])),
         }));
-        setActive(Math.min(...found.map((i) => i.part)));
+        // Go to the first problem in the list. A closed part needs a moment to finish opening
+        // (the others collapse as it grows) before the scroll lands in the right place.
+        const first = found[0];
+        setActive(first.part);
+        setReveal((prev) => ({
+            field: first.field,
+            part: first.part,
+            delay: first.part === active ? 0 : 280,
+            id: (prev?.id ?? 0) + 1,
+        }));
         return false;
     }
 
@@ -1471,12 +1488,13 @@ export default function AddPatientPhilPEN() {
             <div className="flex h-full min-h-0 flex-col md:row-start-2">
                 {/* The sidebar is hidden on small screens, so show the indicator here instead. */}
                 <div className="mb-3 md:hidden">{indicator}</div>
-                <section onBlurCapture={clampDateOnBlur} className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto pb-6">
+                <section data-form-scroll onBlurCapture={clampDateOnBlur} className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto pb-6">
                     {PARTS.map((p) => {
                         const open = active === p.id;
                         return (
                             <article
                                 key={p.id}
+                                data-part={p.id}
                                 onFocusCapture={() => setActive(p.id)}
                                 className={`overflow-hidden rounded-xl border bg-white ${open ? "border-slate-600" : "border-slate-400"}`}
                             >
@@ -2070,23 +2088,25 @@ export default function AddPatientPhilPEN() {
                                                                 </h2>
                                                                 <Field
                                                                     label="Initial Needs of Medication"
-                                                                    type="text"
+                                                                    type="number"
                                                                     className="col-span-12 sm:col-span-6 lg:col-span-4"
                                                                     name="initialMedNeeds"
                                                                     value={form.initialMedNeeds}
                                                                     onChange={handleChange}
                                                                     onBlur={handleBlur}
+                                                                    onKeyDown={blockNonDigitKeys}
                                                                     error={errorFor("initialMedNeeds")}
                                                                     placeholder="Enter initial medication needs..."
                                                                 />
                                                                 <Field
                                                                     label="Change in Prescription"
-                                                                    type="text"
+                                                                    type="number"
                                                                     className="col-span-12 sm:col-span-6 lg:col-span-4"
                                                                     name="changedPrescription"
                                                                     value={form.changedPrescription}
                                                                     onChange={handleChange}
                                                                     onBlur={handleBlur}
+                                                                    onKeyDown={blockNonDigitKeys}
                                                                     error={errorFor("changedPrescription")}
                                                                     placeholder="Enter changed prescription..."
                                                                 />

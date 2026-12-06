@@ -1,6 +1,6 @@
 "use client";
 
-import React, { startTransition, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import BannerCard from "@/components/layout/banner-card";
@@ -14,7 +14,7 @@ import {
   Syringe,
   PillBottle,
 } from "lucide-react";
-import { Field, RadioField, SelectField } from "@/components/forms/form-fields";
+import { revealField, Field, RadioField, SelectField, LockedFieldsProvider } from "@/components/forms/form-fields";
 
 const supabase = createClient();
 
@@ -73,8 +73,10 @@ const PARTS = [
 /* ------------------------------------------------------------------ */
 
 type Sanitized = { value: string; notice?: string };
-type Check = { message: string; soft?: boolean } | null;
-type Issue = { part: number; message: string };
+// `short` is the wording used under a narrow field; `message` is used everywhere else.
+type Check = { message: string; short?: string; soft?: boolean } | null;
+// `field` is the name of the input to bring into view when this blocks a save.
+type Issue = { part: number; message: string; field?: string };
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
@@ -85,7 +87,7 @@ const NAME_MAX_LENGTH = 50;
 // Digits, brackets and other symbols are removed as they are typed.
 const sanitizeName = (raw: string): Sanitized => {
   const value = raw
-    .replace(/[^\p{L}\p{M} '’-]/gu, "")
+    .replace(/[^\p{L}\p{M} .'’-]/gu, "")
     .replace(/^[\s.'’-]+/, "") // cannot start with a space or punctuation
     .replace(/\s{2,}/g, " ") // single spaces only
     .replace(/([.'’-])\1+/g, "$1") // no doubled punctuation ("--", "..", "''")
@@ -94,7 +96,7 @@ const sanitizeName = (raw: string): Sanitized => {
     return {
       value,
       notice:
-        "Only letters, spaces, hyphens, apostrophes and periods are allowed in names.",
+        "Letters, spaces, hyphens, apostrophes and periods only.",
     };
   if (raw.length > NAME_MAX_LENGTH)
     return { value, notice: `Names are limited to ${NAME_MAX_LENGTH} characters.` };
@@ -113,7 +115,7 @@ const sanitizeAddress = (raw: string): Sanitized => {
   if (ADDRESS_ILLEGAL.test(raw))
     return {
       value,
-      notice: "Addresses cannot contain symbols such as [ ] { } < > | \\ ^ ~ @ $ % *.",
+      notice: "Symbols like [ ] { } < > | @ $ % * are not allowed.",
     };
   if (raw.length > ADDRESS_MAX_LENGTH)
     return { value, notice: `Addresses are limited to ${ADDRESS_MAX_LENGTH} characters.` };
@@ -143,7 +145,7 @@ const sanitizeGravida = (raw: string): Sanitized => {
   if (digits === "") return { value: "" };
   const n = Number(digits);
   if (n < 1)
-    return { value: "1", notice: "Gravida starts at 1 (it includes the current pregnancy)." };
+    return { value: "1", notice: "Gravida starts at 1." };
   return { value: String(n) };
 };
 
@@ -162,7 +164,7 @@ const sanitizeRemarks = (raw: string): Sanitized => {
     .replace(/\s{2,}/g, " ")
     .slice(0, REMARKS_MAX_LENGTH);
   if (/[<>{}[\]\\|^~`]/.test(raw))
-    return { value, notice: "Remarks cannot contain < > { } [ ] \\ | ^ ~ or `." };
+    return { value, notice: "Symbols like < > { } [ ] | ^ ~ are not allowed." };
   if (raw.length > REMARKS_MAX_LENGTH)
     return { value, notice: `Remarks are limited to ${REMARKS_MAX_LENGTH} characters.` };
   return { value };
@@ -266,56 +268,56 @@ function checkField(
       return checkAddress(v);
     case "height_cm": {
       const n = Number(v);
-      if (n > 270) return { message: "Height must be between 81 and 270 cm." };
+      if (n > 270) return { message: "Height must be between 81 and 270 cm.", short: "81-270 cm" };
       if (n < 81)
-        return { message: "Height must be between 81 and 270 cm.", soft: true };
+        return { message: "Height must be between 81 and 270 cm.", short: "81-270 cm", soft: true };
       return null;
     }
     case "weight_kg": {
       const n = Number(v);
       if (Number.isNaN(n))
-        return { message: "Enter a valid number.", soft: true };
-      if (n > 300) return { message: "Weight must be between 30 and 300 kg." };
+        return { message: "Enter a valid number.", short: "Invalid number", soft: true };
+      if (n > 300) return { message: "Weight must be between 30 and 300 kg.", short: "30-300 kg" };
       if (n <= 30)
-        return { message: "Weight must be above 30 kg.", soft: true };
+        return { message: "Weight must be above 30 kg.", short: "Above 30 kg", soft: true };
       return null;
     }
     case "gravida": {
       const n = Number(v);
-      if (n < 1) return { message: "Gravida must be at least 1." };
-      if (n > 20) return { message: "Gravida cannot be greater than 20." };
+      if (n < 1) return { message: "Gravida must be at least 1.", short: "Min. 1" };
+      if (n > 20) return { message: "Gravida cannot be greater than 20.", short: "Max. 20" };
       return null;
     }
     case "parity": {
       const n = Number(v);
-      if (n > 20) return { message: "Parity cannot be greater than 20." };
+      if (n > 20) return { message: "Parity cannot be greater than 20.", short: "Max. 20" };
       if (ctx?.gravida && n > Number(ctx.gravida))
-        return { message: "Parity cannot be greater than gravida.", soft: true };
+        return { message: "Parity cannot be greater than gravida.", short: "Above gravida", soft: true };
       return null;
     }
     case "newborn_weight_g": {
       const n = Number(v);
       if (n > 8000)
-        return { message: "Birth weight must be 100 to 8,000 g." };
+        return { message: "Birth weight must be 100 to 8,000 g.", short: "100-8,000 g" };
       if (n < 100)
-        return { message: "Birth weight must be 100 to 8,000 g.", soft: true };
+        return { message: "Birth weight must be 100 to 8,000 g.", short: "100-8,000 g", soft: true };
       return null;
     }
   }
   // Blood pressure readings (prenatal and postpartum visits).
   if (name.endsWith("_systolic")) {
     const n = Number(v);
-    if (n > 300) return { message: "Systolic must be 50 to 300 mmHg." };
-    if (n < 50) return { message: "Systolic must be 50 to 300 mmHg.", soft: true };
+    if (n > 300) return { message: "Systolic must be 50 to 300 mmHg.", short: "50-300 mmHg" };
+    if (n < 50) return { message: "Systolic must be 50 to 300 mmHg.", short: "50-300 mmHg", soft: true };
     return null;
   }
   if (name.endsWith("_diastolic")) {
     const n = Number(v);
-    if (n > 200) return { message: "Diastolic must be 30 to 200 mmHg." };
-    if (n < 30) return { message: "Diastolic must be 30 to 200 mmHg.", soft: true };
+    if (n > 200) return { message: "Diastolic must be 30 to 200 mmHg.", short: "30-200 mmHg" };
+    if (n < 30) return { message: "Diastolic must be 30 to 200 mmHg.", short: "30-200 mmHg", soft: true };
     const sys = Number(ctx?.[name.replace("_diastolic", "_systolic")]);
     if (sys && n >= sys)
-      return { message: "Diastolic must be lower than systolic.", soft: true };
+      return { message: "Diastolic must be lower than systolic.", short: "Below systolic", soft: true };
     return null;
   }
   return null;
@@ -328,13 +330,18 @@ const CHECKED_FIELDS = ["height_cm", "weight_kg"] as const;
 const positiveError = (v: string) =>
   v !== "" && !(Number(v) > 0) ? "Must be greater than 0." : "";
 
-// Today as YYYY-MM-DD in the user's local time (for date `max` and clamping).
-const getTodayISO = () => {
-  const d = new Date();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${mm}-${dd}`;
+// Today in Manila as YYYY-MM-DD. Only call this from event handlers and effects; during
+// render use useTodayISO() so server and client agree and render stays pure.
+const getTodayISO = () =>
+  new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+
+// Reads the clock as an external store: "" on the server and during hydration, then today's
+// date once mounted, re-checked every minute so it rolls over at midnight.
+const subscribeToClock = (onChange: () => void) => {
+  const id = setInterval(onChange, 60_000);
+  return () => clearInterval(id);
 };
+const useTodayISO = () => useSyncExternalStore(subscribeToClock, getTodayISO, () => "");
 
 // Stops the keys a number input would otherwise accept (negative sign, exponent, decimals).
 const blockNonDigitKeys = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -372,6 +379,20 @@ const PAST_DATE_FIELDS = new Set<string>([
   "postpartum_ifa_date_completed",
   "vitamin_a_date_completed",
 ]);
+
+// Postpartum dates other than the check-up visits. None of them can fall before the
+// date of delivery.
+const POST_DELIVERY_DATES: [string, string][] = [
+  ...range(3).map((n): [string, string] => [`postpartum_ifa_visit${n}_date`, `Postpartum IFA visit ${n}`]),
+  ["postpartum_ifa_date_completed", "Postpartum IFA completion"],
+  ["vitamin_a_date_completed", "Vitamin A completion"],
+  ["postpartum_date_referred", "Postpartum high-BP referral"],
+  ["postpartum_residency_date", "Postpartum transfer"],
+];
+const POST_DELIVERY_KEYS = new Set(POST_DELIVERY_DATES.map(([key]) => key));
+
+// Earliest date any date field accepts (typed years like 0002 are clamped up to this on blur).
+const MIN_DATE = "1900-01-01";
 
 // Fields that live in parts 2-6; everything else is part 1 (client information).
 const PART_FIELDS: Record<number, string[]> = {
@@ -609,6 +630,17 @@ const supplementKey = (r: Row) => `${r.supplement}|${r.visit_no}`;
 const labKey = (r: Row) => String(r.test);
 
 const FIELD_LABELS: Partial<Record<keyof typeof EMPTY_FIELDS, string>> = {
+  assessment_date: "Date of Assessment",
+  last_name: "Last Name",
+  first_name: "First Name",
+  middle_initial: "Middle Name",
+  address: "Complete Address",
+  birth_date: "Date of Birth",
+  lmp: "LMP (Last Menstrual Period)",
+  height_cm: "Height",
+  weight_kg: "Weight",
+  gravida: "Gravida",
+  parity: "Parity",
   prenatal_residency_status: "Prenatal Residency Status",
   iron_regimen: "Iron Regimen",
 };
@@ -620,9 +652,19 @@ export default function EditPatientMaternalCare() {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [loadError, setLoadError] = useState("");
   const [active, setActive] = useState(1);
+  // Set when a save is blocked: the field to bring into view once its part has opened.
+  const [reveal, setReveal] = useState<{ field?: string; part: number; delay: number; id: number } | null>(null);
+  useEffect(() => {
+    if (!reveal) return;
+    const t = window.setTimeout(() => revealField(reveal.field, reveal.part), reveal.delay);
+    return () => window.clearTimeout(t);
+  }, [reveal]);
 
   const [form, setForm] = useState(EMPTY_FIELDS);
   const [storedBmi, setStoredBmi] = useState("");
+  // Fields that already hold saved data. They are shown but can't be changed (see
+  // LockedFieldsProvider); fields that are still blank stay open so they can be filled in.
+  const [lockedFields, setLockedFields] = useState<ReadonlySet<string>>(new Set());
   const [saveErrors, setSaveErrors] = useState<string[]>([]);
   const [saveMessage, setSaveMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -637,19 +679,14 @@ export default function EditPatientMaternalCare() {
     labs: new Map<string, Row>(),
   });
 
-  // Set after mount so server and client render the same markup.
-  const [d, setD] = useState<Date>();
+  // Today comes from the clock hook, never from new Date() during render.
+  const todayISO = useTodayISO() || undefined;
 
+  // Date of Assessment starts as today once the date is known.
   useEffect(() => {
-    const now = new Date();
-    startTransition(() => {
-      setD(now);
-    });
-  }, []);
-
-  const todayISO = d
-    ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
-    : undefined;
+    if (todayISO)
+      setForm((prev) => (prev.assessment_date ? prev : { ...prev, assessment_date: todayISO }));
+  }, [todayISO]);
 
   function handleChange(
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
@@ -687,15 +724,7 @@ export default function EditPatientMaternalCare() {
           next.age = "";
           next.agegroup = "";
         } else {
-          const dob = new Date(`${value}T00:00:00`);
-          const today = new Date();
-          let age = today.getFullYear() - dob.getFullYear();
-          if (
-            today.getMonth() < dob.getMonth() ||
-            (today.getMonth() === dob.getMonth() &&
-              today.getDate() < dob.getDate())
-          )
-            age--;
+          const age = ageOnDate(value, getTodayISO());
           next.age = age >= 0 ? String(age) : "";
           next.agegroup =
             age >= 10 && age <= 14
@@ -736,7 +765,7 @@ export default function EditPatientMaternalCare() {
     if (notices[name]) return notices[name];
     const check = checkField(name, form[name], form);
     if (!check) return "";
-    return !check.soft || touched[name] ? check.message : "";
+    return !check.soft || touched[name] ? (check.short ?? check.message) : "";
   }
 
   function handleIronRegimenChange(regimen: "ifa" | "mm") {
@@ -787,21 +816,23 @@ export default function EditPatientMaternalCare() {
     const date = new Date(`${value}T00:00:00`);
     return Number.isNaN(date.getTime()) ? null : date;
   };
+  function ageOnDate(birthDate: string, onDate: string) {
+    const birth = parseLocalDate(birthDate);
+    const on = parseLocalDate(onDate);
+    if (!birth || !on) return NaN;
+    let years = on.getFullYear() - birth.getFullYear();
+    if (
+      on.getMonth() < birth.getMonth() ||
+      (on.getMonth() === birth.getMonth() && on.getDate() < birth.getDate())
+    )
+      years--;
+    return years;
+  }
+
   const calculatedAge = (() => {
-    const dob = parseLocalDate(form.birth_date);
-    if (!dob) return "";
-
-    const now = new Date();
-    let age = now.getFullYear() - dob.getFullYear();
-    const hasHadBirthdayThisYear =
-      now.getMonth() > dob.getMonth() ||
-      (now.getMonth() === dob.getMonth() && now.getDate() >= dob.getDate());
-
-    if (!hasHadBirthdayThisYear) {
-      age--;
-    }
-
-    return age >= 0 ? String(age) : "";
+    if (!form.birth_date || !todayISO) return "";
+    const age = ageOnDate(form.birth_date, todayISO);
+    return Number.isFinite(age) && age >= 0 ? String(age) : "";
   })();
 
   const calculatedAgeGroup = (() => {
@@ -843,12 +874,66 @@ export default function EditPatientMaternalCare() {
     return "";
   })();
 
+  // Latest prenatal visit entered, and the earliest date a date field may take given the
+  // phases before it. Prenatal visits come first, then delivery, then postpartum care.
+  const addDaysISO = (iso: string, days: number) => {
+    const [y, m, day] = iso.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, day + days)).toISOString().slice(0, 10);
+  };
+  const prenatalDatesEntered = range(8)
+    .map((n) => String(form[`prenatal_visit${n}_date` as keyof typeof form] ?? ""))
+    .filter(Boolean)
+    .sort();
+  const lastPrenatalVisit = prenatalDatesEntered[prenatalDatesEntered.length - 1] ?? "";
+
+  function dateMin(name: string): string | undefined {
+    // Delivery can't be dated before the assessment it is recorded at.
+    if (name === "date_of_delivery") return form.assessment_date || undefined;
+    // A postpartum visit comes after delivery, and strictly after the last prenatal visit.
+    if (/^postpartum_visit\d_date$/.test(name)) {
+      const limits = [
+        form.date_of_delivery,
+        lastPrenatalVisit ? addDaysISO(lastPrenatalVisit, 1) : "",
+      ]
+        .filter(Boolean)
+        .sort();
+      return limits[limits.length - 1];
+    }
+    if (POST_DELIVERY_KEYS.has(name)) return form.date_of_delivery || undefined;
+    return undefined;
+  }
+
+  // Hard limit for date inputs: once the user leaves one, a value outside its own min / max
+  // (or before MIN_DATE) is pulled back to the limit. Done on blur rather than per keystroke
+  // so typing a year digit by digit isn't interrupted. Runs through handleChange so derived
+  // values (EDD, age) stay in step.
+  function clampDateOnBlur(e: React.FocusEvent<HTMLElement>) {
+    const t = e.target as HTMLInputElement;
+    if (t.type !== "date" || t.readOnly || !t.value) return;
+    const min = t.min && t.min > MIN_DATE ? t.min : MIN_DATE;
+    let v = t.value;
+    if (v < min) v = min;
+    else if (t.max && v > t.max) v = t.max;
+    if (v !== t.value)
+      handleChange({ target: { name: t.name, value: v } } as React.ChangeEvent<HTMLInputElement>);
+  }
+
   function getMissingFields() {
     // Patient details are read-only on this page, so only the record itself is checked.
     const required: (keyof typeof EMPTY_FIELDS)[] = [
+      // Client information that is stored on the record and can be edited. (Patient details
+      // are read-only here; height and weight are not stored, see the BMI check below.)
+      "assessment_date",
+      "lmp",
+      "gravida",
+      "parity",
+      "prenatal_residency_status",
+      "iron_regimen",
       "prenatal_residency_status",
       "iron_regimen",
     ];
+    // Height and weight are not stored, only the BMI. They are only needed if no BMI is saved.
+    if (!displayBmi) required.push("height_cm", "weight_kg");
     return required.filter((key) => form[key].trim() === "");
   }
 
@@ -857,30 +942,40 @@ export default function EditPatientMaternalCare() {
   // incomplete data outside Client Information never blocks a save; it is reported
   // by collectWarnings() instead. Each issue carries the part it belongs to, so Save
   // can jump straight to the first part with a problem.
-  function collectIssues() {
+  function collectIssueLists() {
     const issues: Issue[] = getMissingFields().map((key) => ({
       part: partOf(key),
       message: `${FIELD_LABELS[key] ?? key} is required.`,
+      field: key,
     }));
-    const add = (part: number, message: string) =>
-      issues.push({ part, message });
+    // `keys` are the fields behind a problem. If every one of them is already saved (and so
+    // locked), the user can't fix it on this page, so it is reported as a warning instead of
+    // blocking the save. A problem involving any still-open field blocks as usual.
+    const legacy: Issue[] = [];
+    const add = (part: number, message: string, ...keys: string[]) =>
+      (keys.length > 0 && keys.every((k) => lockedFields.has(k)) ? legacy : issues).push({
+        part,
+        message,
+        // Point at a field the user can still change.
+        field: keys.find((k) => !lockedFields.has(k)) ?? keys[0],
+      });
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    // Before the clock has been read (first render) nothing counts as "in the future".
+    const today = parseLocalDate(todayISO ?? "") ?? new Date(8.64e15);
     // Date of birth belongs to the patient record and is read-only here.
     const lmpDate = parseLocalDate(form.lmp);
     const eddDate = parseLocalDate(form.edd);
-    if (lmpDate && lmpDate > today) add(1, "LMP cannot be in the future.");
-    if (form.lmp && !lmpDate) add(1, "LMP must be a valid date.");
-    if (form.edd && !eddDate) add(1, "EDD must be a valid date.");
+    if (lmpDate && lmpDate > today) add(1, "LMP cannot be in the future.", "lmp");
+    if (form.lmp && !lmpDate) add(1, "LMP must be a valid date.", "lmp");
+    if (form.edd && !eddDate) add(1, "EDD must be a valid date.", "edd");
     if (lmpDate && eddDate && eddDate <= lmpDate)
-      add(1, "EDD must be later than LMP.");
+      add(1, "EDD must be later than LMP.", "lmp", "edd");
     if (lmpDate && eddDate) {
       const expectedEdd = new Date(lmpDate);
       expectedEdd.setDate(expectedEdd.getDate() + 280);
       const expectedEddValue = `${expectedEdd.getFullYear()}-${String(expectedEdd.getMonth() + 1).padStart(2, "0")}-${String(expectedEdd.getDate()).padStart(2, "0")}`;
       if (expectedEddValue !== form.edd)
-        add(1, "EDD should be 280 days after LMP. Update LMP to recalculate EDD.");
+        add(1, "EDD should be 280 days after LMP. Update LMP to recalculate EDD.", "lmp", "edd");
     }
 
     const wholeNumber = (value: string) => /^\d+$/.test(value);
@@ -891,19 +986,19 @@ export default function EditPatientMaternalCare() {
       const value = form[key];
       if (!value) continue;
       if (!wholeNumber(value) || Number(value) < min)
-        add(1, `${label} must be a whole number of ${min} or more.`);
+        add(1, `${label} must be a whole number of ${min} or more.`, key);
       else if (Number(value) > 20)
-        add(1, `${label} cannot be greater than 20.`);
+        add(1, `${label} cannot be greater than 20.`, key);
     }
     if (
       form.gravida &&
       form.parity &&
       Number(form.parity) > Number(form.gravida)
     )
-      add(1, "Parity cannot be greater than gravida.");
+      add(1, "Parity cannot be greater than gravida.", "gravida", "parity");
     for (const name of CHECKED_FIELDS) {
       const check = checkField(name, form[name], form);
-      if (check) add(1, check.message);
+      if (check) add(1, check.message, name);
     }
 
     // birth_date and lmp have their own messages above.
@@ -918,9 +1013,9 @@ export default function EditPatientMaternalCare() {
       .forEach(([key, value]) => {
         const d = parseLocalDate(String(value));
         if (!d)
-          add(partOf(key), `${key.replaceAll("_", " ")} must be a valid date.`);
+          add(partOf(key), `${key.replaceAll("_", " ")} must be a valid date.`, key);
         else if (d > today)
-          add(partOf(key), `${key.replaceAll("_", " ")} cannot be in the future.`);
+          add(partOf(key), `${key.replaceAll("_", " ")} cannot be in the future.`, key);
       });
 
     // A BP reading that is entered has to be a plausible one.
@@ -938,12 +1033,13 @@ export default function EditPatientMaternalCare() {
           add(
             part,
             `${label}: ${n} must be a whole number from ${min} to ${max}.`,
+            String(n === "systolic" ? sysKey : diaKey),
           );
       }
       const sysValue = Number(form[sysKey]);
       const diaValue = Number(form[diaKey]);
       if (form[sysKey] && form[diaKey] && diaValue >= sysValue)
-        add(part, `${label}: diastolic must be lower than systolic.`);
+        add(part, `${label}: diastolic must be lower than systolic.`, String(sysKey), String(diaKey));
     };
     for (let i = 1; i <= 8; i++)
       checkBpRange(
@@ -973,6 +1069,8 @@ export default function EditPatientMaternalCare() {
           add(
             part,
             `${label} dates must be in chronological order (${entered[i - 1].key.replaceAll("_", " ")} before ${entered[i].key.replaceAll("_", " ")}).`,
+            entered[i].key,
+            entered[i - 1].key,
           );
         }
       }
@@ -1005,6 +1103,7 @@ export default function EditPatientMaternalCare() {
         add(
           partOf(key),
           `${key.replaceAll("_", " ")} must be a positive whole number.`,
+          key,
         );
     }
 
@@ -1015,7 +1114,7 @@ export default function EditPatientMaternalCare() {
         Number(form.newborn_weight_g) < 100 ||
         Number(form.newborn_weight_g) > 8000)
     )
-      add(5, "Birth weight must be a whole number from 100 to 8,000 grams.");
+      add(5, "Birth weight must be a whole number from 100 to 8,000 grams.", "newborn_weight_g");
 
     // Non-nullable database columns. A row is only saved when its date (and, for labs,
     // the test) is known, and a BP reading needs both numbers, so anything entered
@@ -1031,9 +1130,9 @@ export default function EditPatientMaternalCare() {
         const sys = val(`${phase}_visit${i}_systolic`);
         const dia = val(`${phase}_visit${i}_diastolic`);
         if ((sys || dia) && !val(`${phase}_visit${i}_date`))
-          add(part, `${label} visit ${i}: visit date is required when blood pressure is entered.`);
+          add(part, `${label} visit ${i}: visit date is required when blood pressure is entered.`, `${phase}_visit${i}_date`);
         if (!!sys !== !!dia)
-          add(part, `${label} visit ${i}: enter both systolic and diastolic blood pressure.`);
+          add(part, `${label} visit ${i}: enter both systolic and diastolic blood pressure.`, sys ? `${phase}_visit${i}_diastolic` : `${phase}_visit${i}_systolic`);
       }
       // Elevated BP, danger signs and referral are stored on the first visit row.
       const anyVisit = range(count).some((i) => val(`${phase}_visit${i}_date`));
@@ -1043,7 +1142,7 @@ export default function EditPatientMaternalCare() {
           val(`${phase}_with_danger_signs`) === "yes" ||
           val(`${phase}_high_bp_referred`) === "yes")
       )
-        add(part, `${label}: enter at least one visit date to save the BP, danger-sign and referral details.`);
+        add(part, `${label}: enter at least one visit date to save the BP, danger-sign and referral details.`, `${phase}_visit1_date`);
     }
 
     // maternal_supplements.date_given
@@ -1068,9 +1167,9 @@ export default function EditPatientMaternalCare() {
     ];
     for (const [tabsKey, dateKey, label] of tabsNeedDate)
       if (val(tabsKey) && !val(dateKey))
-        add(partOf(tabsKey), `${label}: date given is required when tablets are entered.`);
+        add(partOf(tabsKey), `${label}: date given is required when tablets are entered.`, dateKey);
     if (form.deworming_tablet_2nd_trimester === "yes" && !val("deworming_date_given"))
-      add(3, "Deworming: date given is required when Yes is selected.");
+      add(3, "Deworming: date given is required when Yes is selected.", "deworming_date_given");
 
     // prenatal_labs.test + date_screened
     for (const [dateKey, resultKey, label] of [
@@ -1081,7 +1180,7 @@ export default function EditPatientMaternalCare() {
       ["syphilis_date_screened", "syphilis_result", "Syphilis"],
     ] as const)
       if (val(resultKey) && !val(dateKey))
-        add(4, `${label}: screening date is required when a result is entered.`);
+        add(4, `${label}: screening date is required when a result is entered.`, dateKey);
     // The confirmatory test and treatment are columns on the syphilis row.
     if (
       !val("syphilis_date_screened") &&
@@ -1089,10 +1188,38 @@ export default function EditPatientMaternalCare() {
         val("syphilis_confirmatory_result") ||
         val("benzathine_penicillin_given"))
     )
-      add(4, "Syphilis: enter the initial screening date before the confirmatory test or treatment.");
+      add(4, "Syphilis: enter the initial screening date before the confirmatory test or treatment.", "syphilis_date_screened");
 
-    return issues;
+    // Date order across phases: prenatal visits, then delivery, then postpartum care.
+    // A postpartum date can't repeat or precede a prenatal one.
+    const deliveryOn = parseLocalDate(form.date_of_delivery);
+    const assessedOn = parseLocalDate(form.assessment_date);
+    const lastPrenatalOn = lastPrenatalVisit ? parseLocalDate(lastPrenatalVisit) : null;
+    const enteredPrenatalKeys = range(8)
+      .map((n) => `prenatal_visit${n}_date`)
+      .filter((k) => val(k));
+    if (deliveryOn && assessedOn && deliveryOn < assessedOn)
+      add(5, "Date of delivery cannot be earlier than the date of assessment.", "date_of_delivery", "assessment_date");
+    if (deliveryOn && lastPrenatalOn && lastPrenatalOn > deliveryOn)
+      add(2, "Prenatal visit dates cannot be later than the date of delivery.", "date_of_delivery", ...enteredPrenatalKeys);
+    range(4).forEach((n) => {
+      const visitOn = parseLocalDate(val(`postpartum_visit${n}_date`));
+      if (!visitOn) return;
+      if (lastPrenatalOn && visitOn <= lastPrenatalOn)
+        add(6, `Postpartum visit ${n} must be later than the last prenatal visit (${lastPrenatalVisit}).`, `postpartum_visit${n}_date`, ...enteredPrenatalKeys);
+      if (deliveryOn && visitOn < deliveryOn)
+        add(6, `Postpartum visit ${n} cannot be before the date of delivery.`, `postpartum_visit${n}_date`, "date_of_delivery");
+    });
+    for (const [key, label] of POST_DELIVERY_DATES) {
+      const on = parseLocalDate(val(key));
+      if (on && deliveryOn && on < deliveryOn)
+        add(6, `${label}: date cannot be before the date of delivery.`, key, "date_of_delivery");
+    }
+
+    return { issues, legacy };
   }
+
+  const collectIssues = () => collectIssueLists().issues;
 
   // Non-blocking: missing or incomplete data outside Client Information. Listed in the
   // sidebar under the required fields, and never stops a save.
@@ -1199,12 +1326,7 @@ export default function EditPatientMaternalCare() {
     if (form.birth_attendant === "Others" && !form.other_birth_attendant.trim())
       warn(5, "Specify the other birth attendant.");
 
-    // Date of Assessment now starts as today, so a delivery that already happened will
-    // usually be earlier than it. Worth a look, but not a reason to block the save.
     const deliveryDate = parseLocalDate(form.date_of_delivery);
-    const assessmentDate = parseLocalDate(form.assessment_date);
-    if (deliveryDate && assessmentDate && deliveryDate < assessmentDate)
-      warn(5, "Date of delivery is before the assessment date.");
 
     // Age outside the Target Client List age groups (A: 10-14, B: 15-19, C: 20-49).
     if (calculatedAge && Number(calculatedAge) > 49)
@@ -1221,14 +1343,9 @@ export default function EditPatientMaternalCare() {
       if (deliveryDate && deliveryDate <= lmpForOrder)
         warn(5, "Date of delivery is not after the LMP.");
     }
-    if (deliveryDate) {
-      range(4).forEach((n) => {
-        const visit = parseLocalDate(form[`postpartum_visit${n}_date` as keyof typeof form]);
-        if (visit && visit < deliveryDate)
-          warn(6, `Postpartum visit ${n} is dated before the date of delivery.`);
-      });
-    }
-
+    // Saved data that breaks a rule can't be changed here (it is locked), so it is shown as a warning.
+    for (const item of collectIssueLists().legacy)
+      warnings.push({ part: item.part, message: `Saved data: ${item.message}` });
     return warnings.sort((a, b) => a.part - b.part);
   }
 
@@ -1244,7 +1361,16 @@ export default function EditPatientMaternalCare() {
       ...prev,
       ...Object.fromEntries(CHECKED_FIELDS.map((n) => [n, true])),
     }));
-    setActive(Math.min(...found.map((i) => i.part)));
+    // Go to the first problem in the list. A closed part needs a moment to finish opening
+    // (the others collapse as it grows) before the scroll lands in the right place.
+    const first = found[0];
+    setActive(first.part);
+    setReveal((prev) => ({
+      field: first.field,
+      part: first.part,
+      delay: first.part === active ? 0 : 280,
+      id: (prev?.id ?? 0) + 1,
+    }));
     return false;
   }
 
@@ -1269,9 +1395,13 @@ export default function EditPatientMaternalCare() {
 
   // Fills the form (and remembers what is in the database) from the maternal_care row,
   // its patient, visits, supplements and lab screenings.
-  async function loadAll() {
-    setLoadState("loading");
-    setLoadError("");
+  // `silent` re-reads the record without the loading screen (used after a save, so the values
+  // that were just saved become locked like the rest).
+  async function loadAll(silent = false) {
+    if (!silent) {
+      setLoadState("loading");
+      setLoadError("");
+    }
     try {
       const { data: careRows, error: careErr } = await supabase
         .from("maternal_care")
@@ -1398,6 +1528,13 @@ export default function EditPatientMaternalCare() {
       }
 
       setForm(next as typeof EMPTY_FIELDS);
+      setLockedFields(
+        new Set(
+          Object.entries(next)
+            .filter(([, value]) => String(value).trim() !== "")
+            .map(([key]) => key),
+        ),
+      );
       dbRef.current = {
         careId: r.maternal_care_id,
         visits: toMap(child.visits, visitKey),
@@ -1407,13 +1544,20 @@ export default function EditPatientMaternalCare() {
 
       setTouched({});
       setNotices({});
-      setSaveErrors([]);
-      setSaveMessage("");
+      if (!silent) {
+        setSaveErrors([]);
+        setSaveMessage("");
+      }
       setLoadState("ready");
     } catch (error) {
       console.error("Loading Maternal Care record failed:", error);
-      setLoadError(errorMessage(error));
-      setLoadState("error");
+      if (silent) {
+        // The save went through; only the refresh failed. Keep the form as it is.
+        setSaveErrors([`Saved, but the record could not be reloaded: ${errorMessage(error)}`]);
+      } else {
+        setLoadError(errorMessage(error));
+        setLoadState("error");
+      }
     }
   }
 
@@ -1582,9 +1726,10 @@ export default function EditPatientMaternalCare() {
     try {
       const ok = await submitFieldData();
       if (ok) {
-        // The form is intentionally left as is after saving.
+        // Reload what was saved so the newly saved values lock like the rest.
+        await loadAll(true);
         setSaveErrors([]);
-        setSaveMessage("Maternal Care record updated successfully.");
+        setSaveMessage("Maternal Care record updated successfully. Saved values are now locked.");
       } else {
         setSaveErrors(["The record could not be saved. Check the console and try again."]);
         setSaveMessage("Unable to complete the Maternal Care save.");
@@ -1672,7 +1817,7 @@ export default function EditPatientMaternalCare() {
               <p className="mt-1 text-slate-600">{loadError}</p>
               <button
                 className="mt-3 rounded-lg bg-pink-500 px-4 py-2 font-medium text-white hover:bg-pink-700"
-                onClick={loadAll}
+                onClick={() => loadAll()}
               >
                 Try again
               </button>
@@ -1684,6 +1829,7 @@ export default function EditPatientMaternalCare() {
   }
 
   return (
+    <LockedFieldsProvider value={lockedFields}>
     <div className="fixed inset-x-0 bottom-0 top-[48px] grid w-full grid-cols-1 grid-rows-[auto_1fr] gap-6 overflow-hidden bg-gradient-to-t from-pink-200 to-white p-6 md:grid-cols-[260px_1fr]">
       <div className="col-span-full">
         <BannerCard
@@ -1732,7 +1878,7 @@ export default function EditPatientMaternalCare() {
                     {IconComponent && (
                       <IconComponent className="h-4 w-4 shrink-0" />
                     )}
-                    <span className="text-nowrap">
+                    <span className="min-w-0 leading-tight">
                       {pad(p.id)} · {p.title}
                     </span>
                   </button>
@@ -1747,12 +1893,13 @@ export default function EditPatientMaternalCare() {
       <div className="flex h-full min-h-0 flex-col md:row-start-2">
         {/* The sidebar is hidden on small screens, so show the indicator here instead. */}
         <div className="mb-3 md:hidden">{indicator}</div>
-        <section className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto pb-6">
+        <section data-form-scroll onBlurCapture={clampDateOnBlur} className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto pb-6">
           {PARTS.map((p) => {
             const open = active === p.id;
             return (
               <article
                 key={p.id}
+                data-part={p.id}
                 onFocusCapture={() => setActive(p.id)}
                 className={`overflow-hidden rounded-xl border bg-white ${open ? "border-slate-600" : "border-slate-400"
                   }`}
@@ -1773,7 +1920,7 @@ export default function EditPatientMaternalCare() {
                   <span className="text-sm font-semibold uppercase">
                     {p.heading}
                   </span>
-                  <span className="ml-auto text-xs opacity-70">{p.hint}</span>
+                  <span className="ml-auto min-w-0 truncate pl-3 text-xs opacity-70">{p.hint}</span>
                 </button>
 
                 <div
@@ -1781,11 +1928,11 @@ export default function EditPatientMaternalCare() {
                     }`}
                 >
                   <div className="min-h-0 overflow-hidden">
-                    <div className="p-5">
+                    <div className="px-5 pb-7 pt-5">
                       {p.id === 1 && (
                         <div className="grid grid-cols-12 gap-4">
                           <p className="col-span-12 normal-case text-xs text-slate-500">
-                            Patient details are read-only here. LMP, height, weight, gravida and parity can be edited.
+                            Patient details are read-only here. Anything already saved is locked and can't be changed; blank fields can still be filled in.
                           </p>
                           <Field
                             label="Date of Assessment"
@@ -1875,7 +2022,7 @@ export default function EditPatientMaternalCare() {
                             onChange={handleChange}
                             onBlur={handleBlur}
                             error={errorFor("height_cm")}
-                            inputMode="decimal"
+                            inputMode="numeric"
                           />
                           <Field
                             label="Weight"
@@ -3384,6 +3531,7 @@ export default function EditPatientMaternalCare() {
                                 type="date"
                                 className="col-span-12 sm:col-span-6 lg:col-span-3 text-base"
                                 name="date_of_delivery"
+                                min={dateMin("date_of_delivery")}
                                 value={form.date_of_delivery}
                                 onChange={handleChange}
                               />
@@ -3548,6 +3696,7 @@ export default function EditPatientMaternalCare() {
                               type="date"
                               className="col-span-6 lg:col-span-3 text-base"
                               name="postpartum_visit1_date"
+                              min={dateMin("postpartum_visit1_date")}
                               value={form.postpartum_visit1_date}
                               onChange={handleChange}
                             />
@@ -3591,6 +3740,7 @@ export default function EditPatientMaternalCare() {
                               type="date"
                               className="col-span-6 lg:col-span-3 text-base"
                               name="postpartum_visit2_date"
+                              min={dateMin("postpartum_visit2_date")}
                               value={form.postpartum_visit2_date}
                               onChange={handleChange}
                             />
@@ -3635,6 +3785,7 @@ export default function EditPatientMaternalCare() {
                               type="date"
                               className="col-span-6 lg:col-span-3 text-base"
                               name="postpartum_visit3_date"
+                              min={dateMin("postpartum_visit3_date")}
                               value={form.postpartum_visit3_date}
                               onChange={handleChange}
                             />
@@ -3678,6 +3829,7 @@ export default function EditPatientMaternalCare() {
                               type="date"
                               className="col-span-6 lg:col-span-3 text-base"
                               name="postpartum_visit4_date"
+                              min={dateMin("postpartum_visit4_date")}
                               value={form.postpartum_visit4_date}
                               onChange={handleChange}
                             />
@@ -3770,6 +3922,7 @@ export default function EditPatientMaternalCare() {
                                 type="date"
                                 className={`grid grid-rows-[1fr_auto] grid-cols-1 col-span-6 lg:col-span-3 text-base transition-opacity ${form.postpartum_high_bp_referred !== "yes" ? "pointer-events-none select-none opacity-65" : ""}`}
                                 name="postpartum_date_referred"
+                                min={dateMin("postpartum_date_referred")}
                                 value={form.postpartum_date_referred}
                                 disabled={form.postpartum_high_bp_referred !== "yes"}
                                 onChange={handleChange}
@@ -3860,6 +4013,7 @@ export default function EditPatientMaternalCare() {
                                 type="date"
                                 className={`col-span-12 lg:col-span-3 text-base transition-opacity ${!isTransferStatus(form.postpartum_residency_status) ? "pointer-events-none select-none opacity-65" : ""}`}
                                 name="postpartum_residency_date"
+                                min={dateMin("postpartum_residency_date")}
                                 value={form.postpartum_residency_date}
                                 disabled={!isTransferStatus(form.postpartum_residency_status)}
                                 onChange={handleChange}
@@ -3896,6 +4050,7 @@ export default function EditPatientMaternalCare() {
                                 type="date"
                                 className="col-span-8 lg:col-span-3 text-base"
                                 name="postpartum_ifa_visit1_date"
+                                min={dateMin("postpartum_ifa_visit1_date")}
                                 value={form.postpartum_ifa_visit1_date}
                                 onChange={handleChange}
                               />
@@ -3918,6 +4073,7 @@ export default function EditPatientMaternalCare() {
                                 type="date"
                                 className="col-span-8 lg:col-span-3 text-base"
                                 name="postpartum_ifa_visit2_date"
+                                min={dateMin("postpartum_ifa_visit2_date")}
                                 value={form.postpartum_ifa_visit2_date}
                                 onChange={handleChange}
                               />
@@ -3940,6 +4096,7 @@ export default function EditPatientMaternalCare() {
                                 type="date"
                                 className="col-span-8 lg:col-span-3 text-base"
                                 name="postpartum_ifa_visit3_date"
+                                min={dateMin("postpartum_ifa_visit3_date")}
                                 value={form.postpartum_ifa_visit3_date}
                                 onChange={handleChange}
                               />
@@ -3970,6 +4127,7 @@ export default function EditPatientMaternalCare() {
                                 type="date"
                                 className="col-span-12 lg:col-span-3 text-base"
                                 name="postpartum_ifa_date_completed"
+                                min={dateMin("postpartum_ifa_date_completed")}
                                 value={form.postpartum_ifa_date_completed}
                                 disabled={form.postpartum_ifa_completed !== "yes"}
                                 onChange={handleChange}
@@ -4001,6 +4159,7 @@ export default function EditPatientMaternalCare() {
                                 type="date"
                                 className="col-span-12 lg:col-span-3 text-base"
                                 name="vitamin_a_date_completed"
+                                min={dateMin("vitamin_a_date_completed")}
                                 value={form.vitamin_a_date_completed}
                                 disabled={form.vitamin_a_completed !== "yes"}
                                 onChange={handleChange}
@@ -4026,20 +4185,20 @@ export default function EditPatientMaternalCare() {
           })}
         </section>
 
-        <footer className="flex items-center justify-between border-t border-[#e2ded2] px-6 py-4">
+        <footer className="flex flex-col-reverse gap-3 border-t border-[#e2ded2] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
           <button
-            className="rounded-lg border px-4 py-2 text-sm font-medium bg-pink-500 text-white hover:bg-pink-700 disabled:cursor-not-allowed disabled:opacity-60"
-            onClick={loadAll}
+            className="w-full rounded-lg border bg-pink-500 px-4 py-2 text-sm font-medium text-white hover:bg-pink-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+            onClick={() => loadAll()}
             disabled={isSaving}
           >
             Discard changes
           </button>
-          <div className="flex gap-3">
+          <div className="flex w-full gap-3 sm:w-auto">
             <button
               type="button"
               onClick={handleSaveEntry}
               disabled={isSaving}
-              className="rounded-lg bg-pink-500 px-4 py-2 text-sm font-medium text-white hover:bg-pink-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full rounded-lg bg-pink-500 px-4 py-2 text-sm font-medium text-white hover:bg-pink-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
             >
               {isSaving ? "Saving..." : "Save entry"}
             </button>
@@ -4047,5 +4206,6 @@ export default function EditPatientMaternalCare() {
         </footer>
       </div>
     </div>
+    </LockedFieldsProvider>
   );
 }

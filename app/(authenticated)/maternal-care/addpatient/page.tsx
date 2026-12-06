@@ -17,7 +17,7 @@ import {
   Syringe,
   PillBottle,
 } from "lucide-react";
-import { Field, RadioField, SelectField } from "@/components/forms/form-fields";
+import { revealField, Field, RadioField, SelectField } from "@/components/forms/form-fields";
 
 const supabase = createClient();
 const db: DatabaseInterface = new SupabaseDB(supabase);
@@ -79,7 +79,8 @@ const PARTS = [
 type Sanitized = { value: string; notice?: string };
 // `short` is the wording used under a narrow field; `message` is used everywhere else.
 type Check = { message: string; short?: string; soft?: boolean } | null;
-type Issue = { part: number; message: string };
+// `field` is the name of the input to bring into view when this blocks a save.
+type Issue = { part: number; message: string; field?: string };
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
@@ -647,6 +648,13 @@ const FIELD_LABELS: Partial<Record<keyof typeof EMPTY_FIELDS, string>> = {
 
 export default function AddPatientMaternalCare() {
   const [active, setActive] = useState(1);
+  // Set when a save is blocked: the field to bring into view once its part has opened.
+  const [reveal, setReveal] = useState<{ field?: string; part: number; delay: number; id: number } | null>(null);
+  useEffect(() => {
+    if (!reveal) return;
+    const t = window.setTimeout(() => revealField(reveal.field, reveal.part), reveal.delay);
+    return () => window.clearTimeout(t);
+  }, [reveal]);
 
   const [form, setForm] = useState<typeof EMPTY_FIELDS>(EMPTY_FIELDS);
   const [saveErrors, setSaveErrors] = useState<string[]>([]);
@@ -917,9 +925,11 @@ export default function AddPatientMaternalCare() {
     const issues: Issue[] = getMissingFields().map((key) => ({
       part: partOf(key),
       message: `${FIELD_LABELS[key] ?? key} is required.`,
+      field: key,
     }));
-    const add = (part: number, message: string) =>
-      issues.push({ part, message });
+    // `keys` are the fields behind a problem; the first one is brought into view on a failed save.
+    const add = (part: number, message: string, ...keys: string[]) =>
+      issues.push({ part, message, field: keys[0] });
 
     // Before the clock has been read (first render) nothing counts as "in the future".
     const today = parseLocalDate(todayISO ?? "") ?? new Date(8.64e15);
@@ -932,17 +942,17 @@ export default function AddPatientMaternalCare() {
       add(1, "Date of birth is not plausible (age over 110).");
     const lmpDate = parseLocalDate(form.lmp);
     const eddDate = parseLocalDate(form.edd);
-    if (lmpDate && lmpDate > today) add(1, "LMP cannot be in the future.");
-    if (form.lmp && !lmpDate) add(1, "LMP must be a valid date.");
-    if (form.edd && !eddDate) add(1, "EDD must be a valid date.");
+    if (lmpDate && lmpDate > today) add(1, "LMP cannot be in the future.", "lmp");
+    if (form.lmp && !lmpDate) add(1, "LMP must be a valid date.", "lmp");
+    if (form.edd && !eddDate) add(1, "EDD must be a valid date.", "edd");
     if (lmpDate && eddDate && eddDate <= lmpDate)
-      add(1, "EDD must be later than LMP.");
+      add(1, "EDD must be later than LMP.", "lmp", "edd");
     if (lmpDate && eddDate) {
       const expectedEdd = new Date(lmpDate);
       expectedEdd.setDate(expectedEdd.getDate() + 280);
       const expectedEddValue = `${expectedEdd.getFullYear()}-${String(expectedEdd.getMonth() + 1).padStart(2, "0")}-${String(expectedEdd.getDate()).padStart(2, "0")}`;
       if (expectedEddValue !== form.edd)
-        add(1, "EDD should be 280 days after LMP. Update LMP to recalculate EDD.");
+        add(1, "EDD should be 280 days after LMP. Update LMP to recalculate EDD.", "lmp", "edd");
     }
 
     const wholeNumber = (value: string) => /^\d+$/.test(value);
@@ -953,19 +963,19 @@ export default function AddPatientMaternalCare() {
       const value = form[key];
       if (!value) continue;
       if (!wholeNumber(value) || Number(value) < min)
-        add(1, `${label} must be a whole number of ${min} or more.`);
+        add(1, `${label} must be a whole number of ${min} or more.`, key);
       else if (Number(value) > 20)
-        add(1, `${label} cannot be greater than 20.`);
+        add(1, `${label} cannot be greater than 20.`, key);
     }
     if (
       form.gravida &&
       form.parity &&
       Number(form.parity) > Number(form.gravida)
     )
-      add(1, "Parity cannot be greater than gravida.");
+      add(1, "Parity cannot be greater than gravida.", "gravida", "parity");
     for (const name of CHECKED_FIELDS) {
       const check = checkField(name, form[name], form);
-      if (check) add(1, check.message);
+      if (check) add(1, check.message, name);
     }
 
     // birth_date and lmp have their own messages above.
@@ -980,9 +990,9 @@ export default function AddPatientMaternalCare() {
       .forEach(([key, value]) => {
         const d = parseLocalDate(String(value));
         if (!d)
-          add(partOf(key), `${key.replaceAll("_", " ")} must be a valid date.`);
+          add(partOf(key), `${key.replaceAll("_", " ")} must be a valid date.`, key);
         else if (d > today)
-          add(partOf(key), `${key.replaceAll("_", " ")} cannot be in the future.`);
+          add(partOf(key), `${key.replaceAll("_", " ")} cannot be in the future.`, key);
       });
 
     // A BP reading that is entered has to be a plausible one.
@@ -1000,12 +1010,13 @@ export default function AddPatientMaternalCare() {
           add(
             part,
             `${label}: ${n} must be a whole number from ${min} to ${max}.`,
+            String(n === "systolic" ? sysKey : diaKey),
           );
       }
       const sysValue = Number(form[sysKey]);
       const diaValue = Number(form[diaKey]);
       if (form[sysKey] && form[diaKey] && diaValue >= sysValue)
-        add(part, `${label}: diastolic must be lower than systolic.`);
+        add(part, `${label}: diastolic must be lower than systolic.`, String(diaKey), String(sysKey));
     };
     for (let i = 1; i <= 8; i++)
       checkBpRange(
@@ -1035,6 +1046,8 @@ export default function AddPatientMaternalCare() {
           add(
             part,
             `${label} dates must be in chronological order (${entered[i - 1].key.replaceAll("_", " ")} before ${entered[i].key.replaceAll("_", " ")}).`,
+            entered[i].key,
+            entered[i - 1].key,
           );
         }
       }
@@ -1067,6 +1080,7 @@ export default function AddPatientMaternalCare() {
         add(
           partOf(key),
           `${key.replaceAll("_", " ")} must be a positive whole number.`,
+          key,
         );
     }
 
@@ -1077,7 +1091,7 @@ export default function AddPatientMaternalCare() {
         Number(form.newborn_weight_g) < 100 ||
         Number(form.newborn_weight_g) > 8000)
     )
-      add(5, "Birth weight must be a whole number from 100 to 8,000 grams.");
+      add(5, "Birth weight must be a whole number from 100 to 8,000 grams.", "newborn_weight_g");
 
     // Non-nullable database columns. A row is only saved when its date (and, for labs,
     // the test) is known, and a BP reading needs both numbers, so anything entered
@@ -1093,9 +1107,9 @@ export default function AddPatientMaternalCare() {
         const sys = val(`${phase}_visit${i}_systolic`);
         const dia = val(`${phase}_visit${i}_diastolic`);
         if ((sys || dia) && !val(`${phase}_visit${i}_date`))
-          add(part, `${label} visit ${i}: visit date is required when blood pressure is entered.`);
+          add(part, `${label} visit ${i}: visit date is required when blood pressure is entered.`, `${phase}_visit${i}_date`);
         if (!!sys !== !!dia)
-          add(part, `${label} visit ${i}: enter both systolic and diastolic blood pressure.`);
+          add(part, `${label} visit ${i}: enter both systolic and diastolic blood pressure.`, sys ? `${phase}_visit${i}_diastolic` : `${phase}_visit${i}_systolic`);
       }
       // Elevated BP, danger signs and referral are stored on the first visit row.
       const anyVisit = range(count).some((i) => val(`${phase}_visit${i}_date`));
@@ -1105,7 +1119,7 @@ export default function AddPatientMaternalCare() {
           val(`${phase}_with_danger_signs`) === "yes" ||
           val(`${phase}_high_bp_referred`) === "yes")
       )
-        add(part, `${label}: enter at least one visit date to save the BP, danger-sign and referral details.`);
+        add(part, `${label}: enter at least one visit date to save the BP, danger-sign and referral details.`, `${phase}_visit1_date`);
     }
 
     // maternal_supplements.date_given
@@ -1130,9 +1144,9 @@ export default function AddPatientMaternalCare() {
     ];
     for (const [tabsKey, dateKey, label] of tabsNeedDate)
       if (val(tabsKey) && !val(dateKey))
-        add(partOf(tabsKey), `${label}: date given is required when tablets are entered.`);
+        add(partOf(tabsKey), `${label}: date given is required when tablets are entered.`, dateKey);
     if (form.deworming_tablet_2nd_trimester === "yes" && !val("deworming_date_given"))
-      add(3, "Deworming: date given is required when Yes is selected.");
+      add(3, "Deworming: date given is required when Yes is selected.", "deworming_date_given");
 
     // prenatal_labs.test + date_screened
     for (const [dateKey, resultKey, label] of [
@@ -1143,7 +1157,7 @@ export default function AddPatientMaternalCare() {
       ["syphilis_date_screened", "syphilis_result", "Syphilis"],
     ] as const)
       if (val(resultKey) && !val(dateKey))
-        add(4, `${label}: screening date is required when a result is entered.`);
+        add(4, `${label}: screening date is required when a result is entered.`, dateKey);
     // The confirmatory test and treatment are columns on the syphilis row.
     if (
       !val("syphilis_date_screened") &&
@@ -1151,29 +1165,30 @@ export default function AddPatientMaternalCare() {
         val("syphilis_confirmatory_result") ||
         val("benzathine_penicillin_given"))
     )
-      add(4, "Syphilis: enter the initial screening date before the confirmatory test or treatment.");
+      add(4, "Syphilis: enter the initial screening date before the confirmatory test or treatment.", "syphilis_date_screened");
 
     // Date order across phases: prenatal visits, then delivery, then postpartum care.
     // A postpartum date can't repeat or precede a prenatal one.
     const deliveryOn = parseLocalDate(form.date_of_delivery);
     const assessedOn = parseLocalDate(form.assessment_date);
     const lastPrenatalOn = lastPrenatalVisit ? parseLocalDate(lastPrenatalVisit) : null;
+    const prenatalNumberOf = (iso: string) => range(8).filter((n) => val(`prenatal_visit${n}_date`) === iso).pop() ?? 8;
     if (deliveryOn && assessedOn && deliveryOn < assessedOn)
-      add(5, "Date of delivery cannot be earlier than the date of assessment.");
+      add(5, "Date of delivery cannot be earlier than the date of assessment.", "date_of_delivery");
     if (deliveryOn && lastPrenatalOn && lastPrenatalOn > deliveryOn)
-      add(2, "Prenatal visit dates cannot be later than the date of delivery.");
+      add(2, "Prenatal visit dates cannot be later than the date of delivery.", lastPrenatalOn ? `prenatal_visit${prenatalNumberOf(lastPrenatalVisit)}_date` : "date_of_delivery");
     range(4).forEach((n) => {
       const visitOn = parseLocalDate(val(`postpartum_visit${n}_date`));
       if (!visitOn) return;
       if (lastPrenatalOn && visitOn <= lastPrenatalOn)
-        add(6, `Postpartum visit ${n} must be later than the last prenatal visit (${lastPrenatalVisit}).`);
+        add(6, `Postpartum visit ${n} must be later than the last prenatal visit (${lastPrenatalVisit}).`, `postpartum_visit${n}_date`);
       if (deliveryOn && visitOn < deliveryOn)
-        add(6, `Postpartum visit ${n} cannot be before the date of delivery.`);
+        add(6, `Postpartum visit ${n} cannot be before the date of delivery.`, `postpartum_visit${n}_date`);
     });
     for (const [key, label] of POST_DELIVERY_DATES) {
       const on = parseLocalDate(val(key));
       if (on && deliveryOn && on < deliveryOn)
-        add(6, `${label}: date cannot be before the date of delivery.`);
+        add(6, `${label}: date cannot be before the date of delivery.`, key);
     }
 
     return issues;
@@ -1317,7 +1332,16 @@ export default function AddPatientMaternalCare() {
       ...prev,
       ...Object.fromEntries(CHECKED_FIELDS.map((n) => [n, true])),
     }));
-    setActive(Math.min(...found.map((i) => i.part)));
+    // Go to the first problem in the list. A closed part needs a moment to finish opening
+    // (the others collapse as it grows) before the scroll lands in the right place.
+    const first = found[0];
+    setActive(first.part);
+    setReveal((prev) => ({
+      field: first.field,
+      part: first.part,
+      delay: first.part === active ? 0 : 280,
+      id: (prev?.id ?? 0) + 1,
+    }));
     return false;
   }
 
@@ -1826,12 +1850,13 @@ export default function AddPatientMaternalCare() {
       <div className="flex h-full min-h-0 flex-col md:row-start-2">
         {/* The sidebar is hidden on small screens, so show the indicator here instead. */}
         <div className="mb-3 md:hidden">{indicator}</div>
-        <section onBlurCapture={clampDateOnBlur} className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto pb-6">
+        <section data-form-scroll onBlurCapture={clampDateOnBlur} className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto pb-6">
           {PARTS.map((p) => {
             const open = active === p.id;
             return (
               <article
                 key={p.id}
+                data-part={p.id}
                 onFocusCapture={() => setActive(p.id)}
                 className={`overflow-hidden rounded-xl border bg-white ${open ? "border-slate-600" : "border-slate-400"
                   }`}
