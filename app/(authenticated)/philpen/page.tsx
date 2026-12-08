@@ -51,7 +51,7 @@ export default function PhilPEN() {
               onClear={s.clear}
               showClear={s.filtered}
               loading={s.typing || s.loading}
-              placeholder="Search by assessment id, name, date..."
+              placeholder="Search by name, cardiovascular risk factors or assessment date..."
             >
               <Link href="/philpen/addpatient">
                 <button className="text-nowrap rounded-lg text-white bg-blue-500 px-3 py-1 text-sm font-medium hover:bg-blue-600">

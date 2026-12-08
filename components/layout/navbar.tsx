@@ -20,7 +20,7 @@ import { ReactNode, useEffect, useState } from "react";
 type NavbarProps = {
   isAdmin: boolean;
   userSlot: ReactNode;
-  notificationSlot?: ReactNode; // admin-only bell, passed in by the layout
+  notificationSlot?: ReactNode;
 };
 
 const links = [
