@@ -61,6 +61,92 @@ const ACCENTS = {
 export type Accent = keyof typeof ACCENTS;
 
 /* ------------------------------------------------------------------ */
+/* Locked fields (edit pages)                                          */
+/* ------------------------------------------------------------------ */
+
+// An edit page wraps its form in <LockedFieldsProvider value={set}> with the names of
+// the fields that already hold saved data. Any Field / AreaField / SelectField /
+// RadioField whose `name` is in that set is disabled and marked with a lock, so a saved
+// value can't be changed. Without a provider nothing is locked (the create pages).
+const LockedFieldsContext = React.createContext<ReadonlySet<string>>(new Set());
+export const LockedFieldsProvider = LockedFieldsContext.Provider;
+
+function useLocked(name?: string) {
+  const locked = React.useContext(LockedFieldsContext);
+  return !!name && locked.has(name);
+}
+
+// Small lock next to the label. Saved dates get a louder "Saved" tag, since dates are
+// the values that must not be rewritten after the fact.
+function LockBadge({ prominent = false }: { prominent?: boolean }) {
+  return (
+    <span
+      title="Saved in the record, so it can't be changed"
+      className={`ml-1.5 inline-flex items-center gap-1 align-middle normal-case ${
+        prominent
+          ? "rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-amber-800"
+          : "text-slate-500"
+      }`}
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="h-3 w-3"
+      >
+        <rect x="4" y="9" width="12" height="8" rx="2" />
+        <path d="M7 9V6a3 3 0 0 1 6 0v3" />
+      </svg>
+      {prominent ? "Saved" : <span className="sr-only">Locked</span>}
+    </span>
+  );
+}
+
+const CONTROL_LOCKED = "hover:border-slate-300 disabled:text-slate-600";
+
+/* ------------------------------------------------------------------ */
+/* revealField: scroll to a field, focus it and flash it               */
+/* ------------------------------------------------------------------ */
+
+// Used after a failed Save. The form's scrolling container carries `data-form-scroll` and
+// each part's wrapper carries `data-part`. Looks the field up by `name`, scrolls it to the
+// middle of that container, focuses it and flashes an outline around it. If the field
+// isn't on screen (or has no name) it scrolls to the top of its part instead.
+const FLASH_CLASSES = ["rounded-lg", "outline", "outline-2", "outline-offset-4", "outline-red-500"];
+
+export function revealField(name?: string, part?: number) {
+  const root = document.querySelector<HTMLElement>("[data-form-scroll]");
+  if (!root) return;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const control = name
+    ? root.querySelector<HTMLInputElement>(`[name="${CSS.escape(name)}"]`)
+    : null;
+  // A radio group is highlighted as a whole; everything else by its own <label>.
+  const target =
+    control?.closest<HTMLElement>("[role=radiogroup]") ??
+    control?.closest<HTMLElement>("label") ??
+    control ??
+    (part != null ? root.querySelector<HTMLElement>(`[data-part="${part}"]`) : null);
+  if (!target) return;
+
+  target.scrollIntoView({
+    behavior: reduceMotion ? "auto" : "smooth",
+    block: control ? "center" : "start",
+  });
+  if (!control) return;
+  if (!control.disabled) control.focus({ preventScroll: true });
+
+  const flash = reduceMotion ? FLASH_CLASSES : [...FLASH_CLASSES, "animate-pulse"];
+  target.classList.add(...flash);
+  window.setTimeout(() => target.classList.remove(...flash), 2400);
+}
+
+/* ------------------------------------------------------------------ */
 /* Field: text / number / date / … input with optional inline error    */
 /* ------------------------------------------------------------------ */
 
@@ -80,16 +166,24 @@ export function Field({
   inputClassName?: string;
   error?: string;
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "className">) {
+  const locked = useLocked(props.name);
+
   return (
     <label className={`${ROOT} ${className}`}>
-      {label && <span className={LABEL}>{label}</span>}
+      {label && (
+        <span className={LABEL}>
+          {label}
+          {locked && <LockBadge prominent={props.type === "date"} />}
+        </span>
+      )}
 
       {/* Error is absolutely positioned so it never changes the field's height. */}
       <div className="relative">
         <input
           {...props}
+          disabled={props.disabled || locked}
           aria-invalid={error ? true : undefined}
-          className={`${CONTROL} h-10 px-3 ${error ? CONTROL_ERR : CONTROL_OK} ${inputClassName}`}
+          className={`${CONTROL} h-10 px-3 ${error ? CONTROL_ERR : CONTROL_OK} ${locked ? CONTROL_LOCKED : ""} ${inputClassName}`}
         />
 
         {error && <FieldError>{error}</FieldError>}
@@ -114,15 +208,23 @@ export function AreaField({
   inputClassName?: string;
   error?: string;
 } & Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "className">) {
+  const locked = useLocked(props.name);
+
   return (
     <label className={`${ROOT} ${className}`}>
-      {label && <span className={LABEL}>{label}</span>}
+      {label && (
+        <span className={LABEL}>
+          {label}
+          {locked && <LockBadge />}
+        </span>
+      )}
 
       <div className="relative">
         <textarea
           {...props}
+          disabled={props.disabled || locked}
           aria-invalid={error ? true : undefined}
-          className={`${CONTROL} resize-y px-3 py-2 ${error ? CONTROL_ERR : CONTROL_OK} ${inputClassName}`}
+          className={`${CONTROL} resize-y px-3 py-2 ${error ? CONTROL_ERR : CONTROL_OK} ${locked ? CONTROL_LOCKED : ""} ${inputClassName}`}
         />
 
         {error && <FieldError>{error}</FieldError>}
@@ -148,15 +250,24 @@ export function SelectField({
   selectClassName?: string;
   options: Option[];
 } & Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "className">) {
+  const locked = useLocked(props.name);
+  const disabled = props.disabled || locked;
+
   return (
     <label className={`${ROOT} ${className}`}>
-      {label && <span className={LABEL}>{label}</span>}
+      {label && (
+        <span className={LABEL}>
+          {label}
+          {locked && <LockBadge />}
+        </span>
+      )}
 
       {/* Native arrow is hidden and redrawn so it can sit inset from the edge. */}
       <div className="relative">
         <select
           {...props}
-          className={`${CONTROL} ${CONTROL_OK} h-10 appearance-none pl-3 pr-10 ${selectClassName}`}
+          disabled={disabled}
+          className={`${CONTROL} ${CONTROL_OK} ${locked ? CONTROL_LOCKED : ""} h-10 appearance-none pl-3 pr-10 ${selectClassName}`}
         >
           <option disabled hidden value="">
             --
@@ -177,7 +288,7 @@ export function SelectField({
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className={`pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 ${props.disabled ? "text-slate-400" : "text-slate-600"}`}
+          className={`pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 ${disabled ? "text-slate-400" : "text-slate-600"}`}
         >
           <path d="M5 8l5 5 5-5" />
         </svg>
@@ -211,16 +322,19 @@ export function RadioField({
   options: Option[];
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "className">) {
   const labelId = React.useId();
+  const locked = useLocked(props.name);
 
   return (
     <div
       role="radiogroup"
       aria-labelledby={label ? labelId : undefined}
+      aria-disabled={locked || undefined}
       className={`${ROOT} ${className}`}
     >
       {label && (
         <span id={labelId} className={`${LABEL} ${labelClassName}`}>
           {label}
+          {locked && <LockBadge />}
         </span>
       )}
 
@@ -235,6 +349,7 @@ export function RadioField({
               type="radio"
               value={opt.value}
               checked={value === opt.value}
+              disabled={props.disabled || locked}
               className="peer sr-only"
             />
 
