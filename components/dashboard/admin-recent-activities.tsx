@@ -7,7 +7,7 @@ const formatter = new Intl.DateTimeFormat("en-PH", {
 });
 
 export default async function AdminRecentActivities() {
-    const activities = await getAdminRecentActivities(20);
+    const activities = await getAdminRecentActivities(10);
 
     if (!activities.length) {
         return <p className="text-sm text-gray-500">No activity yet.</p>;

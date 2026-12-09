@@ -4,7 +4,7 @@ import SupabaseDB from "@/lib/utils/db/SupabaseDB";
 
 export interface MaternalReportRow {
     metric: string;
-    age_group: "10-14" | "15-19" | "20-49";
+    age_group: "10-14" | "15-19" | "20-49" | "Other" | "M" | "F" | null;
     total: number;
 }
 

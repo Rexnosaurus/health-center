@@ -39,6 +39,7 @@ interface MaternalDbRow {
   completed_8anc: boolean;
   iron_regimen: "ifa" | "mm" | null;
   status: string;
+  date_delivered: string | null;
   total_count: number;
 }
 
@@ -60,6 +61,7 @@ export interface MaternalRow {
   completed8anc: boolean;
   ironRegimen: "ifa" | "mm" | null;
   status: string;
+  dateDelivered: string | null;
 }
 
 interface PhilpenDbRow {
@@ -122,6 +124,7 @@ const toMaternal = (r: MaternalDbRow): MaternalRow => ({
   completed8anc: r.completed_8anc,
   ironRegimen: r.iron_regimen,
   status: r.status,
+  dateDelivered: r.date_delivered,
 });
 
 const toPhilpen = (r: PhilpenDbRow): PhilpenRow => ({

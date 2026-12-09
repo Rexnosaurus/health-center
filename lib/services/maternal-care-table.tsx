@@ -54,6 +54,7 @@ export default function MaternalTable({
             <th className="px-2 py-2 font-medium">LMP</th>
             <th className="px-2 py-2 font-medium">G-P</th>
             <th className="px-2 py-2 font-medium">EDD</th>
+            <th className="px-2 py-2 font-medium">Delivered</th>
             <th className="px-2 py-2 font-medium">Prenatal</th>
             <th className="px-2 py-2 font-medium">Postpartum</th>
             <th className="px-2 py-2 font-medium">Status</th>
@@ -83,6 +84,9 @@ export default function MaternalTable({
               </td>
               <td className="whitespace-nowrap px-2 py-2">
                 {formatDate(r.edd)}
+              </td>
+              <td className="whitespace-nowrap px-2 py-2">
+                {formatDate(r.dateDelivered)}
               </td>
               <td className="whitespace-nowrap px-2 py-2">{r.ancVisits} / 8</td>
               <td className="whitespace-nowrap px-2 py-2">{r.pncVisits} / 4</td>
