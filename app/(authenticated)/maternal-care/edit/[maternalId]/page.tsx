@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import BannerCard from "@/components/layout/banner-card";
@@ -645,9 +645,12 @@ const FIELD_LABELS: Partial<Record<keyof typeof EMPTY_FIELDS, string>> = {
   iron_regimen: "Iron Regimen",
 };
 
-export default function EditPatientMaternalCare() {
+function EditPatientMaternalCareForm() {
   // /maternal/edit/[maternalId]: the slug is the maternal_care_id.
-  const { maternalId } = useParams<{ maternalId: string }>();
+  // useParams() can type a param as string | string[] | undefined, so narrow it to a plain string.
+  const params = useParams();
+  const rawId = params?.maternalId;
+  const maternalId = Array.isArray(rawId) ? (rawId[0] ?? "") : (rawId ?? "");
 
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [loadError, setLoadError] = useState("");
@@ -4207,5 +4210,23 @@ export default function EditPatientMaternalCare() {
       </div>
     </div>
     </LockedFieldsProvider>
+  );
+}
+
+// useParams() reads the URL at request time, so Next.js requires it to sit under a
+// Suspense boundary. The page exports this wrapper; the form itself lives in EditPatientMaternalCareForm.
+export default function EditPatientMaternalCare() {
+  return (
+    <Suspense
+      fallback={
+        <div className="fixed inset-x-0 bottom-0 top-[48px] flex items-center justify-center bg-gradient-to-t from-pink-200 to-white p-6">
+          <div className="rounded-2xl border border-black bg-white p-6 text-center text-sm">
+            <p>Loading Maternal Care record...</p>
+          </div>
+        </div>
+      }
+    >
+      <EditPatientMaternalCareForm />
+    </Suspense>
   );
 }

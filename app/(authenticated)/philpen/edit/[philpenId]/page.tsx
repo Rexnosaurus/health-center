@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useParams } from "next/navigation";
 import { revealField, Field, SelectField, RadioField, FieldGroup, DependentGroup, ComputedField } from "@/components/forms/form-fields";
@@ -838,9 +838,12 @@ const pick = (o: Record<string, any> | null | undefined, ...keys: string[]) => {
     return "";
 };
 
-export default function EditPatientPhilPEN() {
+function EditPatientPhilPENForm() {
     // /philpen/edit/[philpenId]: the slug is the risk assessment's assessment_id.
-    const { philpenId } = useParams<{ philpenId: string }>();
+    // useParams() can type a param as string | string[] | undefined, so narrow it to a plain string.
+    const params = useParams();
+    const rawId = params?.philpenId;
+    const philpenId = Array.isArray(rawId) ? (rawId[0] ?? "") : (rawId ?? "");
 
     const [loadState, setLoadState] = useState<LoadState>("loading");
     const [loadError, setLoadError] = useState("");
@@ -2348,4 +2351,22 @@ export default function EditPatientPhilPEN() {
             </div>
         </div>
     );
+}
+
+// useParams() reads the URL at request time, so Next.js requires it to sit under a
+// Suspense boundary. The page exports this wrapper; the form itself lives in EditPatientPhilPENForm.
+export default function EditPatientPhilPEN() {
+  return (
+    <Suspense
+      fallback={
+        <div className="fixed inset-x-0 bottom-0 top-[48px] flex items-center justify-center bg-gradient-to-t from-blue-200 to-white p-6">
+          <div className="rounded-2xl border border-black bg-white p-6 text-center text-sm">
+            <p>Loading PhilPEN record...</p>
+          </div>
+        </div>
+      }
+    >
+      <EditPatientPhilPENForm />
+    </Suspense>
+  );
 }

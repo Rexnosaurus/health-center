@@ -7,7 +7,7 @@ import { Suspense } from "react";
 async function AdminContent() {
   await requireAdmin();
   return (
-    <div className="bg-gradient-to-t from-blue-200 to-white inset-x-0 bottom-0 top-[48px] overflow-hidden w-full h-full p-6">
+    <div className="bg-gradient-to-t from-blue-200 to-white inset-x-0 bottom-0 top-[48px] overflow-hidden w-full min-h-screen h-fit p-6">
       <BannerCard
         img={{
           src: "/static/monthly-report.png",

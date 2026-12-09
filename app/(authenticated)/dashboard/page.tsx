@@ -55,7 +55,7 @@ export default function Dashboard() {
 
       <div className="grid flex-1 min-h-0 grid-cols-1 grid-rows-[1fr_1fr] md:grid-cols-[70%_minmax(0,1fr)] md:grid-rows-1 gap-4 overflow-hidden">
         <section>
-          <div className="grid min-h-0 grid-cols-2 md:grid-cols-4 content-start  md:grid-rows-1 gap-4 mb-4 bg-white p-4  rounded-lg border border-slate-200">
+          <div className="grid min-h-0 grid-cols-2 md:grid-cols-3 content-start  md:grid-rows-1 gap-4 mb-4 bg-white p-4  rounded-lg border border-slate-200">
             <header className="flex gap-1.5 items-center col-span-2 md:col-span-4 font-bold text-xl">
               <LineChartIcon className="h-5 w-5 shrink-0" />
               <p>Quick Overview</p>
@@ -105,16 +105,9 @@ export default function Dashboard() {
               icon={<Users className="stroke-1 stroke-green-500" />}
               colorTabClassName="bg-green-400 border-green-300"
             />
-            <Card
-              className="bg-yellow-50 border-yellow-300 border"
-              header="Analytics"
-              main="#"
-              footer="View Reports →"
-              footerClassName="text-yellow-800 text-nowrap"
-              href="/monthly-report"
-              icon={<FileBarChart className=" stroke-1 stroke-yellow-500" />}
-              colorTabClassName="bg-yellow-400 border-yellow-300"
-            />
+
+            
+
           </div>
           <div className="grid min-h-0 gap-4 bg-white p-4  rounded-lg border border-slate-200">
             <div className="flex gap-2 w-full col-span-4">
