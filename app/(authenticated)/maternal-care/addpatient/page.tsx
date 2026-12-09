@@ -672,7 +672,14 @@ export default function AddPatientMaternalCare() {
       setForm((prev) => (prev.assessment_date ? prev : { ...prev, assessment_date: todayISO }));
   }, [todayISO]);
 
-  const birthDateMax = () => shiftYearsISO(todayISO, -10);
+  // Age is measured on the registration date (Date of Assessment), falling back to today.
+  const registrationISO = form.assessment_date || todayISO;
+
+  // Latest allowed date of birth: the patient must be at least 10 on the registration date.
+  const birthDateMax = () => shiftYearsISO(registrationISO, -10);
+
+  // Earliest allowed registration date: the patient's 10th birthday.
+  const assessmentDateMin = () => shiftYearsISO(form.birth_date || undefined, 10);
 
   function handleChange(
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
@@ -705,12 +712,12 @@ export default function AddPatientMaternalCare() {
           next.edd = `${lmpDate.getUTCFullYear()}-${String(lmpDate.getUTCMonth() + 1).padStart(2, "0")}-${String(lmpDate.getUTCDate()).padStart(2, "0")}`;
         }
       }
-      if (name === "birth_date") {
-        if (!value) {
+      if (name === "birth_date" || name === "assessment_date") {
+        if (!next.birth_date) {
           next.age = "";
           next.agegroup = "";
         } else {
-          const age = ageOnDate(value, getTodayISO());
+          const age = ageOnDate(next.birth_date, next.assessment_date || getTodayISO());
           next.age = age >= 0 ? String(age) : "";
           next.agegroup =
             age >= 10 && age <= 14
@@ -811,8 +818,8 @@ export default function AddPatientMaternalCare() {
     return Number.isNaN(date.getTime()) ? null : date;
   };
   const calculatedAge = (() => {
-    if (!form.birth_date || !todayISO) return "";
-    const age = ageOnDate(form.birth_date, todayISO);
+    if (!form.birth_date || !registrationISO) return "";
+    const age = ageOnDate(form.birth_date, registrationISO);
     return Number.isFinite(age) && age >= 0 ? String(age) : "";
   })();
 
@@ -937,7 +944,7 @@ export default function AddPatientMaternalCare() {
     if (dob && dob > today) add(1, "Date of birth cannot be in the future.");
     if (dob && !calculatedAge) add(1, "Date of birth is invalid.");
     if (calculatedAge && Number(calculatedAge) < 10)
-      add(1, "Client must be at least 10 years old.");
+      add(1, "Client must be at least 10 years old on the date of assessment (registration).", "birth_date");
     if (calculatedAge && Number(calculatedAge) > 110)
       add(1, "Date of birth is not plausible (age over 110).");
     const lmpDate = parseLocalDate(form.lmp);
@@ -1483,9 +1490,9 @@ export default function AddPatientMaternalCare() {
       form.birth_date,
       form.assessment_date || getTodayISO(),
     );
-    if (!Number.isInteger(ageAtRegistration) || ageAtRegistration <= 0)
+    if (!Number.isInteger(ageAtRegistration) || ageAtRegistration < 10)
       throw new Error(
-        "The patient's age at registration must be a positive whole number.",
+        "The patient's age at registration must be a whole number of at least 10.",
       );
 
     const mainResult = await insertChecked("maternal_care", {
@@ -1894,6 +1901,7 @@ export default function AddPatientMaternalCare() {
                             type="date"
                             className="col-span-12 sm:col-span-6 lg:col-span-2"
                             name="assessment_date"
+                            min={assessmentDateMin()}
                             value={form.assessment_date}
                             onChange={handleChange}
                           />
@@ -1952,6 +1960,7 @@ export default function AddPatientMaternalCare() {
                           <Field
                             label="LMP (Last Menstrual Period)"
                             max={todayISO}
+                            min={form.birth_date}
                             type="date"
                             className="col-span-12 sm:col-span-6 lg:col-span-3"
                             name="lmp"

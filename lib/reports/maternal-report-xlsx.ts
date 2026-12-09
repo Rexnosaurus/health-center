@@ -17,7 +17,8 @@ const LEFT: Block = {
         anc8_completed_transin: 9,
         anc_tracked_resident: 12,
         anc_tracked_transin: 14,
-        anc_tracked_transout: 15,
+        // Row b3 "TRANS-OUT (with MOV) before completing 8ANC"
+        td_transout_before_8anc: 15,
         anc_bmi_normal: 17,
         anc_bmi_low: 18,
         anc_bmi_high: 19,
@@ -63,11 +64,13 @@ const RIGHT: Block = {
         outcome_fetal_death: 33,
         outcome_abortion: 34,
 
-        pp_iron_folic_completed: 48,
-        pp_vitamin_a_completed: 50,
+        pp_iron_folic_completed: 47, // merged N47:N48 anchor
+        pp_vitamin_a_completed: 49, // merged N49:N50 anchor
         pp_bp_measured_each_pnc: 52,
+        // 2b1 "postpartum women with BP measured during each prenatal visit"
         pp_bp_measured_each_anc: 54,
-        pp_bp_high_referred: 57,
+        // 2b2 anchor row of the merged N56:Q57 block
+        pp_bp_high_referred: 56,
     },
 };
 
