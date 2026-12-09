@@ -51,7 +51,7 @@ export default function MaternalCare() {
               onClear={s.clear}
               showClear={s.filtered}
               loading={s.typing || s.loading}
-              placeholder="Search by name, address, ID or date..."
+              placeholder="Search by name, address, or date"
             >
               <Link href="/maternal-care/addpatient">
                 <button className="text-nowrap rounded-lg text-white bg-pink-500 px-3 py-1 text-sm font-medium hover:bg-pink-600">

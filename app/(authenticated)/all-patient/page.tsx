@@ -48,7 +48,7 @@ export default function AllPatients({ userRole }: { userRole: string }) {
               onClear={s.clear}
               showClear={s.filtered}
               loading={s.typing || s.loading}
-              placeholder="Search by name, address, ID, or contact..."
+              placeholder="Search by name, address, registered-date, or contact no..."
             />
           </div>
           <div className="border border-t-slate-500 py-2 px-2 bg-white text-center">
