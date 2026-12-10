@@ -6,6 +6,7 @@ import SupabaseDB from "@/lib/utils/db/SupabaseDB";
 import AuthenticationInterface from "@/lib/utils/auth/AuthenticationInterface";
 import SupabaseAuth from "@/lib/utils/auth/SupabaseAuth";
 import { revealField, Field, SelectField, RadioField, FieldGroup, DependentGroup, ComputedField } from "@/components/forms/form-fields";
+import { bslRowsFromForm } from "@/lib/forms/philpen-shared";
 import BannerCard from "@/components/layout/banner-card";
 import {
     FileUser,
@@ -131,8 +132,6 @@ const EMPTY_FIELDS = {
     htn_sys2: "",
     htn_dia2: "",
 
-    initialMedNeeds: "",
-    changedPrescription: "",
     bs_unit: "", // shared by both readings
     bs1_type: "",
     bs1_value: "",
@@ -295,8 +294,6 @@ const sanitizeNote = (raw: string): Sanitized => {
 const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
     bp1streading: sanitizeBP,
     bp2ndreading: sanitizeBP,
-    initialMedNeeds: (raw) => sanitizeWholeNumber(raw, 4),
-    changedPrescription: (raw) => sanitizeWholeNumber(raw, 4),
     last_name: sanitizeName,
     first_name: sanitizeName,
     middle_name: sanitizeName,
@@ -313,7 +310,7 @@ const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
 };
 
 // Free-text fields get their leading/trailing spaces trimmed when the user leaves them.
-const TRIM_ON_BLUR = new Set<string>(["last_name", "first_name", "middle_name", "address", "initialMedNeeds", "changedPrescription"]);
+const TRIM_ON_BLUR = new Set<string>(["last_name", "first_name", "middle_name", "address"]);
 
 // Rule checks on the current value. `soft` errors only show once the user
 // leaves the field, because the value may still be on its way to being valid
@@ -580,6 +577,14 @@ function computeDiabResult(f: typeof EMPTY_FIELDS): "1" | "0" | "" {
     if (repeat === null) return "";
     return repeat === "pos" ? "1" : "0";
 }
+
+// Supabase errors are plain objects, not Error instances, so read .message from either.
+const errorMessage = (e: unknown) =>
+    e instanceof Error
+        ? e.message
+        : e && typeof e === "object" && "message" in e
+          ? String((e as { message: unknown }).message)
+          : "An unexpected database error occurred.";
 
 const FIELD_LABELS: Partial<Record<keyof typeof EMPTY_FIELDS, string>> = {
     assessment_date: "Date of Assessment",
@@ -1078,7 +1083,7 @@ export default function AddPatientPhilPEN() {
         } catch (error) {
             console.error("PhilPEN save failed:", error);
             setSaveErrors([
-                error instanceof Error ? error.message : "An unexpected database error occurred.",
+                errorMessage(error),
             ]);
             setSaveMessage("Unable to complete the PhilPEN save.");
         } finally {
@@ -1263,10 +1268,7 @@ export default function AddPatientPhilPEN() {
         // Awaited one at a time so a failure is reported and the form isn't reset early.
         for (const supplement of supplements) {
             const { error: supplementErr } = await db.insert("philpen_supplements", supplement);
-            if (supplementErr) {
-                console.log(supplementErr);
-                return false;
-            }
+            if (supplementErr) throw supplementErr;
         }
 
         const testDate = () => {
@@ -1287,10 +1289,7 @@ export default function AddPatientPhilPEN() {
             }
         );
 
-        if (htnErr) {
-            console.log(htnErr);
-            return false;
-        }
+        if (htnErr) throw htnErr;
 
         const { error: diabErr } = await db.insert(
             "lab_results",
@@ -1304,10 +1303,7 @@ export default function AddPatientPhilPEN() {
             }
         );
 
-        if (diabErr) {
-            console.log(diabErr);
-            return false;
-        }
+        if (diabErr) throw diabErr;
 
         // Always an array: one row for Known Hypertensive, two for Newly Diagnosed.
         const bpReadings = [
@@ -1323,9 +1319,13 @@ export default function AddPatientPhilPEN() {
 
         const { error: bpError } = await db.insert("bp_readings", bpReadings);
 
-        if (bpError) {
-            console.log(bpError);
-            return false;
+        if (bpError) throw bpError;
+
+        // Blood sugar readings: philpen_bsl keeps one row per reading (created_by is automatic).
+        const bslRows = bslRowsFromForm(form).map((row) => ({ ...row, assessment_id: assessment_id }));
+        if (bslRows.length > 0) {
+            const { error: bslError } = await db.insert("philpen_bsl", bslRows);
+            if (bslError) throw bslError;
         }
 
         return true
@@ -1369,14 +1369,15 @@ export default function AddPatientPhilPEN() {
         // Screening
         required.push(
             "htn_status",
-            "htn_dx_date1",
             "htn_sys1",
             "htn_dia1",
             "bs_unit",
             "bs1_value"
         );
         // The 2nd reading is only enabled for newly diagnosed patients.
+        // Only the date that is actually stored (the lab test date) is required.
         if (form.htn_status === "Newly Diagnosed") required.push("htn_dx_date2", "htn_sys2", "htn_dia2");
+        else required.push("htn_dx_date1");
         // Fasting/Random type does not exist for HbA1c.
         if (form.bs_unit !== "HbA1c") required.push("bs1_type");
         if (isGlucoseUnit(form.bs_unit)) required.push("bs_symptoms");
