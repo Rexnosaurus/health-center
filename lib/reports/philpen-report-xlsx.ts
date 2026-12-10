@@ -71,10 +71,7 @@ const RIGHT: Block = {
   },
 };
 
-export async function buildPhilpenReport(
-  rows: ReportRow[],
-  monthLabel: string,
-) {
+async function populatePhilpenWorkbook(rows: ReportRow[], monthLabel: string) {
   const templatePath = path.join(
     process.cwd(),
     "lib/reports/templates/philpen.xlsx",
@@ -109,5 +106,85 @@ export async function buildPhilpenReport(
   ws.getCell("N1").value = `Reporting month: ${monthLabel}`;
   ws.getCell("N1").font = { bold: true };
 
+  return { wb, ws };
+}
+
+export async function buildPhilpenReport(
+  rows: ReportRow[],
+  monthLabel: string,
+) {
+  const { wb } = await populatePhilpenWorkbook(rows, monthLabel);
   return wb.xlsx.writeBuffer();
+}
+
+export async function buildPhilpenReportHtml(
+  rows: ReportRow[],
+  monthLabel: string,
+) {
+  const { ws } = await populatePhilpenWorkbook(rows, monthLabel);
+
+  const merges = new Map<string, { rowspan: number; colspan: number }>();
+  const skipCells = new Set<string>();
+
+  for (const range of Object.values(ws.model.merges || [])) {
+    const [start, end] = range.split(":");
+    const s = ws.getCell(start);
+    const e = ws.getCell(end);
+    const r1 = Number(s.row),
+      c1 = Number(s.col);
+    const r2 = Number(e.row),
+      c2 = Number(e.col);
+
+    merges.set(`${r1}:${c1}`, { rowspan: r2 - r1 + 1, colspan: c2 - c1 + 1 });
+    for (let r = r1; r <= r2; r++) {
+      for (let c = c1; c <= c2; c++) {
+        if (r !== r1 || c !== c1) skipCells.add(`${r}:${c}`);
+      }
+    }
+  }
+
+  const escapeHtml = (str: string) =>
+    str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+  let tableRows = "";
+  for (let r = 1; r <= 35; r++) {
+    let cells = "";
+    for (let c = 1; c <= 16; c++) {
+      if (skipCells.has(`${r}:${c}`)) continue;
+
+      const cell = ws.getCell(r, c);
+      const merge = merges.get(`${r}:${c}`);
+      const spanAttrs = merge
+        ? ` rowspan="${merge.rowspan}" colspan="${merge.colspan}"`
+        : "";
+
+      const rawVal =
+        cell.value && typeof cell.value === "object" && "result" in cell.value
+          ? cell.value.result
+          : cell.text || "";
+
+      const displayVal = escapeHtml(String(rawVal ?? ""));
+      const isBold = cell.font?.bold ? "font-weight:700;" : "";
+      const align = cell.alignment?.horizontal
+        ? `text-align:${cell.alignment.horizontal};`
+        : typeof rawVal === "number"
+          ? "text-align:center;"
+          : "text-align:left;";
+
+      const fgArgb =
+        cell.fill?.type === "pattern" ? cell.fill.fgColor?.argb : undefined;
+      const bg =
+        fgArgb && fgArgb.length === 8
+          ? `background-color:#${fgArgb.slice(2)};`
+          : "";
+
+      cells += `<td${spanAttrs} style="border:1px solid #333;padding:2px 4px;${isBold}${align}${bg}">${displayVal}</td>`;
+    }
+    tableRows += `<tr>${cells}</tr>`;
+  }
+
+  return `<table>${tableRows}</table>`;
 }

@@ -1,7 +1,6 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { requireAdmin } from "@/lib/utils/ProfileCache";
-import { Users, Logs, ShieldCheck, Settings, Megaphone, Archive } from "lucide-react";
+import { Users, Logs, Settings, Megaphone, Archive } from "lucide-react";
 import ToolsCard from "@/components/shared/tools-card";
 import BannerCard from "@/components/layout/banner-card";
 
@@ -17,18 +16,18 @@ const ADMIN_TOOLS = [
     icon: <Users className="stroke-1 stroke-blue-600" />,
     colorTabClassName: "",
   },
-  // {
-  //   id: "auditlogs",
-  //   href: "/system-tools/logs",
-  //   className: "m-h-10 h-full w-full bg-green-100 border-green-300 border",
-  //   header: "Audit Logs",
-  //   main: "View or export system change logs",
-  //   buttonText: "View Logs",
-  //   buttonHref: "system-tools/logs",
-  //   buttonClassName: "bg-green-300 text-green-800",
-  //   icon: <Logs className="stroke-1 stroke-green-800" />,
-  //   colorTabClassName: "",
-  // },
+  {
+    id: "auditlogs",
+    href: "/system-tools/logs",
+    className: "m-h-10 h-full w-full bg-yellow-100 border-yellow-300 border",
+    header: "Audit Logs",
+    main: "View or export system change logs",
+    buttonText: "View Logs",
+    buttonHref: "system-tools/logs",
+    buttonClassName: "bg-yellow-300 text-yellow-800",
+    icon: <Logs className="stroke-1 stroke-yellow-800" />,
+    colorTabClassName: "",
+  },
   {
     id: "announement",
     className: "w-full bg-red-100 border-red-300 border",

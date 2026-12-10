@@ -249,7 +249,7 @@ export default function UsersList({
 
   useEffect(() => {
     if (!notice) return;
-    const t = setTimeout(() => setNotice(null), 6000);
+    const t = setTimeout(() => setNotice(null), 1000);
     return () => clearTimeout(t);
   }, [notice]);
 

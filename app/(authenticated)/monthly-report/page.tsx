@@ -31,7 +31,7 @@ async function AdminContent() {
             <form
               action="/monthly-report/philpen/export"
               method="get"
-              className="flex items-end gap-2"
+              className="flex flex-wrap items-end gap-2"
             >
               <label className="flex flex-col text-xs text-gray-500">
                 Month
@@ -42,25 +42,33 @@ async function AdminContent() {
                   className="rounded border p-2 text-sm"
                 />
               </label>
+
               <button
                 type="submit"
-                className="rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white"
+                className="hidden rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
               >
-                Generate Report
+                Download Excel
+              </button>
+
+              <button
+                type="submit"
+                formAction="/monthly-report/philpen/print"
+                formTarget="_blank"
+                className="rounded-full border border-blue-600 px-4 py-2 text-sm font-medium text-blue-600 hover:bg-blue-50"
+              >
+                Preview / Print PDF
               </button>
             </form>
           </div>
         </div>
 
         <div className="bg-white p-4  rounded-lg border border-slate-200 shadow-sm">
-          <h3 className="font-semibold text-gray-700">
-            Maternal Care
-          </h3>
+          <h3 className="font-semibold text-gray-700">Maternal Care</h3>
           <div className="flex items-center gap-3 mt-4">
             <form
-              action="/monthly-report/maternal/export"
+              action="/monthly-report/philpen/export"
               method="get"
-              className="flex items-end gap-2"
+              className="flex flex-wrap items-end gap-2"
             >
               <label className="flex flex-col text-xs text-gray-500">
                 Month
@@ -71,16 +79,25 @@ async function AdminContent() {
                   className="rounded border p-2 text-sm"
                 />
               </label>
+
               <button
                 type="submit"
-                className="rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white"
+                className="hidden rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
               >
-                Generate Report
+                Download Excel
+              </button>
+
+              <button
+                type="submit"
+                formAction="/monthly-report/maternal/print"
+                formTarget="_blank"
+                className="rounded-full border border-blue-600 px-4 py-2 text-sm font-medium text-blue-600 hover:bg-blue-50"
+              >
+                Preview / Print PDF
               </button>
             </form>
           </div>
         </div>
-
       </div>
     </div>
   );
@@ -88,7 +105,7 @@ async function AdminContent() {
 
 export default function Reports() {
   return (
-    <Suspense>  
+    <Suspense>
       <AdminContent />
     </Suspense>
   );

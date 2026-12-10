@@ -13,19 +13,26 @@ import {
   Baby,
   HeartPulse,
   Users,
-  FileBarChart,
 } from "lucide-react";
 import { Suspense } from "react";
 import { getProfile } from "@/lib/utils/ProfileCache";
 
-import AdminRecentActivities from "@/components/dashboard/admin-recent-activities";
-import LineSeparator from "@/components/layout/LineSeparator";
+import AdminQuickActions from "@/components/dashboard/admin-quick-actions";
+import QuickActions from "@/components/dashboard/quick-actions";
+import LogsBrowser from "@/components/logs/logs-browser";
 
 async function ActivitiesPanel() {
   const profile = await getProfile();
   const isAdmin = profile?.role === "admin" && profile.is_active;
-  return isAdmin ? <AdminRecentActivities /> : <RecentActivities />;
+  return isAdmin ? <LogsBrowser /> : <RecentActivities />;
 }
+
+async function QuickActionsPanel() {
+  const profile = await getProfile();
+  const isAdmin = profile?.role === "admin" && profile.is_active;
+  return isAdmin ? <AdminQuickActions /> : <QuickActions />;
+}
+
 async function WelcomeName() {
   const profile = await getProfile();
   return <p className="font-bold text-xl">{profile?.full_name ?? ""}</p>;
@@ -105,9 +112,6 @@ export default function Dashboard() {
               icon={<Users className="stroke-1 stroke-green-500" />}
               colorTabClassName="bg-green-400 border-green-300"
             />
-
-            
-
           </div>
           <div className="grid min-h-0 gap-4 bg-white p-4  rounded-lg border border-slate-200">
             <div className="flex gap-2 w-full col-span-4">
@@ -125,29 +129,13 @@ export default function Dashboard() {
           </div>
         </section>
         <aside className="space-y-4">
-          <div className="hidden md:block bg-white p-4  rounded-lg border border-slate-200">
-            <h1 className="mb-2 font-bold">Quick Actions</h1>
-            <div className="space-y-2 text-sm ">
-              <Link
-                href="/maternal-care/addpatient"
-                className="block w-full bg-purple-100 py-2 px-2 rounded-[8px]"
-              >
-                Add Patient | Maternal Care
-              </Link>
-              <Link
-                href="/philpen/addpatient"
-                className="block w-full bg-blue-100 py-2 px-2 rounded-[8px]"
-              >
-                Add Patient | PhilPEN
-              </Link>
-              <Link
-                href="/monthly-report"
-                className="block w-full bg-yellow-100 py-2 px-2 rounded-[8px]"
-              >
-                Generate Monthly Report
-              </Link>
-            </div>
-          </div>
+          <Suspense
+            fallback={
+              <div className="h-24 animate-pulse rounded-lg bg-white border border-slate-200" />
+            }
+          >
+            <QuickActionsPanel />
+          </Suspense>
           <div className="block min-h-0 items-center gap-2 font-bold bg-white p-4  rounded-lg border border-slate-200">
             <div className="flex mb-2">
               <Megaphone className="h-5 w-5 shrink-0" />
