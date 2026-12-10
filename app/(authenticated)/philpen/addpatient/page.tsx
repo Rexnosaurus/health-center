@@ -18,6 +18,8 @@ import {
     FlaskConical,
     ClipboardPenLine,
 } from "lucide-react";
+import Modal from "@/components/shared/Modal";
+import LineSeparator from "@/components/layout/LineSeparator";
 
 const supabase = createClient();
 const db: DatabaseInterface = new SupabaseDB(supabase);
@@ -824,6 +826,8 @@ function MedicationRows({
 }
 
 export default function AddPatientPhilPEN() {
+    const [submitState, setSubmitState] = useState(false);
+    const [agreedState, setAgreedState] = useState(false);
     const [active, setActive] = useState(1);
     // Set when a save is blocked: the field to bring into view once its part has opened.
     const [reveal, setReveal] = useState<{ field?: string; part: number; delay: number; id: number } | null>(null);
@@ -1053,10 +1057,14 @@ export default function AddPatientPhilPEN() {
         return false;
     }
 
-    async function handleSaveEntry() {
+    function submitOnClick() {
         if (isSaving || !validateForm()) return;
-        setIsSaving(true);
-        setSaveMessage("Saving PhilPEN record...");
+
+        setSubmitState(true);
+    }
+
+    async function handleSaveEntry() {
+
         try {
             const ok = await submitFieldData();
             if (ok) {
@@ -2082,35 +2090,7 @@ export default function AddPatientPhilPEN() {
                                                                 />
                                                             </div>
 
-                                                            <div className="col-span-12 grid grid-cols-12 gap-4 pt-2">
-                                                                <h2 className="col-span-12 normal-case text-sm font-semibold tracking-wide text-slate-700">
-                                                                    Medication Needed per Month
-                                                                </h2>
-                                                                <Field
-                                                                    label="Initial Needs of Medication"
-                                                                    type="number"
-                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                                    name="initialMedNeeds"
-                                                                    value={form.initialMedNeeds}
-                                                                    onChange={handleChange}
-                                                                    onBlur={handleBlur}
-                                                                    onKeyDown={blockNonDigitKeys}
-                                                                    error={errorFor("initialMedNeeds")}
-                                                                    placeholder="Enter initial medication needs..."
-                                                                />
-                                                                <Field
-                                                                    label="Change in Prescription"
-                                                                    type="number"
-                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                                    name="changedPrescription"
-                                                                    value={form.changedPrescription}
-                                                                    onChange={handleChange}
-                                                                    onBlur={handleBlur}
-                                                                    onKeyDown={blockNonDigitKeys}
-                                                                    error={errorFor("changedPrescription")}
-                                                                    placeholder="Enter changed prescription..."
-                                                                />
-                                                            </div>
+                                                            
 
                                                             <MedicationRows
                                                                 section="htn"
@@ -2185,6 +2165,61 @@ export default function AddPatientPhilPEN() {
                     })}
                 </section>
 
+                <Modal
+                    state={submitState}
+                    stateSetter={setSubmitState}
+                    modalWindowClassName="absolute max-w-[33%] h-fit z-50"
+                >
+                    <div className="flex flex-col">
+                        <header>
+                            <h1 className="text-2xl">
+                                Save Confirmation
+                            </h1>
+                        </header>
+                        <LineSeparator />
+                        <p className="">
+                            By ticking the chekbox and clicking Continue, you agree that all the information
+                            you've filled out are complete, accurate, and factual.
+                        </p>
+                        <br />
+                        <div className="flex flex-row gap-2 items-start">
+                            <input
+                                type="checkbox"
+                                onChange={(e) => {
+                                    e.stopPropagation();
+                                    setAgreedState(e.target.checked);
+                                    console.log(agreedState);
+                                }}
+                                checked={agreedState}
+                                className="mt-[5px]"
+                            ></input>
+                            <p>I agree and confirm that this information is true, factual, and accurate.</p>
+                        </div>
+
+                        <br />
+                        <div className="grid grid-cols-2 gap-4">
+                            <button className="font-semibold border-2 border-gray-300 py-2 rounded-2xl"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSubmitState(false);
+                                }}>
+                                Cancel
+                            </button>
+                            <button
+                                className={`font-semibold border-2 border-red-400 py-2 rounded-2xl bg-[#d35959] text-gray-200 ${agreedState ? "" : "disabled bg-gray-300 border-gray-200 cursor-default"}`}
+                                onClick={(e) => {
+                                    e.stopPropagation()
+                                    setIsSaving(true);
+                                    setSaveMessage("Saving PhilPEN record...");
+                                    handleSaveEntry();
+                                    setSubmitState(false);
+                                }}>
+                                Continue
+                            </button>
+                        </div>
+                    </div>
+                </Modal>
+
                 <footer className="flex flex-col-reverse gap-3 border-t border-[#e2ded2] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
                     <button
                         className="w-full rounded-lg border px-4 py-2 text-sm font-medium text-white bg-blue-500 hover:bg-blue-700 sm:w-auto"
@@ -2195,7 +2230,7 @@ export default function AddPatientPhilPEN() {
                     <div className="flex w-full gap-3 sm:w-auto">
                         <button
                             className="w-full rounded-lg bg-blue-500 px-4 py-2 text-sm sm:w-auto font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-700"
-                            onClick={handleSaveEntry}
+                            onClick={submitOnClick}
                             disabled={isSaving}
                         >
                             {isSaving ? "Saving..." : "Save entry"}

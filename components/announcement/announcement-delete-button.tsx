@@ -3,11 +3,12 @@
 import { useTransition } from "react";
 import { deleteAnnouncementAction } from "@/lib/actions/announcements";
 import { Trash } from "lucide-react";
+import { MouseEvent } from "react";
 
 export default function DeleteAnnouncementButton({ id }: { id: number }) {
     const [pending, startTransition] = useTransition();
 
-    function handleClick(e: Event) {
+    function handleClick(e: MouseEvent<HTMLButtonElement>) {
         e.stopPropagation();
         if (!confirm("Delete this announcement? This cannot be undone.")) return;
 

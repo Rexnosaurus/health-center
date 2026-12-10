@@ -34,14 +34,16 @@ export function RowActions(
         rowId,
         viewCallback,
         editCallback,
-        deleteCallback
+        deleteCallback,
+        showUpdate = true
     } : {
         table: string,
         idColumn?: string,
         rowId: unknown,
         viewCallback: (e: any) => void,
         editCallback: (e: any) => void,
-        deleteCallback?: () => void
+        deleteCallback?: () => void,
+        showUpdate?: boolean
     }
 ) {
     const isAdmin = useIsAdmin();
@@ -100,13 +102,16 @@ export function RowActions(
 
                     {isAdmin && (
                         <>
+                            {showUpdate && 
                             <button className="block w-full px-4 py-2 text-left text-sm hover:bg-gray-100"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 editCallback(e);
                                 }}>
-                                Edit
-                            </button>
+                                Update
+                            </button>}
+
+
                             <button className="block w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50"
                             onClick={(e) => {
                                 e.stopPropagation();

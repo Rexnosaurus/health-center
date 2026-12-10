@@ -93,7 +93,7 @@ async function runBatch(fn: string, rows: ArchivedRow[]): Promise<number> {
   const result = await db.rpc(fn, { p_items: toItems(rows) });
   if (result.error) throw result.error;
 
-  const affected = Number((result.data ?? [0])[0]);
+  const affected = Number(((result as {data: any}).data ?? [0])[0]);
   if (!affected) throw new Error("Nothing was changed. The records may no longer be archived.");
   return affected;
 }

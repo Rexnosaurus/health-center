@@ -43,7 +43,7 @@ export default function NavbarLogout() {
                         }}>
                             No, I don't want to.
                         </button>
-                        <button className={`bg-[#d35959] text-white ${BUTTON_STYLES}`}
+                        <button className={`bg-[#d35959] text-gray-200 ${BUTTON_STYLES}`}
                             onClick={async (e) => {
                                 await auth.logout();
                                 setConfirmShown(false);

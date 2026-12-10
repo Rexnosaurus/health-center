@@ -832,6 +832,14 @@ function supplementMap(rows: Record<string, any>[]) {
 
 type LoadState = "loading" | "ready" | "notfound" | "error";
 
+// Supabase errors are plain objects, not Error instances, so read .message from either.
+const errorMessage = (e: unknown) =>
+    e instanceof Error
+        ? e.message
+        : e && typeof e === "object" && "message" in e
+          ? String((e as { message: unknown }).message)
+          : "An unexpected database error occurred.";
+
 // Reads the first non-null value among several possible column names.
 const pick = (o: Record<string, any> | null | undefined, ...keys: string[]) => {
     for (const k of keys) if (o && o[k] !== null && o[k] !== undefined) return String(o[k]);
@@ -1085,7 +1093,7 @@ function EditPatientPhilPENForm() {
         } catch (error) {
             console.error("PhilPEN save failed:", error);
             setSaveErrors([
-                error instanceof Error ? error.message : "An unexpected database error occurred.",
+                errorMessage(error),
             ]);
             setSaveMessage("Unable to complete the PhilPEN save.");
         } finally {
@@ -1273,10 +1281,7 @@ function EditPatientPhilPENForm() {
                 sleeps_6_hours: orNull(form.sleeps_6_hours),
             })
             .eq("assessment_id", philpenId);
-        if (riskErr) {
-            console.log(riskErr);
-            return false;
-        }
+        if (riskErr) throw riskErr;
 
         const createdBy = dbRef.current.assessedBy;
 
@@ -1301,10 +1306,7 @@ function EditPatientPhilPENForm() {
                       assessment_id: philpenId,
                       created_by: createdBy,
                   });
-            if (error) {
-                console.log(error);
-                return false;
-            }
+            if (error) throw error;
         }
         if (readings.length === 1 && dbRef.current.bpNos.includes(2)) {
             const { error } = await supabase
@@ -1312,10 +1314,7 @@ function EditPatientPhilPENForm() {
                 .delete()
                 .eq("assessment_id", philpenId)
                 .eq("reading_no", 2);
-            if (error) {
-                console.log(error);
-                return false;
-            }
+            if (error) throw error;
         }
         dbRef.current.bpNos = readings.map((x) => x.reading_no);
 
@@ -1342,8 +1341,8 @@ function EditPatientPhilPENForm() {
                       created_by: createdBy,
                       ...fields,
                   });
-            if (error) console.log(error);
-            return !error;
+            if (error) throw error;
+            return true;
         };
 
         if (
@@ -1412,10 +1411,7 @@ function EditPatientPhilPENForm() {
         for (const key of existing.keys()) {
             if (desired.has(key)) continue;
             const { error } = await matchRow(supabase.from("philpen_supplements").delete(), key);
-            if (error) {
-                console.log(error);
-                return false;
-            }
+            if (error) throw error;
         }
         for (const [key, row] of desired) {
             const stored = existing.get(key);
@@ -1428,10 +1424,7 @@ function EditPatientPhilPENForm() {
                 : String(row.tablets) !== stored.tablets
                   ? await matchRow(supabase.from("philpen_supplements").update({ tablets: row.tablets }), key)
                   : { error: null };
-            if (error) {
-                console.log(error);
-                return false;
-            }
+            if (error) throw error;
         }
 
         // Re-read the stored rows so the next save compares against the real data.
@@ -2229,33 +2222,7 @@ function EditPatientPhilPENForm() {
                                                                 />
                                                             </div>
 
-                                                            <div className="col-span-12 grid grid-cols-12 gap-4 pt-2">
-                                                                <h2 className="col-span-12 normal-case text-sm font-semibold tracking-wide text-slate-700">
-                                                                    Medication Needed per Month
-                                                                </h2>
-                                                                <Field
-                                                                    label="Initial Needs of Medication"
-                                                                    type="text"
-                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                                    name="initialMedNeeds"
-                                                                    value={form.initialMedNeeds}
-                                                                    onChange={handleChange}
-                                                                    onBlur={handleBlur}
-                                                                    error={errorFor("initialMedNeeds")}
-                                                                    placeholder="Enter initial medication needs..."
-                                                                />
-                                                                <Field
-                                                                    label="Change in Prescription"
-                                                                    type="text"
-                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                                    name="changedPrescription"
-                                                                    value={form.changedPrescription}
-                                                                    onChange={handleChange}
-                                                                    onBlur={handleBlur}
-                                                                    error={errorFor("changedPrescription")}
-                                                                    placeholder="Enter changed prescription..."
-                                                                />
-                                                            </div>
+                                                            
 
                                                             <MedicationRows
                                                                 section="htn"

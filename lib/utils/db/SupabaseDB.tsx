@@ -211,7 +211,10 @@ export default class SupabaseDB implements DatabaseInterface {
     switch (mode) {
       case "archive": {
         const list = Array.isArray(values) ? values : [values];
-        const archiveColumn = options?.archiveColumn ?? "deleted_at";
+        
+        // ???
+        // const archiveColumn = options?.archiveColumn ?? "deleted_at";
+        const archiveColumn = "deleted_at";
 
         const { status, statusText, error, count } = await this.client
           .from(from)

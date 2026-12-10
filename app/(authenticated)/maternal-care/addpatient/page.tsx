@@ -3936,8 +3936,8 @@ export default function AddPatientMaternalCare() {
                                 }
                                 options={[
                                   {
-                                    value: "Severe Headache",
-                                    label: "Severe Headache",
+                                    value: "New-onset Severe Headache",
+                                    label: "New-onset Severe Headache",
                                   },
                                   {
                                     value: "Visual Disturbances",
