@@ -19,6 +19,8 @@
     "cn": "^0.5.2",
     "date-fns": "^4.4.0",
     "exceljs": "^4.4.0",
+    "libreoffice": "^0.4.5",
+    "libreoffice-convert": "^1.9.1",
     "lucide": "^1.61.0",
     "lucide-react": "^1.65.0",
     "next": "latest",

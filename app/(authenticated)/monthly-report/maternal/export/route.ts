@@ -3,13 +3,23 @@ import { getMaternalReportRows } from "@/lib/services/maternal-report";
 import { buildMaternalReport } from "@/lib/reports/maternal-report-xlsx";
 
 export async function GET(request: Request) {
-    console.log("maternal export hit");
+    let profile: Awaited<ReturnType<typeof getProfile>>;
+    try {
+        profile = await getProfile();
+    } catch (e) {
+        console.error("maternal export: profile lookup failed", e);
+        return new Response("Service unavailable", { status: 503 });
+    }
 
-    const profile = await getProfile();
-    console.log("export profile:", profile?.role, profile?.is_active);
-
-    if (!profile) return new Response("Unauthorized", { status: 401 });
+    if (!profile) {
+        console.warn("maternal export: unauthenticated");
+        return new Response("Unauthorized", { status: 401 });
+    }
     if (!profile.is_active || profile.role !== "admin") {
+        console.warn("maternal export: forbidden", {
+            role: profile.role,
+            is_active: profile.is_active,
+        });
         return new Response("Forbidden", { status: 403 });
     }
 
@@ -25,15 +35,20 @@ export async function GET(request: Request) {
             year: "numeric",
             timeZone: "Asia/Manila",
         });
-        
-        const buffer = await buildMaternalReport(rows, label);
 
-        return new Response(new Uint8Array(buffer as ArrayBuffer), {
+        const buffer = await buildMaternalReport(rows, label);
+        const bytes =
+            buffer instanceof Uint8Array
+                ? buffer
+                : new Uint8Array(buffer as ArrayBuffer);
+
+        return new Response(bytes, {
             headers: {
                 "Content-Type":
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "Content-Disposition": `attachment; filename="maternal-${month}.xlsx"`,
-                "Cache-Control": "no-store",
+                "Content-Length": String(bytes.byteLength),
+                "Cache-Control": "private, no-store",
             },
         });
     } catch (e) {

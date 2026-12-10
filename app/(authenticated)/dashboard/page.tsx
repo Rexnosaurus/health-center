@@ -17,14 +17,14 @@ import {
 import { Suspense } from "react";
 import { getProfile } from "@/lib/utils/ProfileCache";
 
-import AdminRecentActivities from "@/components/dashboard/admin-recent-activities";
 import AdminQuickActions from "@/components/dashboard/admin-quick-actions";
 import QuickActions from "@/components/dashboard/quick-actions";
+import LogsBrowser from "@/components/logs/logs-browser";
 
 async function ActivitiesPanel() {
   const profile = await getProfile();
   const isAdmin = profile?.role === "admin" && profile.is_active;
-  return isAdmin ? <AdminRecentActivities /> : <RecentActivities />;
+  return isAdmin ? <LogsBrowser /> : <RecentActivities />;
 }
 
 async function QuickActionsPanel() {
@@ -32,6 +32,7 @@ async function QuickActionsPanel() {
   const isAdmin = profile?.role === "admin" && profile.is_active;
   return isAdmin ? <AdminQuickActions /> : <QuickActions />;
 }
+
 async function WelcomeName() {
   const profile = await getProfile();
   return <p className="font-bold text-xl">{profile?.full_name ?? ""}</p>;

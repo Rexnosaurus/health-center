@@ -41,7 +41,7 @@ export const LABEL: Record<string, string> = {
 
 export const getAdminRecentActivities = cache(
     async (limit = 20): Promise<(AdminActivity & { message: string })[]> => {
-        const me = await requireAdmin(); // refuse early; the RPC also checks
+        const me = await requireAdmin(); 
         const db: DatabaseInterface = new SupabaseDB(await createClient());
 
         const result = await db.rpc("get_admin_recent_activities", { p_limit: limit });
