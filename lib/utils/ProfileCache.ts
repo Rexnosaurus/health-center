@@ -12,6 +12,6 @@ export const getProfile = cache(async () => {
 export async function requireAdmin() {
   const profile = await getProfile();
   if (!profile) redirect("/login");
-  if (!profile.is_active || profile.role !== "admin") notFound(); // ← midwife → 404
+  if (!profile.is_active || profile.role !== "admin") notFound();
   return profile;
 }
