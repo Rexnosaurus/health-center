@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useRouter } from "next/navigation"; // Import this
+import { useRouter } from "next/navigation";
 
 export default function PrintButton({ auto = true }: { auto?: boolean }) {
   const fired = useRef(false);

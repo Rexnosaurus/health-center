@@ -1,5 +1,4 @@
 import BannerCard from "@/components/layout/banner-card";
-import PhilpenAnalyticsRoute from "@/components/reports/PhilpenAnalyticsRoute";
 import { requireAdmin } from "@/lib/utils/ProfileCache";
 import { FileBarChart } from "lucide-react";
 import { Suspense } from "react";
