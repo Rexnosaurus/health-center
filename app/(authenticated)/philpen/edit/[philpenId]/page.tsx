@@ -3,6 +3,7 @@ import React, { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalS
 import { createClient } from "@/lib/supabase/client";
 import { useParams } from "next/navigation";
 import { revealField, Field, SelectField, RadioField, FieldGroup, DependentGroup, ComputedField } from "@/components/forms/form-fields";
+import { bslFormValues, bslRowsFromForm, bslSignature } from "@/lib/forms/philpen-shared";
 import BannerCard from "@/components/layout/banner-card";
 import {
     FileUser,
@@ -125,8 +126,6 @@ const EMPTY_FIELDS = {
     htn_sys2: "",
     htn_dia2: "",
 
-    initialMedNeeds: "",
-    changedPrescription: "",
     bs_unit: "", // shared by both readings
     bs1_type: "",
     bs1_value: "",
@@ -270,27 +269,9 @@ const sanitizeBP = (raw: string): Sanitized => {
     return { value };
 };
 
-// Short free-text notes (medication needs / prescription changes).
-const NOTE_MAX_LENGTH = 100;
-const NOTE_ILLEGAL = /[^\p{L}\p{M}\p{N} ,.'’()/%+&:;-]/u;
-const sanitizeNote = (raw: string): Sanitized => {
-    const value = raw
-        .replace(/[^\p{L}\p{M}\p{N} ,.'’()/%+&:;-]/gu, "")
-        .replace(/^\s+/, "")
-        .replace(/\s{2,}/g, " ")
-        .slice(0, NOTE_MAX_LENGTH);
-    if (NOTE_ILLEGAL.test(raw))
-        return { value, notice: "Symbols like [ ] { } < > | @ $ * are not allowed." };
-    if (raw.length > NOTE_MAX_LENGTH)
-        return { value, notice: `Limited to ${NOTE_MAX_LENGTH} characters.` };
-    return { value };
-};
-
 const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
     bp1streading: sanitizeBP,
     bp2ndreading: sanitizeBP,
-    initialMedNeeds: sanitizeNote,
-    changedPrescription: sanitizeNote,
     last_name: sanitizeName,
     first_name: sanitizeName,
     middle_name: sanitizeName,
@@ -307,7 +288,7 @@ const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
 };
 
 // Free-text fields get their leading/trailing spaces trimmed when the user leaves them.
-const TRIM_ON_BLUR = new Set<string>(["last_name", "first_name", "middle_name", "address", "initialMedNeeds", "changedPrescription"]);
+const TRIM_ON_BLUR = new Set<string>(["last_name", "first_name", "middle_name", "address"]);
 
 // Rule checks on the current value. `soft` errors only show once the user
 // leaves the field, because the value may still be on its way to being valid
@@ -571,50 +552,58 @@ function computeDiabResult(f: typeof EMPTY_FIELDS): "1" | "0" | "" {
     return repeat === "pos" ? "1" : "0";
 }
 
+// Supabase errors are plain objects, not Error instances, so read .message from either.
+const errorMessage = (e: unknown) =>
+    e instanceof Error
+        ? e.message
+        : e && typeof e === "object" && "message" in e
+          ? String((e as { message: unknown }).message)
+          : "An unexpected database error occurred.";
+
 const FIELD_LABELS: Partial<Record<keyof typeof EMPTY_FIELDS, string>> = {
-    assessment_date: "Date of assessment",
-    last_name: "Last name",
-    first_name: "First name",
-    address: "Complete address",
-    birth_date: "Date of birth",
-    contact_number: "Contact number",
+    assessment_date: "Date of Assessment",
+    last_name: "Last Name",
+    first_name: "First Name",
+    address: "Complete Address",
+    birth_date: "Date of Birth",
+    contact_number: "Contact Number",
     sex: "Sex",
     height_cm: "Height",
     weight_kg: "Weight",
-    hxheartattack: "History of heart attack",
-    hxheartattackfamily: "History of heart attack in first degree relative",
+    hxheartattack: "History of Heart Attack",
+    hxheartattackfamily: "History of Heart Attack in First Degree Relative",
     hypertension: "Hypertension",
-    onmeds_hypertension: "Hypertension medication",
-    diabetes: "Diabetes mellitus",
-    onmeds_diabetes: "Diabetes medication",
-    high_cholesterol: "High cholesterol",
-    onmeds_cholesterol: "High cholesterol medication",
-    currentsmoker: "Current smoker",
-    durationsmoking: "Years of smoking",
-    formersmoker: "Previous smoker",
-    nicotine_type: "Type of nicotine product consumed",
-    heavy_alcohol: "Alcohol intake",
-    exercise: "Physical exercise",
-    freqex: "Exercise frequency",
-    balanced_diet: "Balanced diet",
-    sleeps_6_hours: "Sleep over 6 hours",
-    bp1streading: "Blood pressure 1st reading (digital device)",
-    bp2ndreading: "Blood pressure 2nd reading (digital device)",
+    onmeds_hypertension: "Hypertension Medication",
+    diabetes: "Diabetes Mellitus",
+    onmeds_diabetes: "Diabetes Medication",
+    high_cholesterol: "High Cholesterol",
+    onmeds_cholesterol: "High Cholesterol Medication",
+    currentsmoker: "Current Smoker",
+    durationsmoking: "Years of Smoking",
+    formersmoker: "Previous Smoker",
+    nicotine_type: "Type of Nicotine Product Consumed",
+    heavy_alcohol: "Alcohol Intake",
+    exercise: "Physical Exercise",
+    freqex: "Exercise Frequency",
+    balanced_diet: "Balanced Diet",
+    sleeps_6_hours: "Sleep Over 6 Hours",
+    bp1streading: "Blood Pressure 1st Reading (Digital Device)",
+    bp2ndreading: "Blood Pressure 2nd Reading (Digital Device)",
     // Screening
 
-    htn_status: "Hypertension status",
-    htn_dx_date1: "Hypertension 1st reading: date of diagnosis",
-    htn_sys1: "Hypertension 1st reading: systolic",
-    htn_dia1: "Hypertension 1st reading: diastolic",
-    htn_dx_date2: "Hypertension 2nd reading: date of diagnosis",
-    htn_sys2: "Hypertension 2nd reading: systolic",
-    htn_dia2: "Hypertension 2nd reading: diastolic",
-    bs_unit: "Blood sugar units",
-    bs1_value: "Blood sugar 1st reading value",
-    bs1_type: "Blood sugar 1st reading type",
-    bs_symptoms: "Classic symptoms of diabetes",
-    bs2_value: "Blood sugar confirmatory repeat value",
-    bs2_type: "Blood sugar confirmatory repeat type",
+    htn_status: "Hypertension Status",
+    htn_dx_date1: "Hypertension 1st Reading: Date of Diagnosis",
+    htn_sys1: "Hypertension 1st Reading: Systolic",
+    htn_dia1: "Hypertension 1st Reading: Diastolic",
+    htn_dx_date2: "Hypertension 2nd Reading: Date of Diagnosis",
+    htn_sys2: "Hypertension 2nd Reading: Systolic",
+    htn_dia2: "Hypertension 2nd Reading: Diastolic",
+    bs_unit: "Blood Sugar Units",
+    bs1_value: "Blood Sugar 1st Reading Value",
+    bs1_type: "Blood Sugar 1st Reading Type",
+    bs_symptoms: "Classic Symptoms of Diabetes",
+    bs2_value: "Blood Sugar Confirmatory Repeat Value",
+    bs2_type: "Blood Sugar Confirmatory Repeat Type",
 };
 
 // Fields that live in part 2 (risk assessment); everything else is part 1.
@@ -721,6 +710,8 @@ function MedicationRows({
 }) {
     const usedMonths = new Set(rows.map((r) => r.month).filter(Boolean));
     const allMonthsUsed = rows.length >= MONTH_OPTIONS.length;
+
+     
 
     return (
         <div className="col-span-12 flex flex-col gap-4 pt-2">
@@ -867,6 +858,9 @@ function EditPatientPhilPENForm() {
     const [diabMeds, setDiabMeds] = useState<MedRow[]>([newMedRow(1)]);
     const nextMedId = useRef(2);
 
+    const [submitState, setSubmitState] = useState(false);
+    const [agreedState, setAgreedState] = useState(false); 
+
     type SetMeds = React.Dispatch<React.SetStateAction<MedRow[]>>;
 
     function addMedRow(set: SetMeds) {
@@ -882,11 +876,14 @@ function EditPatientPhilPENForm() {
 
     const htnAverage = computeHtnAverage(form);
     const htnResult = computeHtnResult(form);
-    // Blood sugar readings are not stored, only the result. Until new readings are entered,
-    // show the saved result; once they are, show the freshly calculated one.
+    // Until new readings are entered, show the saved result; once they are, show the freshly calculated one.
     const [storedDiabResult, setStoredDiabResult] = useState("");
     const diabComputed = computeDiabResult(form);
     const diabResult = diabComputed || storedDiabResult;
+    // Blood sugar readings live in philpen_bsl. Saved readings are shown as they are; only when
+    // they change (or are entered for the first time) do they get re-saved and the result recalculated.
+    const [storedBslSig, setStoredBslSig] = useState("[]");
+    const readingsChanged = bslSignature(bslRowsFromForm(form)) !== storedBslSig;
 
     // What exists in the database right now, so Save can update, insert or delete the difference.
     const dbRef = useRef({
@@ -1068,10 +1065,13 @@ function EditPatientPhilPENForm() {
         return false;
     }
 
-    async function handleSaveEntry() {
+    function submitOnClick() {
         if (isSaving || !validateForm()) return;
-        setIsSaving(true);
-        setSaveMessage("Saving changes...");
+        setSubmitState(true);
+    }
+
+    async function handleSaveEntry() {
+        
         try {
             const ok = await submitFieldData();
             if (ok) {
@@ -1085,7 +1085,7 @@ function EditPatientPhilPENForm() {
         } catch (error) {
             console.error("PhilPEN save failed:", error);
             setSaveErrors([
-                error instanceof Error ? error.message : "An unexpected database error occurred.",
+                errorMessage(error),
             ]);
             setSaveMessage("Unable to complete the PhilPEN save.");
         } finally {
@@ -1118,19 +1118,21 @@ function EditPatientPhilPENForm() {
             }
             const r = riskRows[0] as Record<string, any>;
 
-            const [patientRes, bpRes, labRes, suppRes] = await Promise.all([
+            const [patientRes, bpRes, labRes, suppRes, bslRes] = await Promise.all([
                 supabase.rpc("get_patient", { p_patient_id: r.patient_id }),
                 supabase.from("bp_readings").select("*").eq("assessment_id", philpenId).order("reading_no", { ascending: true }),
                 supabase.from("lab_results").select("*").eq("assessment_id", philpenId),
                 supabase.from("philpen_supplements").select("*").eq("risk_assessment_id", philpenId),
+                supabase.from("philpen_bsl").select("*").eq("assessment_id", philpenId).order("id", { ascending: true }),
             ]);
-            for (const res of [patientRes, bpRes, labRes, suppRes]) if (res.error) throw res.error;
+            for (const res of [patientRes, bpRes, labRes, suppRes, bslRes]) if (res.error) throw res.error;
 
             const patientData = patientRes.data as any;
             const p: Record<string, any> | null = Array.isArray(patientData) ? patientData[0] ?? null : patientData ?? null;
             const bp = (bpRes.data ?? []) as Record<string, any>[];
             const labs = (labRes.data ?? []) as Record<string, any>[];
             const supp = (suppRes.data ?? []) as Record<string, any>[];
+            const bslRows = (bslRes.data ?? []) as Record<string, any>[];
             const dateOnly = (v: unknown) => (v ? String(v).slice(0, 10) : "");
 
             // Blood pressure: two readings means Newly Diagnosed, one means Known Hypertensive.
@@ -1186,8 +1188,11 @@ function EditPatientPhilPENForm() {
                 htn_dia2: pick(bp2, "diastolic"),
                 htn_dx_date1: htnStatus === "Known Hypertensive" ? htnDate : "",
                 htn_dx_date2: htnStatus === "Newly Diagnosed" ? htnDate : "",
+                // Blood sugar readings (the "classic symptoms" answer is not stored, so it stays blank)
+                ...bslFormValues(bslRows),
             });
             setStoredDiabResult(pick(diabLab, "result_value"));
+            setStoredBslSig(bslSignature(bslRows));
 
             // Medication rows: one row per supplement + month, with PBF and OOP amounts.
             const rowsFor = (supplement: string): MedRow[] => {
@@ -1273,10 +1278,7 @@ function EditPatientPhilPENForm() {
                 sleeps_6_hours: orNull(form.sleeps_6_hours),
             })
             .eq("assessment_id", philpenId);
-        if (riskErr) {
-            console.log(riskErr);
-            return false;
-        }
+        if (riskErr) throw riskErr;
 
         const createdBy = dbRef.current.assessedBy;
 
@@ -1301,10 +1303,7 @@ function EditPatientPhilPENForm() {
                       assessment_id: philpenId,
                       created_by: createdBy,
                   });
-            if (error) {
-                console.log(error);
-                return false;
-            }
+            if (error) throw error;
         }
         if (readings.length === 1 && dbRef.current.bpNos.includes(2)) {
             const { error } = await supabase
@@ -1312,10 +1311,7 @@ function EditPatientPhilPENForm() {
                 .delete()
                 .eq("assessment_id", philpenId)
                 .eq("reading_no", 2);
-            if (error) {
-                console.log(error);
-                return false;
-            }
+            if (error) throw error;
         }
         dbRef.current.bpNos = readings.map((x) => x.reading_no);
 
@@ -1356,6 +1352,18 @@ function EditPatientPhilPENForm() {
             return false;
         }
         dbRef.current.htnLab = true;
+
+        // Blood sugar readings: replaced as a set whenever they changed (reading 1 is the first row).
+        if (readingsChanged) {
+            const { error: bslDelErr } = await supabase.from("philpen_bsl").delete().eq("assessment_id", philpenId);
+            if (bslDelErr) throw bslDelErr;
+            const bslNew = bslRowsFromForm(form).map((row) => ({ ...row, assessment_id: Number(philpenId) }));
+            if (bslNew.length > 0) {
+                const { error: bslInsErr } = await supabase.from("philpen_bsl").insert(bslNew);
+                if (bslInsErr) throw bslInsErr;
+            }
+            setStoredBslSig(bslSignature(bslRowsFromForm(form)));
+        }
 
         if (diabComputed !== "") {
             if (
@@ -1412,10 +1420,7 @@ function EditPatientPhilPENForm() {
         for (const key of existing.keys()) {
             if (desired.has(key)) continue;
             const { error } = await matchRow(supabase.from("philpen_supplements").delete(), key);
-            if (error) {
-                console.log(error);
-                return false;
-            }
+            if (error) throw error;
         }
         for (const [key, row] of desired) {
             const stored = existing.get(key);
@@ -1428,10 +1433,7 @@ function EditPatientPhilPENForm() {
                 : String(row.tablets) !== stored.tablets
                   ? await matchRow(supabase.from("philpen_supplements").update({ tablets: row.tablets }), key)
                   : { error: null };
-            if (error) {
-                console.log(error);
-                return false;
-            }
+            if (error) throw error;
         }
 
         // Re-read the stored rows so the next save compares against the real data.
@@ -1484,9 +1486,10 @@ function EditPatientPhilPENForm() {
             required.push("htn_dx_date1");
         }
 
-        // Blood sugar readings are not stored, so they are optional here. If new ones are
-        // started, they must be completed so the result can be calculated.
-        if (form.bs_unit || form.bs1_value || form.bs1_type || form.bs2_value || form.bs2_type) {
+        // Saved readings stay valid as they are. Readings that are new or changed must be complete
+        // so the result can be calculated; older records may have none, which is fine.
+        const bslStarted = [form.bs_unit, form.bs1_value, form.bs1_type, form.bs2_value, form.bs2_type, form.bs_symptoms].some(Boolean);
+        if (bslStarted && (readingsChanged || storedBslSig === "[]")) {
             required.push("bs_unit", "bs1_value");
             if (form.bs_unit !== "HbA1c") required.push("bs1_type");
             if (isGlucoseUnit(form.bs_unit)) required.push("bs_symptoms");
@@ -2229,34 +2232,6 @@ function EditPatientPhilPENForm() {
                                                                 />
                                                             </div>
 
-                                                            <div className="col-span-12 grid grid-cols-12 gap-4 pt-2">
-                                                                <h2 className="col-span-12 normal-case text-sm font-semibold tracking-wide text-slate-700">
-                                                                    Medication Needed per Month
-                                                                </h2>
-                                                                <Field
-                                                                    label="Initial Needs of Medication"
-                                                                    type="text"
-                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                                    name="initialMedNeeds"
-                                                                    value={form.initialMedNeeds}
-                                                                    onChange={handleChange}
-                                                                    onBlur={handleBlur}
-                                                                    error={errorFor("initialMedNeeds")}
-                                                                    placeholder="Enter initial medication needs..."
-                                                                />
-                                                                <Field
-                                                                    label="Change in Prescription"
-                                                                    type="text"
-                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                                    name="changedPrescription"
-                                                                    value={form.changedPrescription}
-                                                                    onChange={handleChange}
-                                                                    onBlur={handleBlur}
-                                                                    error={errorFor("changedPrescription")}
-                                                                    placeholder="Enter changed prescription..."
-                                                                />
-                                                            </div>
-
                                                             <MedicationRows
                                                                 section="htn"
                                                                 medLabel="AntiHypertensive Medication"
@@ -2330,6 +2305,61 @@ function EditPatientPhilPENForm() {
                     })}
                 </section>
 
+                <Modal
+                                    state={submitState}
+                                    stateSetter={setSubmitState}
+                                    modalWindowClassName="absolute max-w-[33%] h-fit z-50"
+                                >
+                                    <div className="flex flex-col">
+                                        <header>
+                                            <h1 className="text-2xl">
+                                                Save Confirmation
+                                            </h1>
+                                        </header>
+                                        <LineSeparator />
+                                        <p className="">
+                                            By ticking the chekbox and clicking Continue, you agree that all the information
+                                            you've filled out are complete, accurate, and factual.
+                                        </p>
+                                        <br />
+                                        <div className="flex flex-row gap-2 items-start">
+                                            <input
+                                                type="checkbox"
+                                                onChange={(e) => {
+                                                    e.stopPropagation();
+                                                    setAgreedState(e.target.checked);
+                                                    console.log(agreedState);
+                                                }}
+                                                checked={agreedState}
+                                                className="mt-[5px]"
+                                            ></input>
+                                            <p>I agree and confirm that this information is true, factual, and accurate.</p>
+                                        </div>
+                
+                                        <br />
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <button className="font-semibold border-2 border-gray-300 py-2 rounded-2xl"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    setSubmitState(false);
+                                                }}>
+                                                Cancel
+                                            </button>
+                                            <button
+                                                className={`font-semibold border-2 border-red-400 py-2 rounded-2xl bg-[#d35959] text-gray-200 ${agreedState ? "" : "disabled bg-gray-300 border-gray-200 cursor-default"}`}
+                                                onClick={(e) => {
+                                                    e.stopPropagation()
+                                                    setIsSaving(true);
+                                                    setSaveMessage("Saving PhilPEN record...");
+                                                    handleSaveEntry();
+                                                    setSubmitState(false);
+                                                }}>
+                                                Continue
+                                            </button>
+                                        </div>
+                                    </div>
+                                </Modal>
+
                 <footer className="flex flex-col-reverse gap-3 border-t border-[#e2ded2] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
                     <button
                         className="w-full rounded-lg border px-4 py-2 text-sm font-medium text-white bg-blue-500 hover:bg-blue-700 sm:w-auto"
@@ -2341,7 +2371,7 @@ function EditPatientPhilPENForm() {
                     <div className="flex w-full gap-3 sm:w-auto">
                         <button
                             className="w-full rounded-lg bg-blue-500 px-4 py-2 text-sm sm:w-auto font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-700"
-                            onClick={handleSaveEntry}
+                            onClick={submitOnClick}
                             disabled={isSaving}
                         >
                             {isSaving ? "Saving..." : "Save entry"}

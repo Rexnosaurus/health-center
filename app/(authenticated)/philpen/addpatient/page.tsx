@@ -6,6 +6,7 @@ import SupabaseDB from "@/lib/utils/db/SupabaseDB";
 import AuthenticationInterface from "@/lib/utils/auth/AuthenticationInterface";
 import SupabaseAuth from "@/lib/utils/auth/SupabaseAuth";
 import { revealField, Field, SelectField, RadioField, FieldGroup, DependentGroup, ComputedField } from "@/components/forms/form-fields";
+import { bslRowsFromForm } from "@/lib/forms/philpen-shared";
 import BannerCard from "@/components/layout/banner-card";
 import {
     FileUser,
@@ -18,6 +19,8 @@ import {
     FlaskConical,
     ClipboardPenLine,
 } from "lucide-react";
+import Modal from "@/components/shared/Modal";
+import LineSeparator from "@/components/layout/LineSeparator";
 
 const supabase = createClient();
 const db: DatabaseInterface = new SupabaseDB(supabase);
@@ -129,8 +132,6 @@ const EMPTY_FIELDS = {
     htn_sys2: "",
     htn_dia2: "",
 
-    initialMedNeeds: "",
-    changedPrescription: "",
     bs_unit: "", // shared by both readings
     bs1_type: "",
     bs1_value: "",
@@ -293,8 +294,6 @@ const sanitizeNote = (raw: string): Sanitized => {
 const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
     bp1streading: sanitizeBP,
     bp2ndreading: sanitizeBP,
-    initialMedNeeds: (raw) => sanitizeWholeNumber(raw, 4),
-    changedPrescription: (raw) => sanitizeWholeNumber(raw, 4),
     last_name: sanitizeName,
     first_name: sanitizeName,
     middle_name: sanitizeName,
@@ -311,7 +310,7 @@ const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
 };
 
 // Free-text fields get their leading/trailing spaces trimmed when the user leaves them.
-const TRIM_ON_BLUR = new Set<string>(["last_name", "first_name", "middle_name", "address", "initialMedNeeds", "changedPrescription"]);
+const TRIM_ON_BLUR = new Set<string>(["last_name", "first_name", "middle_name", "address"]);
 
 // Rule checks on the current value. `soft` errors only show once the user
 // leaves the field, because the value may still be on its way to being valid
@@ -579,6 +578,14 @@ function computeDiabResult(f: typeof EMPTY_FIELDS): "1" | "0" | "" {
     return repeat === "pos" ? "1" : "0";
 }
 
+// Supabase errors are plain objects, not Error instances, so read .message from either.
+const errorMessage = (e: unknown) =>
+    e instanceof Error
+        ? e.message
+        : e && typeof e === "object" && "message" in e
+          ? String((e as { message: unknown }).message)
+          : "An unexpected database error occurred.";
+
 const FIELD_LABELS: Partial<Record<keyof typeof EMPTY_FIELDS, string>> = {
     assessment_date: "Date of Assessment",
     last_name: "Last Name",
@@ -824,6 +831,8 @@ function MedicationRows({
 }
 
 export default function AddPatientPhilPEN() {
+    const [submitState, setSubmitState] = useState(false);
+    const [agreedState, setAgreedState] = useState(false);
     const [active, setActive] = useState(1);
     // Set when a save is blocked: the field to bring into view once its part has opened.
     const [reveal, setReveal] = useState<{ field?: string; part: number; delay: number; id: number } | null>(null);
@@ -1053,10 +1062,14 @@ export default function AddPatientPhilPEN() {
         return false;
     }
 
-    async function handleSaveEntry() {
+    function submitOnClick() {
         if (isSaving || !validateForm()) return;
-        setIsSaving(true);
-        setSaveMessage("Saving PhilPEN record...");
+
+        setSubmitState(true);
+    }
+
+    async function handleSaveEntry() {
+
         try {
             const ok = await submitFieldData();
             if (ok) {
@@ -1070,7 +1083,7 @@ export default function AddPatientPhilPEN() {
         } catch (error) {
             console.error("PhilPEN save failed:", error);
             setSaveErrors([
-                error instanceof Error ? error.message : "An unexpected database error occurred.",
+                errorMessage(error),
             ]);
             setSaveMessage("Unable to complete the PhilPEN save.");
         } finally {
@@ -1255,10 +1268,7 @@ export default function AddPatientPhilPEN() {
         // Awaited one at a time so a failure is reported and the form isn't reset early.
         for (const supplement of supplements) {
             const { error: supplementErr } = await db.insert("philpen_supplements", supplement);
-            if (supplementErr) {
-                console.log(supplementErr);
-                return false;
-            }
+            if (supplementErr) throw supplementErr;
         }
 
         const testDate = () => {
@@ -1279,10 +1289,7 @@ export default function AddPatientPhilPEN() {
             }
         );
 
-        if (htnErr) {
-            console.log(htnErr);
-            return false;
-        }
+        if (htnErr) throw htnErr;
 
         const { error: diabErr } = await db.insert(
             "lab_results",
@@ -1296,10 +1303,7 @@ export default function AddPatientPhilPEN() {
             }
         );
 
-        if (diabErr) {
-            console.log(diabErr);
-            return false;
-        }
+        if (diabErr) throw diabErr;
 
         // Always an array: one row for Known Hypertensive, two for Newly Diagnosed.
         const bpReadings = [
@@ -1315,9 +1319,13 @@ export default function AddPatientPhilPEN() {
 
         const { error: bpError } = await db.insert("bp_readings", bpReadings);
 
-        if (bpError) {
-            console.log(bpError);
-            return false;
+        if (bpError) throw bpError;
+
+        // Blood sugar readings: philpen_bsl keeps one row per reading (created_by is automatic).
+        const bslRows = bslRowsFromForm(form).map((row) => ({ ...row, assessment_id: assessment_id }));
+        if (bslRows.length > 0) {
+            const { error: bslError } = await db.insert("philpen_bsl", bslRows);
+            if (bslError) throw bslError;
         }
 
         return true
@@ -1361,14 +1369,15 @@ export default function AddPatientPhilPEN() {
         // Screening
         required.push(
             "htn_status",
-            "htn_dx_date1",
             "htn_sys1",
             "htn_dia1",
             "bs_unit",
             "bs1_value"
         );
         // The 2nd reading is only enabled for newly diagnosed patients.
+        // Only the date that is actually stored (the lab test date) is required.
         if (form.htn_status === "Newly Diagnosed") required.push("htn_dx_date2", "htn_sys2", "htn_dia2");
+        else required.push("htn_dx_date1");
         // Fasting/Random type does not exist for HbA1c.
         if (form.bs_unit !== "HbA1c") required.push("bs1_type");
         if (isGlucoseUnit(form.bs_unit)) required.push("bs_symptoms");
@@ -2082,35 +2091,7 @@ export default function AddPatientPhilPEN() {
                                                                 />
                                                             </div>
 
-                                                            <div className="col-span-12 grid grid-cols-12 gap-4 pt-2">
-                                                                <h2 className="col-span-12 normal-case text-sm font-semibold tracking-wide text-slate-700">
-                                                                    Medication Needed per Month
-                                                                </h2>
-                                                                <Field
-                                                                    label="Initial Needs of Medication"
-                                                                    type="number"
-                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                                    name="initialMedNeeds"
-                                                                    value={form.initialMedNeeds}
-                                                                    onChange={handleChange}
-                                                                    onBlur={handleBlur}
-                                                                    onKeyDown={blockNonDigitKeys}
-                                                                    error={errorFor("initialMedNeeds")}
-                                                                    placeholder="Enter initial medication needs..."
-                                                                />
-                                                                <Field
-                                                                    label="Change in Prescription"
-                                                                    type="number"
-                                                                    className="col-span-12 sm:col-span-6 lg:col-span-4"
-                                                                    name="changedPrescription"
-                                                                    value={form.changedPrescription}
-                                                                    onChange={handleChange}
-                                                                    onBlur={handleBlur}
-                                                                    onKeyDown={blockNonDigitKeys}
-                                                                    error={errorFor("changedPrescription")}
-                                                                    placeholder="Enter changed prescription..."
-                                                                />
-                                                            </div>
+                                                            
 
                                                             <MedicationRows
                                                                 section="htn"
@@ -2185,6 +2166,61 @@ export default function AddPatientPhilPEN() {
                     })}
                 </section>
 
+                <Modal
+                    state={submitState}
+                    stateSetter={setSubmitState}
+                    modalWindowClassName="absolute max-w-[33%] h-fit z-50"
+                >
+                    <div className="flex flex-col">
+                        <header>
+                            <h1 className="text-2xl">
+                                Save Confirmation
+                            </h1>
+                        </header>
+                        <LineSeparator />
+                        <p className="">
+                            By ticking the chekbox and clicking Continue, you agree that all the information
+                            you've filled out are complete, accurate, and factual.
+                        </p>
+                        <br />
+                        <div className="flex flex-row gap-2 items-start">
+                            <input
+                                type="checkbox"
+                                onChange={(e) => {
+                                    e.stopPropagation();
+                                    setAgreedState(e.target.checked);
+                                    console.log(agreedState);
+                                }}
+                                checked={agreedState}
+                                className="mt-[5px]"
+                            ></input>
+                            <p>I agree and confirm that this information is true, factual, and accurate.</p>
+                        </div>
+
+                        <br />
+                        <div className="grid grid-cols-2 gap-4">
+                            <button className="font-semibold border-2 border-gray-300 py-2 rounded-2xl"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSubmitState(false);
+                                }}>
+                                Cancel
+                            </button>
+                            <button
+                                className={`font-semibold border-2 border-red-400 py-2 rounded-2xl bg-[#d35959] text-gray-200 ${agreedState ? "" : "disabled bg-gray-300 border-gray-200 cursor-default"}`}
+                                onClick={(e) => {
+                                    e.stopPropagation()
+                                    setIsSaving(true);
+                                    setSaveMessage("Saving PhilPEN record...");
+                                    handleSaveEntry();
+                                    setSubmitState(false);
+                                }}>
+                                Continue
+                            </button>
+                        </div>
+                    </div>
+                </Modal>
+
                 <footer className="flex flex-col-reverse gap-3 border-t border-[#e2ded2] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
                     <button
                         className="w-full rounded-lg border px-4 py-2 text-sm font-medium text-white bg-blue-500 hover:bg-blue-700 sm:w-auto"
@@ -2195,7 +2231,7 @@ export default function AddPatientPhilPEN() {
                     <div className="flex w-full gap-3 sm:w-auto">
                         <button
                             className="w-full rounded-lg bg-blue-500 px-4 py-2 text-sm sm:w-auto font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-700"
-                            onClick={handleSaveEntry}
+                            onClick={submitOnClick}
                             disabled={isSaving}
                         >
                             {isSaving ? "Saving..." : "Save entry"}

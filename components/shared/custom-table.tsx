@@ -8,6 +8,8 @@ import DatabaseInterface from "@/lib/utils/db/DatabaseInterface";
 
 export default function CustomTable({
     mode
+} : {
+    mode: "risk" | "maternal"
 }) {
     const [height, setHeight] = useState(0);
     const ref = useRef(null);

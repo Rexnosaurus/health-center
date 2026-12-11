@@ -15,6 +15,27 @@ import {
   PillBottle,
 } from "lucide-react";
 import { revealField, Field, RadioField, SelectField, LockedFieldsProvider } from "@/components/forms/form-fields";
+import {
+  BIRTH_ATTENDANT_OPTIONS,
+  BLOCKING_DELIVERY_LABELS,
+  completedAnswer,
+  countVisits,
+  DangerSignChecklist,
+  dangerSignFormValues,
+  DELIVERY_OUTCOME_OPTIONS,
+  DELIVERY_TYPE_OPTIONS,
+  deliveryColumns,
+  deliveryFormValues,
+  deliveryIssues,
+  desiredDangerSigns,
+  elevatedBpAnswer,
+  isTransferStatus,
+  NEWBORN_SEX_OPTIONS,
+  supplementDateLimits,
+  supplementGapIssues,
+} from "@/lib/forms/maternal-shared";
+import Modal from "@/components/shared/Modal";
+import LineSeparator from "@/components/layout/LineSeparator";
 
 const supabase = createClient();
 
@@ -214,6 +235,7 @@ const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
   first_name: sanitizeName,
   middle_initial: sanitizeName,
   address: sanitizeAddress,
+  other_birth_attendant: sanitizeName,
   height_cm: sanitizeHeight,
   weight_kg: sanitizeWeight,
   gravida: sanitizeGravida,
@@ -238,6 +260,7 @@ const SANITIZERS: Record<string, (raw: string) => Sanitized> = {
 
 // Free-text fields get their leading/trailing spaces trimmed when the user leaves them.
 const TRIM_ON_BLUR = new Set<string>([
+  "other_birth_attendant",
   "last_name",
   "first_name",
   "middle_initial",
@@ -604,9 +627,6 @@ const EMPTY_FIELDS = {
   vitamin_a_completed: "",
   vitamin_a_date_completed: "",
 };
-// Residency radio values are stored as codes: A = Resident, B = Trans-In, C = Trans-Out.
-// B and C are the "transferred" statuses, which is when the transfer date applies.
-const isTransferStatus = (value: string) => value === "B" || value === "C";
 
 type LoadState = "loading" | "ready" | "notfound" | "error";
 type Row = Record<string, any>;
@@ -680,6 +700,7 @@ function EditPatientMaternalCareForm() {
     visits: new Map<string, Row>(),
     supplements: new Map<string, Row>(),
     labs: new Map<string, Row>(),
+    dangerSigns: [] as Row[],
   });
 
   // Today comes from the clock hook, never from new Date() during render.
@@ -877,6 +898,14 @@ function EditPatientMaternalCareForm() {
     return "";
   })();
 
+  // Answers the database derives itself are shown as read-only calculated values rather than
+  // radios that were never saved (see maternal-shared): 8ANC / 4PNC completion comes from the
+  // visit count, and "elevated BP" from the readings.
+  const prenatalCompleted8anc = completedAnswer(countVisits(form, "prenatal", 8), 8);
+  const postpartumCompleted4pnc = completedAnswer(countVisits(form, "postpartum", 4), 4);
+  const prenatalElevatedBp = elevatedBpAnswer(form, "prenatal", 8);
+  const postpartumElevatedBp = elevatedBpAnswer(form, "postpartum", 4);
+
   // Latest prenatal visit entered, and the earliest date a date field may take given the
   // phases before it. Prenatal visits come first, then delivery, then postpartum care.
   const addDaysISO = (iso: string, days: number) => {
@@ -889,7 +918,15 @@ function EditPatientMaternalCareForm() {
     .sort();
   const lastPrenatalVisit = prenatalDatesEntered[prenatalDatesEntered.length - 1] ?? "";
 
+  // The later of the existing rules and the supplement spacing rule (trimester gaps for
+  // IFA / MM / Calcium, tablets given for postpartum IFA).
   function dateMin(name: string): string | undefined {
+    const supplementMin = supplementDateLimits(name, form).min;
+    const base = baseDateMin(name);
+    return [base, supplementMin].filter(Boolean).sort().pop();
+  }
+
+  function baseDateMin(name: string): string | undefined {
     // Delivery can't be dated before the assessment it is recorded at.
     if (name === "date_of_delivery") return form.assessment_date || undefined;
     // A postpartum visit comes after delivery, and strictly after the last prenatal visit.
@@ -904,6 +941,13 @@ function EditPatientMaternalCareForm() {
     }
     if (POST_DELIVERY_KEYS.has(name)) return form.date_of_delivery || undefined;
     return undefined;
+  }
+
+  // Latest date: today, or earlier if a later supplement visit is already entered.
+  function dateMax(name: string): string | undefined {
+    const limit = supplementDateLimits(name, form).max;
+    if (!limit) return todayISO;
+    return todayISO && todayISO < limit ? todayISO : limit;
   }
 
   // Hard limit for date inputs: once the user leaves one, a value outside its own min / max
@@ -930,8 +974,6 @@ function EditPatientMaternalCareForm() {
       "lmp",
       "gravida",
       "parity",
-      "prenatal_residency_status",
-      "iron_regimen",
       "prenatal_residency_status",
       "iron_regimen",
     ];
@@ -1003,6 +1045,7 @@ function EditPatientMaternalCareForm() {
       const check = checkField(name, form[name], form);
       if (check) add(1, check.message, name);
     }
+    
 
     // birth_date and lmp have their own messages above.
     Object.entries(form)
@@ -1110,6 +1153,14 @@ function EditPatientMaternalCareForm() {
         );
     }
 
+    // Supplement visits must be spaced by trimester (see supplementDateLimits).
+    for (const item of supplementGapIssues(form, [
+      ...(form.iron_regimen ? range(6).map((n) => `${form.iron_regimen}_visit${n}_date`) : []),
+      ...CALCIUM_VISITS.map((n) => `calcium_visit${n}_date`),
+      ...range(3).map((n) => `postpartum_ifa_visit${n}_date`),
+    ]))
+      add(partOf(item.keys[0]), item.message, ...item.keys);
+
     // Delivery values, when entered.
     if (
       form.newborn_weight_g &&
@@ -1118,6 +1169,9 @@ function EditPatientMaternalCareForm() {
         Number(form.newborn_weight_g) > 8000)
     )
       add(5, "Birth weight must be a whole number from 100 to 8,000 grams.", "newborn_weight_g");
+
+    // Delivery rules the database enforces (see deliveryIssues in maternal-shared).
+    for (const item of deliveryIssues(form)) add(5, item.message, ...item.keys);
 
     // Non-nullable database columns. A row is only saved when its date (and, for labs,
     // the test) is known, and a BP reading needs both numbers, so anything entered
@@ -1324,7 +1378,8 @@ function EditPatientMaternalCareForm() {
     ];
     if (deliveryDetails.some(([value]) => value))
       deliveryDetails.forEach(([value, label]) => {
-        if (!value) warn(5, `Delivery incomplete: ${label} not entered.`);
+        // Outcome, date, time and place are blocking issues (see deliveryIssues), not warnings.
+        if (!value && !BLOCKING_DELIVERY_LABELS.includes(label)) warn(5, `Delivery incomplete: ${label} not entered.`);
       });
     if (form.birth_attendant === "Others" && !form.other_birth_attendant.trim())
       warn(5, "Specify the other birth attendant.");
@@ -1380,16 +1435,18 @@ function EditPatientMaternalCareForm() {
 
   // Reads every table that makes up the record, keyed the same way Save writes them.
   async function readChildRows(careId: string | number) {
-    const [visitRes, suppRes, labRes] = await Promise.all([
+    const [visitRes, suppRes, labRes, dangerRes] = await Promise.all([
       supabase.from("maternal_visits").select("*").eq("maternal_care_id", careId).order("visit_no", { ascending: true }),
       supabase.from("maternal_supplements").select("*").eq("maternal_care_id", careId),
       supabase.from("prenatal_labs").select("*").eq("maternal_care_id", careId),
+      supabase.from("maternal_danger_signs").select("*").eq("assessment_id", careId).order("id", { ascending: true }),
     ]);
-    for (const res of [visitRes, suppRes, labRes]) if (res.error) throw res.error;
+    for (const res of [visitRes, suppRes, labRes, dangerRes]) if (res.error) throw res.error;
     return {
       visits: (visitRes.data ?? []) as Row[],
       supplements: (suppRes.data ?? []) as Row[],
       labs: (labRes.data ?? []) as Row[],
+      dangerSigns: (dangerRes.data ?? []) as Row[],
     };
   }
 
@@ -1449,6 +1506,7 @@ function EditPatientMaternalCareForm() {
         lab_remarks: pick(r, "lab_remark"),
         postpartum_remarks: pick(r, "postpartum_remark"),
         iron_regimen: pick(r, "iron_regimen"),
+        ...deliveryFormValues(r),
       };
       const completed = (flag: string, dateKey: string, column: string) => {
         if (r[column]) {
@@ -1460,6 +1518,7 @@ function EditPatientMaternalCareForm() {
       completed("mm_completed", "mm_date_completed", "mm_completed_on");
       completed("calcium_completed", "calcium_date_completed", "calcium_completed_on");
       completed("vitamin_a_completed", "vitamin_a_date_completed", "vitamin_a_completed_on");
+      completed("postpartum_ifa_completed", "postpartum_ifa_date_completed", "pnc_ifa_completed_on");
       setStoredBmi(pick(r, "bmi"));
 
       // Visits: one row per phase + visit number. The danger-sign / referral answers are
@@ -1472,9 +1531,13 @@ function EditPatientMaternalCareForm() {
         next[`${phase}_visit${n}_diastolic`] = pick(v, "bp_diastolic");
         if (v.referred_on) {
           next[`${phase}_high_bp_referred`] = "yes";
-          next[`${phase}_date_referred`] = dateOnly(v.referred_on);
+          // Several visits can carry a referral; show the latest date.
+          const referredOn = dateOnly(v.referred_on);
+          if (referredOn > (next[`${phase}_date_referred`] ?? "")) next[`${phase}_date_referred`] = referredOn;
         }
       }
+      // Danger signs live in maternal_danger_signs (older records may still have them on the visits).
+      Object.assign(next, dangerSignFormValues(child.dangerSigns, child.visits));
 
       // Supplements
       const regimen = next.iron_regimen;
@@ -1543,6 +1606,7 @@ function EditPatientMaternalCareForm() {
         visits: toMap(child.visits, visitKey),
         supplements: toMap(child.supplements, supplementKey),
         labs: toMap(child.labs, labKey),
+        dangerSigns: child.dangerSigns,
       };
 
       setTouched({});
@@ -1627,7 +1691,7 @@ function EditPatientMaternalCareForm() {
         prenatal_transfer_date: isTransferStatus(form.prenatal_residency_status)
           ? orNull(form.prenatal_residency_date)
           : null,
-        postpartum_residency: form.postpartum_residency_status,
+        postpartum_residency: form.postpartum_residency_status || "A",
         postpartum_transfer_date: isTransferStatus(form.postpartum_residency_status)
           ? orNull(form.postpartum_residency_date)
           : null,
@@ -1635,11 +1699,14 @@ function EditPatientMaternalCareForm() {
         delivery_remarks: form.delivery_remarks,
         lab_remark: form.lab_remarks,
         postpartum_remark: form.postpartum_remarks,
-        iron_regimen: form.iron_regimen,
+        iron_regimen: orNull(form.iron_regimen),
         iron_completed_on: form.ifa_completed === "yes" ? orNull(form.ifa_date_completed) : null,
         calcium_completed_on: form.calcium_completed === "yes" ? orNull(form.calcium_date_completed) : null,
         mm_completed_on: form.mm_completed === "yes" ? orNull(form.mm_date_completed) : null,
         vitamin_a_completed_on: form.vitamin_a_completed === "yes" ? orNull(form.vitamin_a_date_completed) : null,
+        pnc_ifa_completed_on:
+          form.postpartum_ifa_completed === "yes" ? orNull(form.postpartum_ifa_date_completed) : null,
+        ...deliveryColumns(form),
       })
       .eq("maternal_care_id", careId);
     if (careErr) throw careErr;
@@ -1649,9 +1716,12 @@ function EditPatientMaternalCareForm() {
     const buildVisitRows = (phase: "prenatal" | "postpartum", count: number) => {
       const entered = range(count).filter((i) => fieldValue(`${phase}_visit${i}_date`));
       const first = entered[0];
+      // The referral answer is asked once per phase but stored per visit. A phase that already
+      // has a referral keeps it exactly where it is: Save only writes referred_on for a phase
+      // with none stored, on its first visit, and never rewrites a visit's remarks.
+      const hasStoredReferral = [...dbRef.current.visits.values()].some((v) => v.phase === phase && v.referred_on);
+      const referredYes = fieldValue(`${phase}_high_bp_referred`) === "yes";
       for (const i of entered) {
-        // The referral answer is asked once per phase, so it is stored on the first visit entered.
-        const referred = i === first && fieldValue(`${phase}_high_bp_referred`) === "yes";
         const row: Row = {
           maternal_care_id: careId,
           phase,
@@ -1659,9 +1729,9 @@ function EditPatientMaternalCareForm() {
           visit_date: fieldValue(`${phase}_visit${i}_date`),
           bp_systolic: asNumberOrNull(fieldValue(`${phase}_visit${i}_systolic`)),
           bp_diastolic: asNumberOrNull(fieldValue(`${phase}_visit${i}_diastolic`)),
-          referred_on: referred ? orNull(fieldValue(`${phase}_date_referred`)) : null,
-          remarks: referred ? "High-BP danger signs; referred" : null,
         };
+        if (i === first && !hasStoredReferral && referredYes)
+          row.referred_on = orNull(fieldValue(`${phase}_date_referred`));
         visitRows.set(visitKey(row), row);
       }
     };
@@ -1713,19 +1783,39 @@ function EditPatientMaternalCareForm() {
     });
     await syncRows("prenatal_labs", ["maternal_care_id", "test"], dbRef.current.labs, labRows);
 
+    // Danger signs: one maternal_danger_signs row per sign and phase (created_by is automatic).
+    const wanted = desiredDangerSigns(form);
+    const signKey = (d: Record<string, unknown>) => `${d.phase}|${d.danger_sign}`;
+    const wantedKeys = new Set(wanted.map(signKey));
+    const storedKeys = new Set(dbRef.current.dangerSigns.map(signKey));
+    const staleIds = dbRef.current.dangerSigns.filter((d) => !wantedKeys.has(signKey(d))).map((d) => d.id);
+    if (staleIds.length > 0) {
+      const { error } = await supabase.from("maternal_danger_signs").delete().in("id", staleIds);
+      if (error) throw error;
+    }
+    const missingSigns = wanted.filter((d) => !storedKeys.has(signKey(d))).map((d) => ({ assessment_id: careId, ...d }));
+    if (missingSigns.length > 0) {
+      const { error } = await supabase.from("maternal_danger_signs").insert(missingSigns);
+      if (error) throw error;
+    }
+
     // Re-read the stored rows so the next save compares against the real data.
     const child = await readChildRows(careId);
     dbRef.current.visits = toMap(child.visits, visitKey);
     dbRef.current.supplements = toMap(child.supplements, supplementKey);
     dbRef.current.labs = toMap(child.labs, labKey);
+    dbRef.current.dangerSigns = child.dangerSigns;
     setStoredBmi(bmi);
     return true;
   }
 
-  async function handleSaveEntry() {
+  function submitOnClick() {
     if (isSaving || !validateForm()) return;
-    setIsSaving(true);
-    setSaveMessage("Saving changes...");
+    setSubmitState(true);
+  }
+
+  async function handleSaveEntry() {
+    
     try {
       const ok = await submitFieldData();
       if (ok) {
@@ -1830,6 +1920,9 @@ function EditPatientMaternalCareForm() {
       </div>
     );
   }
+
+  const [submitState, setSubmitState] = useState(false);
+  const [agreedState, setAgreedState] = useState(false);
 
   return (
     <LockedFieldsProvider value={lockedFields}>
@@ -2432,29 +2525,22 @@ function EditPatientMaternalCareForm() {
                           <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
                             <div className="grid grid-cols-12 md:grid-cols-12 gap-4 divide-x divide-gray-300">
                               <RadioField accent="pink"
-                                label="COMPLETED 8ANC?"
+                                label="COMPLETED 8ANC? (from visits)"
                                 name="prenatal_completed_8anc"
-                                value={form.prenatal_completed_8anc}
+                                value={prenatalCompleted8anc}
+                                disabled
                                 className="col-span-6 lg:col-span-5"
-                                onChange={(e) =>
-                                  setForm({ ...form, prenatal_completed_8anc: e.target.value })
-                                }
                                 options={[
                                   { value: "yes", label: "yes" },
                                   { value: "no", label: "No" },
                                 ]}
                               />
                               <RadioField accent="pink"
-                                label="with elevated BP?"
+                                label="with elevated BP? (from readings)"
                                 name="prenatal_with_elevated_bp"
-                                value={form.prenatal_with_elevated_bp}
+                                value={prenatalElevatedBp}
+                                disabled
                                 className="col-span-6 lg:col-span-5"
-                                onChange={(e) =>
-                                  setForm({
-                                    ...form,
-                                    prenatal_with_elevated_bp: e.target.value,
-                                  })
-                                }
                                 options={[
                                   { value: "yes", label: "yes" },
                                   { value: "no", label: "No" },
@@ -2509,35 +2595,14 @@ function EditPatientMaternalCareForm() {
                                   { value: "no", label: "No" },
                                 ]}
                               />
-                              <SelectField
-                                label="Specify danger sign"
-                                name="prenatal_specify_danger_sign"
-                                className={`col-span-6 lg:col-span-3 transition-opacity text-base ${form.prenatal_with_danger_signs !== "yes"
-                                  ? "opacity-50 pointer-events-none select-none"
-                                  : ""
-                                  }`}
+                              <DangerSignChecklist
+                                className="col-span-6 lg:col-span-3"
                                 value={form.prenatal_specify_danger_sign}
-                                disabled={form.prenatal_with_danger_signs !== "yes"}
-                                onChange={(e) =>
-                                  setForm({
-                                    ...form,
-                                    prenatal_specify_danger_sign: e.target.value,
-                                  })
+                                enabled={form.prenatal_with_danger_signs === "yes"}
+                                locked={lockedFields.has("prenatal_specify_danger_sign")}
+                                onChange={(value) =>
+                                  setForm((prev) => ({ ...prev, prenatal_specify_danger_sign: value }))
                                 }
-                                options={[
-                                  {
-                                    value: "Severe Headache",
-                                    label: "Severe Headache",
-                                  },
-                                  {
-                                    value: "Visual Disturbances",
-                                    label: "Visual Disturbances",
-                                  },
-                                  {
-                                    value: "Severe Epigastric Pain",
-                                    label: "Severe Epigastric Pain",
-                                  },
-                                ]}
                               />
                               <RadioField accent="pink"
                                 label="Residency Status"
@@ -2762,7 +2827,8 @@ function EditPatientMaternalCareForm() {
                                   />
                                   <Field
                                     label="Visit 1 (1st tri)"
-                                    max={todayISO}
+                                    min={dateMin("ifa_visit1_date")}
+max={dateMax("ifa_visit1_date")}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
                                     name="ifa_visit1_date"
@@ -2784,7 +2850,8 @@ function EditPatientMaternalCareForm() {
                                   />
                                   <Field
                                     label="Visit 2 (2nd tri)"
-                                    max={todayISO}
+                                    min={dateMin("ifa_visit2_date")}
+max={dateMax("ifa_visit2_date")}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
                                     name="ifa_visit2_date"
@@ -2806,7 +2873,8 @@ function EditPatientMaternalCareForm() {
                                   />
                                   <Field
                                     label="Visit 3 (2rd tri)"
-                                    max={todayISO}
+                                    min={dateMin("ifa_visit3_date")}
+max={dateMax("ifa_visit3_date")}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
                                     name="ifa_visit3_date"
@@ -2828,7 +2896,8 @@ function EditPatientMaternalCareForm() {
                                   />
                                   <Field
                                     label="Visit 4 (3rd tri)"
-                                    max={todayISO}
+                                    min={dateMin("ifa_visit4_date")}
+max={dateMax("ifa_visit4_date")}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
                                     name="ifa_visit4_date"
@@ -2850,7 +2919,8 @@ function EditPatientMaternalCareForm() {
                                   />
                                   <Field
                                     label="Visit 5 (3rd tri)"
-                                    max={todayISO}
+                                    min={dateMin("ifa_visit5_date")}
+max={dateMax("ifa_visit5_date")}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
                                     name="ifa_visit5_date"
@@ -2872,7 +2942,8 @@ function EditPatientMaternalCareForm() {
                                   />
                                   <Field
                                     label="Visit 6 (3rd tri)"
-                                    max={todayISO}
+                                    min={dateMin("ifa_visit6_date")}
+max={dateMax("ifa_visit6_date")}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
                                     name="ifa_visit6_date"
@@ -2940,7 +3011,8 @@ function EditPatientMaternalCareForm() {
                                   />
                                   <Field
                                     label="Visit 1 (1st tri)"
-                                    max={todayISO}
+                                    min={dateMin("mm_visit1_date")}
+max={dateMax("mm_visit1_date")}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
                                     name="mm_visit1_date"
@@ -2963,7 +3035,8 @@ function EditPatientMaternalCareForm() {
                                   />
                                   <Field
                                     label="Visit 2 (2nd tri)"
-                                    max={todayISO}
+                                    min={dateMin("mm_visit2_date")}
+max={dateMax("mm_visit2_date")}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
                                     name="mm_visit2_date"
@@ -2986,7 +3059,8 @@ function EditPatientMaternalCareForm() {
                                   />
                                   <Field
                                     label="Visit 3 (2nd tri)"
-                                    max={todayISO}
+                                    min={dateMin("mm_visit3_date")}
+max={dateMax("mm_visit3_date")}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
                                     name="mm_visit3_date"
@@ -3009,7 +3083,8 @@ function EditPatientMaternalCareForm() {
                                   />
                                   <Field
                                     label="Visit 4 (3rd tri)"
-                                    max={todayISO}
+                                    min={dateMin("mm_visit4_date")}
+max={dateMax("mm_visit4_date")}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
                                     name="mm_visit4_date"
@@ -3032,7 +3107,8 @@ function EditPatientMaternalCareForm() {
                                   />
                                   <Field
                                     label="Visit 5 (3rd tri)"
-                                    max={todayISO}
+                                    min={dateMin("mm_visit5_date")}
+max={dateMax("mm_visit5_date")}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
                                     name="mm_visit5_date"
@@ -3055,7 +3131,8 @@ function EditPatientMaternalCareForm() {
                                   />
                                   <Field
                                     label="Visit 6 (3rd tri)"
-                                    max={todayISO}
+                                    min={dateMin("mm_visit6_date")}
+max={dateMax("mm_visit6_date")}
                                     type="date"
                                     className="col-span-8 lg:col-span-3 text-base"
                                     name="mm_visit6_date"
@@ -3124,7 +3201,8 @@ function EditPatientMaternalCareForm() {
                               />
                               <Field
                                 label="Visit 2 (2nd tri)"
-                                max={todayISO}
+                                min={dateMin("calcium_visit2_date")}
+max={dateMax("calcium_visit2_date")}
                                 type="date"
                                 className="col-span-8 lg:col-span-3 text-base"
                                 name="calcium_visit2_date"
@@ -3147,7 +3225,8 @@ function EditPatientMaternalCareForm() {
                               />
                               <Field
                                 label="Visit 3 (2nd tri)"
-                                max={todayISO}
+                                min={dateMin("calcium_visit3_date")}
+max={dateMax("calcium_visit3_date")}
                                 type="date"
                                 className="col-span-8 lg:col-span-3 text-base"
                                 name="calcium_visit3_date"
@@ -3170,7 +3249,8 @@ function EditPatientMaternalCareForm() {
                               />
                               <Field
                                 label="Visit 4 (3rd tri)"
-                                max={todayISO}
+                                min={dateMin("calcium_visit4_date")}
+max={dateMax("calcium_visit4_date")}
                                 type="date"
                                 className="col-span-8 lg:col-span-3 text-base"
                                 name="calcium_visit4_date"
@@ -3488,18 +3568,7 @@ function EditPatientMaternalCareForm() {
                                     delivery_outcome: e.target.value,
                                   })
                                 }
-                                options={[
-                                  { value: "Full term", label: "full term" },
-                                  { value: "Pre term", label: "pre term" },
-                                  {
-                                    value: "fatal death",
-                                    label: "fatal death",
-                                  },
-                                  {
-                                    value: "abortion/miscarriage",
-                                    label: "abortion/miscarriage",
-                                  },
-                                ]}
+                                options={DELIVERY_OUTCOME_OPTIONS}
                               />
                               <RadioField accent="pink"
                                 label="Delivery type"
@@ -3509,20 +3578,7 @@ function EditPatientMaternalCareForm() {
                                 onChange={(e) =>
                                   setForm({ ...form, delivery_type: e.target.value })
                                 }
-                                options={[
-                                  {
-                                    value: "cesarean section",
-                                    label: "cesarean section",
-                                  },
-                                  {
-                                    value: "vaginal delivery",
-                                    label: "vaginal delivery",
-                                  },
-                                  {
-                                    value: "combines vaginal cesarean",
-                                    label: "combined vaginal cesarean",
-                                  },
-                                ]}
+                                options={DELIVERY_TYPE_OPTIONS}
                               />
                             </div>
 
@@ -3554,10 +3610,7 @@ function EditPatientMaternalCareForm() {
                                 name="newborn_sex"
                                 value={form.newborn_sex}
                                 onChange={handleChange}
-                                options={[
-                                  { value: "Male", label: "Male " },
-                                  { value: "Female", label: "Female" },
-                                ]}
+                                options={NEWBORN_SEX_OPTIONS}
                               />
 
                               <Field
@@ -3662,12 +3715,16 @@ function EditPatientMaternalCareForm() {
                                         : "",
                                   })
                                 }
-                                options={[
-                                  { value: "Doctor", label: "MD - Doctor" },
-                                  { value: "Nurse", label: "RN - Nurse" },
-                                  { value: "Midwife", label: "MW - Midwife" },
-
-                                ]}
+                                options={BIRTH_ATTENDANT_OPTIONS}
+                              />
+                              <Field
+                                label="Other birth attendant"
+                                className={`col-span-12 sm:col-span-6 lg:col-span-3 transition-opacity ${form.birth_attendant !== "Others" ? "pointer-events-none select-none opacity-65" : ""}`}
+                                name="other_birth_attendant"
+                                value={form.other_birth_attendant}
+                                disabled={form.birth_attendant !== "Others"}
+                                onChange={handleChange}
+                                onBlur={handleBlur}
                               />
                             </div>
                             <Field
@@ -3873,29 +3930,22 @@ function EditPatientMaternalCareForm() {
                           <div className="bg-[#f2f3fa] rounded-md py-2 px-3 text-xs font-medium uppercase space-y-2">
                             <div className="grid grid-cols-12 md:grid-cols-12 gap-4 divide-x divide-gray-300">
                               <RadioField accent="pink"
-                                label="COMPLETED 8ANC?"
+                                label="COMPLETED 4PNC? (from visits)"
                                 name="postpartum_completed_8anc"
-                                value={form.postpartum_completed_8anc}
+                                value={postpartumCompleted4pnc}
+                                disabled
                                 className="col-span-6 lg:col-span-5"
-                                onChange={(e) =>
-                                  setForm({ ...form, postpartum_completed_8anc: e.target.value })
-                                }
                                 options={[
                                   { value: "yes", label: "yes" },
                                   { value: "no", label: "No" },
                                 ]}
                               />
                               <RadioField accent="pink"
-                                label="with elevated BP?"
+                                label="with elevated BP? (from readings)"
                                 name="postpartum_with_elevated_bp"
-                                value={form.postpartum_with_elevated_bp}
+                                value={postpartumElevatedBp}
+                                disabled
                                 className="col-span-6 lg:col-span-5"
-                                onChange={(e) =>
-                                  setForm({
-                                    ...form,
-                                    postpartum_with_elevated_bp: e.target.value,
-                                  })
-                                }
                                 options={[
                                   { value: "yes", label: "yes" },
                                   { value: "no", label: "No" },
@@ -3950,35 +4000,14 @@ function EditPatientMaternalCareForm() {
                                   { value: "no", label: "No" },
                                 ]}
                               />
-                              <SelectField
-                                label="Specify Danger Signs"
-                                name="postpartum_specify_danger_sign"
+                              <DangerSignChecklist
+                                className="col-span-6 lg:col-span-3"
                                 value={form.postpartum_specify_danger_sign}
-                                className={`col-span-6 lg:col-span-3 transition-opacity text-base ${form.postpartum_with_danger_signs !== "yes"
-                                  ? "opacity-50 pointer-events-none select-none"
-                                  : ""
-                                  }`}
-                                disabled={form.postpartum_with_danger_signs !== "yes"}
-                                onChange={(e) =>
-                                  setForm({
-                                    ...form,
-                                    postpartum_specify_danger_sign: e.target.value,
-                                  })
+                                enabled={form.postpartum_with_danger_signs === "yes"}
+                                locked={lockedFields.has("postpartum_specify_danger_sign")}
+                                onChange={(value) =>
+                                  setForm((prev) => ({ ...prev, postpartum_specify_danger_sign: value }))
                                 }
-                                options={[
-                                  {
-                                    value: "Severe Headache",
-                                    label: "Severe Headache",
-                                  },
-                                  {
-                                    value: "Visual Disturbances",
-                                    label: "Visual Disturbances",
-                                  },
-                                  {
-                                    value: "Severe Epigastric Pain",
-                                    label: "Severe Epigastric Pain",
-                                  },
-                                ]}
                               />
                               <RadioField accent="pink"
                                 label="Residency Status"
@@ -4049,7 +4078,7 @@ function EditPatientMaternalCareForm() {
                               />
                               <Field
                                 label="Visit 1"
-                                max={todayISO}
+                                max={dateMax("postpartum_ifa_visit1_date")}
                                 type="date"
                                 className="col-span-8 lg:col-span-3 text-base"
                                 name="postpartum_ifa_visit1_date"
@@ -4072,7 +4101,7 @@ function EditPatientMaternalCareForm() {
                               />
                               <Field
                                 label="Visit 2"
-                                max={todayISO}
+                                max={dateMax("postpartum_ifa_visit2_date")}
                                 type="date"
                                 className="col-span-8 lg:col-span-3 text-base"
                                 name="postpartum_ifa_visit2_date"
@@ -4095,7 +4124,7 @@ function EditPatientMaternalCareForm() {
                               />
                               <Field
                                 label="Visit 3"
-                                max={todayISO}
+                                max={dateMax("postpartum_ifa_visit3_date")}
                                 type="date"
                                 className="col-span-8 lg:col-span-3 text-base"
                                 name="postpartum_ifa_visit3_date"
@@ -4188,6 +4217,62 @@ function EditPatientMaternalCareForm() {
           })}
         </section>
 
+        <Modal
+                  state={submitState}
+                  stateSetter={setSubmitState}
+                  modalWindowClassName="absolute max-w-[33%] h-fit z-50"
+                >
+                  <div className="flex flex-col">
+                    <header>
+                      <h1 className="text-2xl">
+                        Save Confirmation
+                      </h1>
+                    </header>
+                    <LineSeparator />
+                    <p className="">
+                      By ticking the chekbox and clicking Continue, you agree that all the information
+                      you've filled out are complete, accurate, and factual.
+                    </p>
+                    <br />
+                    <div className="flex flex-row gap-2 items-start">
+                      <input
+                        type="checkbox"
+                        onChange={(e) => {
+                          e.stopPropagation();
+                          setAgreedState(e.target.checked);
+                          console.log(agreedState);
+                        }}
+                        checked={agreedState}
+                        className="mt-[5px]"
+                      ></input>
+                      <p>I agree and confirm that this information is true, factual, and accurate.</p>
+                    </div>
+        
+                    <br />
+                    <div className="grid grid-cols-2 gap-4">
+                      <button className="font-semibold border-2 border-gray-300 py-2 rounded-2xl"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSubmitState(false);
+                        }}>
+                        Cancel
+                      </button>
+                      <button
+                        className={`font-semibold border-2 border-red-400 py-2 rounded-2xl bg-[#d35959] text-gray-200 ${agreedState ? "" : "disabled bg-gray-300 border-gray-200 cursor-default"}`}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setIsSaving(true);
+                          setSaveMessage("Saving Maternal Care record...");
+                          handleSaveEntry();
+                          setSubmitState(false);
+                          
+                        }}>
+                        Continue
+                      </button>
+                    </div>
+                  </div>
+                </Modal>
+
         <footer className="flex flex-col-reverse gap-3 border-t border-[#e2ded2] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
           <button
             className="w-full rounded-lg border bg-pink-500 px-4 py-2 text-sm font-medium text-white hover:bg-pink-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
@@ -4199,7 +4284,7 @@ function EditPatientMaternalCareForm() {
           <div className="flex w-full gap-3 sm:w-auto">
             <button
               type="button"
-              onClick={handleSaveEntry}
+              onClick={submitOnClick}
               disabled={isSaving}
               className="w-full rounded-lg bg-pink-500 px-4 py-2 text-sm font-medium text-white hover:bg-pink-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
             >
