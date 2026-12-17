@@ -24,7 +24,7 @@ function toIso(value: FormDataEntryValue | null): string | null {
 
 function revalidateAnnouncements() {
     revalidatePath("/dashboard");
-    revalidatePath("/system-tools/announcements");
+    revalidatePath("/system-tools/announcement");
 }
 
 // CREATE

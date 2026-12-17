@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { searchRecords, type RowOf, type SearchSourceKey } from "@/lib/services/record-search";
 
-// Must match the event name listened to in session-guard.tsx
 const REQUEST_FAILED_EVENT = "app:request-failed";
 
 export function useRecordSearch<K extends SearchSourceKey>(source: K, pageSize = 10, debounceMs = 300) {
@@ -42,13 +41,9 @@ export function useRecordSearch<K extends SearchSourceKey>(source: K, pageSize =
       })
       .catch(() => {
         if (cancelled) return;
-        // Never leave stale records on screen after a failed request
         setRows([]);
         setTotal(0);
         setError("Couldn't load the list. Please try again.");
-        // Ask the session guard to re-verify the session. It signs the user
-        // out and redirects only if the session is really invalid/deactivated,
-        // so ordinary errors (network, permissions) do not log anyone out.
         window.dispatchEvent(new Event(REQUEST_FAILED_EVENT));
       })
       .finally(() => {
